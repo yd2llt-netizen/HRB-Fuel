@@ -299,11 +299,11 @@ function Application({session,onLogout}:{session:SessionData;onLogout:()=>Promis
   const refresh = useCallback(async()=>{
     if(!supabase) return
     setLoading(true);setLoadError('')
-    const results=await Promise.all(tableKeys.map(t=>supabase.from(t).select(safeColumns[t])))
+    const results=await Promise.all(tableKeys.map(t=>supabase!.from(t).select(safeColumns[t])))
     const next=emptyData(); const errors:string[]=[]
     tableKeys.forEach((t,i)=>{
       const res=results[i]; if(res.error) errors.push(`${names[t]}: ${res.error.message}`)
-      else next[t]=(res.data||[]) as DataRow[]
+      else next[t]=(res.data||[]) as unknown as DataRow[]
     })
     setData(next)
     if(errors.length)setLoadError(errors.join(' | '))
