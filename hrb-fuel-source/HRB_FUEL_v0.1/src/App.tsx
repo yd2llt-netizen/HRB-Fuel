@@ -248,12 +248,16 @@ function Dashboard({data,roles,onNavigate,error}: {data:DataMap;roles:string[];o
 }
 function EmptyText({text}:{text:string}){return <div className="empty"><Database size={27}/><strong>Belum ada data</strong><p>{text}</p></div>}
 
-function MasterPage({table,data,roles,onReload,loadError,loading}: {table:TableKey; data:DataMap; roles:string[];onReload:()=>Promise<void>;loadError:string;loading:boolean}) {
+function MasterPage({table,data,roles,onReload,loadError,loading,archiveReady}: {table:TableKey; data:DataMap; roles:string[];onReload:()=>Promise<void>;loadError:string;loading:boolean;archiveReady:boolean}) {
   const [query,setQuery]=useState('')
   const [siteFilter,setSiteFilter]=useState('')
   const [locationFilter,setLocationFilter]=useState('')
   const [showImport,setShowImport]=useState(false)
   const [qrRow,setQrRow]=useState<DataRow|null>(null)
+  const [archiveBusy,setArchiveBusy]=useState('')
+  const [archiveMessage,setArchiveMessage]=useState('')
+  const [archiveError,setArchiveError]=useState('')
+  const canArchive=table==='units'&&roles.includes('APP_ADMIN')
   const [page,setPage]=useState(1)
   const [deptFilter,setDeptFilter]=useState('')
   const [modal,setModal]=useState<DataRow|null>(null)
@@ -350,6 +354,19 @@ function MasterPage({table,data,roles,onReload,loadError,loading}: {table:TableK
     } catch(err){setFormError('Gagal menyimpan: '+readableError(err))}
     finally{setSaving(false)}
   }
+  async function archiveUnit(row:DataRow){
+    const client=supabase
+    if(!client||!canArchive||!archiveReady||archiveBusy)return
+    if(!window.confirm('Hapus kendaraan '+String(row.unit_code)+' dari daftar operasional? Unit akan dinonaktifkan dan disimpan dalam arsip audit. QR tidak berlaku untuk pengisian.'))return
+    setArchiveBusy(String(row.id));setArchiveError('');setArchiveMessage('')
+    try{
+      const {error}=await client.rpc('hrb_archive_record',{p_kind:'unit',p_id:String(row.id)})
+      if(error)throw error
+      setArchiveMessage('Kendaraan berhasil diarsipkan.')
+      await onReload()
+    }catch(e){setArchiveError('Gagal menghapus kendaraan: '+readableError(e))}
+    finally{setArchiveBusy('')}
+  }
   function display(row:DataRow,key:string){
     if(key==='is_active') return <span className={'state-tag '+(row[key]?'on':'off')}><span className="state-dot"/>{row[key]?'Aktif':'Nonaktif'}</span>
     if(key==='site_id') return findDisplay('sites',row[key])
@@ -365,13 +382,14 @@ function MasterPage({table,data,roles,onReload,loadError,loading}: {table:TableK
     <div className="page-title"><div><div className="eyebrow">MASTER DATA</div><h1>{names[table]}</h1><p>{descriptions[table]}</p></div>
     {writing&& <div className="tool-actions">{importable(table)&&<button className="btn outline" disabled={loading||!!loadError} title={loadError?"Muat ulang master data terlebih dahulu":"Import Excel"} onClick={()=>setShowImport(true)}>Import Excel</button>}<button className="btn primary" onClick={()=>openModal()}><Plus size={18}/>Tambah Data</button></div>}</div>
     {loadError&&<div className="error" role="alert">{loadError}</div>}
+    {archiveError&&<div className="error" role="alert">{archiveError}</div>}{archiveMessage&&<div className="info-note" role="status">{archiveMessage}</div>}{canArchive&&!archiveReady&&<div className="info-note">Fitur hapus menunggu pemasangan SQL arsip.</div>}
     <div className="panel master-panel">
       <div className="master-toolbar"><div className="search-field"><Search size={18}/><input aria-label="Cari master data" placeholder="Cari data master..." value={query} onChange={e=>setQuery(e.target.value)}/></div>
         {table==='units'&&<><select value={siteFilter} onChange={e=>setSiteFilter(e.target.value)} aria-label="Filter site"><option value="">Semua Site</option>{data.sites.map(s=><option key={String(s.id)} value={String(s.id)}>{String(s.name)}</option>)}</select>
           <select value={deptFilter} onChange={e=>setDeptFilter(e.target.value)} aria-label="Filter departemen"><option value="">Semua Departemen</option>{data.departments.map(d=><option key={String(d.id)} value={String(d.id)}>{String(d.name)}</option>)}</select><select aria-label="Filter lokasi unit" value={locationFilter} onChange={e=>setLocationFilter(e.target.value)}><option value="">Semua Lokasi</option>{Array.from(new Set(data.units.map(r=>textValue(r,"current_location")).filter(Boolean))).sort().map(l=><option key={l} value={l}>{l}</option>)}</select></>}
         <span className="results-count">{filtered.length} data</span></div>
       {filtered.length ? <div className="table-scroll"><table className="data-table"><thead><tr>{listingColumns[table].map(k=><th key={k}>{pretty(k)}</th>)}{(writing||qrAllowed)&&<th className="right">Aksi</th>}</tr></thead>
-      <tbody>{filtered.slice((currentPage-1)*50,currentPage*50).map((row,i)=><tr key={String(row.id||`${row.site_id}-${row.department_id}-${i}`)}>{listingColumns[table].map((key,j)=><td key={key} className={j===0?'primary-cell':''}>{display(row,key)}</td>)}{(writing||qrAllowed)&&<td className="right">{qrAllowed&&row.id!=null&&<button className="small-action qr-action" onClick={()=>setQrRow(row)}>QR Label</button>}{writing&&<button className="small-action" onClick={()=>openModal(row)}>Edit <ArrowUpRight size={14}/></button>}</td>}</tr>)}</tbody></table></div> : <EmptyText text={rows.length?'Tidak ada data yang sesuai filter.':'Belum ada data. Gunakan Tambah Data untuk memulai.'}/>}
+      <tbody>{filtered.slice((currentPage-1)*50,currentPage*50).map((row,i)=><tr key={String(row.id||`${row.site_id}-${row.department_id}-${i}`)}>{listingColumns[table].map((key,j)=><td key={key} className={j===0?'primary-cell':''}>{display(row,key)}</td>)}{(writing||qrAllowed)&&<td className="right">{qrAllowed&&row.id!=null&&<button className="small-action qr-action" onClick={()=>setQrRow(row)}>QR Label</button>}{writing&&<button className="small-action" onClick={()=>openModal(row)}>Edit <ArrowUpRight size={14}/></button>}{canArchive&&<button className="small-action" style={{color:'#b43a32',marginLeft:5}} disabled={!archiveReady||!!archiveBusy||loading} title="Hapus dari daftar (arsip audit)" onClick={()=>void archiveUnit(row)}>{archiveBusy===String(row.id)?'Memproses...':'Hapus'}</button>}</td>}</tr>)}</tbody></table></div> : <EmptyText text={rows.length?'Tidak ada data yang sesuai filter.':'Belum ada data. Gunakan Tambah Data untuk memulai.'}/>}
     </div>
     {filtered.length>50&&<div className="tool-pagination"><button className="btn outline" disabled={currentPage===1} onClick={()=>setPage(currentPage-1)}>Sebelumnya</button><span>Halaman {currentPage} / {totalPages}</span><button className="btn outline" disabled={currentPage===totalPages} onClick={()=>setPage(currentPage+1)}>Berikutnya</button></div>}
     {showImport&&writing&&importable(table)&&<ImportDialog table={table} data={data} onClose={()=>setShowImport(false)} onReload={onReload}/>}
@@ -404,6 +422,7 @@ type AdminAccount = {
 
 function AccountsPage({data, currentId}: {data:DataMap;currentId:string}) {
   const [records,setRecords]=useState<AdminAccount[]>([])
+  const [accountArchiveReady,setAccountArchiveReady]=useState(false)
   const [page,setPage]=useState(1)
   const [hasMore,setHasMore]=useState(false)
   const [busy,setBusy]=useState(false)
@@ -427,7 +446,17 @@ function AccountsPage({data, currentId}: {data:DataMap;currentId:string}) {
       if(apiError)throw new Error(await accountApiError(apiError))
       const result=response as {users?:AdminAccount[];hasMore?:boolean;error?:string}
       if(result.error)throw new Error(result.error)
-      setRecords(Array.isArray(result.users)?result.users:[])
+      const users=Array.isArray(result.users)?result.users:[]
+      setAccountArchiveReady(false)
+      const archived=await client.rpc('hrb_archived_employee_ids',{p_ids:users.map(x=>x.id)})
+      if(archived.error){
+        if(archived.error.code!=='PGRST202')throw archived.error
+        setRecords(users)
+      }else{
+        const ids=new Set(Array.isArray(archived.data)?archived.data:[])
+        setRecords(users.filter(x=>!ids.has(x.id)))
+        setAccountArchiveReady(true)
+      }
       setHasMore(Boolean(result.hasMore))
     }catch(err){setError('Tidak dapat memuat akun. Pastikan Edge Function hrb-user-admin sudah dipasang. '+(err instanceof Error?err.message:String(err)))}
     finally{setBusy(false)}
@@ -448,6 +477,19 @@ function AccountsPage({data, currentId}: {data:DataMap;currentId:string}) {
       setForm({email:'',full_name:'',employee_code:'',role_code:'DRIVER_OPERATOR',site_id:'',department_id:'',station_id:''})
       await loadAccounts()
     } catch(err){setError(err instanceof Error?err.message:String(err))}
+    finally{setWorking('')}
+  }
+  async function archiveEmployee(row:AdminAccount){
+    const client=supabase
+    if(!client||!accountArchiveReady||working||row.id===currentId||!row.profile||row.roles.some(x=>x.role_code==='APP_ADMIN'))return
+    if(!window.confirm('Hapus akun '+row.profile.full_name+' dari daftar? Akses HRB FUEL dinonaktifkan dan histori tetap tersimpan.'))return
+    setWorking(row.id);setError('');setSuccess('')
+    try{
+      const {error}=await client.rpc('hrb_archive_record',{p_kind:'employee',p_id:row.id})
+      if(error)throw error
+      setSuccess('Akun karyawan berhasil diarsipkan dan akses dicabut.')
+      await loadAccounts()
+    }catch(e){setError('Gagal menghapus karyawan: '+readableError(e))}
     finally{setWorking('')}
   }
   async function setActive(row:AdminAccount){
@@ -478,7 +520,7 @@ function AccountsPage({data, currentId}: {data:DataMap;currentId:string}) {
         <tbody>{filtered.map(r=><tr key={r.id}><td className="primary-cell">{r.profile?.full_name||'Profil belum dibuat'}<div style={{fontSize:10,color:'#8ca1a0',marginTop:4}}>{r.profile?.employee_code||'—'}</div></td>
           <td>{r.email}</td><td>{r.roles.length?r.roles.map((x,i)=><div key={i} style={{lineHeight:1.8}}>{roleLabels[x.role_code]||x.role_code}<span style={{display:'block',fontSize:10,color:'#8ca1a0'}}>{x.site_id?siteName(x.site_id):x.station_id?stationName(x.station_id):r.profile?.department_id?deptName(r.profile.department_id):'Akses global'}</span></div>):'Belum ada role'}</td>
           <td><span className={'state-tag '+(r.profile?.is_active?'on':'off')}><span className="state-dot"/>{r.profile?.is_active?'Aktif':'Nonaktif'}</span></td>
-          <td className="right">{r.id!==currentId && r.profile && !r.roles.some(x=>x.role_code==='APP_ADMIN')?<button className="small-action" disabled={Boolean(working)} onClick={()=>void setActive(r)}>{working===r.id?'Memproses...':r.profile.is_active?'Nonaktifkan':'Aktifkan'}</button>:<span style={{color:'#a2b3af'}}>—</span>}</td></tr>)}</tbody></table></div>
+          <td className="right">{r.id!==currentId && r.profile && !r.roles.some(x=>x.role_code==='APP_ADMIN')?<><button className="small-action" disabled={Boolean(working)} onClick={()=>void setActive(r)}>{working===r.id?'Memproses...':r.profile.is_active?'Nonaktifkan':'Aktifkan'}</button><button className="small-action" style={{color:'#b43a32',marginLeft:5}} disabled={Boolean(working)||!accountArchiveReady||busy} title={accountArchiveReady?'Hapus dari daftar (arsip audit)':'Pasang SQL arsip terlebih dahulu'} onClick={()=>void archiveEmployee(r)}>Hapus</button></>:<span style={{color:'#a2b3af'}}>—</span>}</td></tr>)}</tbody></table></div>
       :<EmptyText text={busy?'Sedang memuat pengguna...':'Belum ada akun atau tidak ada yang cocok pada halaman ini.'}/>}
       <div className="master-toolbar" style={{justifyContent:'flex-end'}}><button className="btn outline" disabled={page===1||busy} onClick={()=>setPage(p=>Math.max(1,p-1))}>Sebelumnya</button><span className="results-count">Halaman {page}</span><button className="btn outline" disabled={!hasMore||busy} onClick={()=>setPage(p=>p+1)}>Berikutnya</button></div>
     </div>
@@ -510,6 +552,7 @@ function Roadmap({roles}:{roles:string[]}) {return <div className="page-content"
 function Application({session,onLogout}:{session:SessionData;onLogout:()=>Promise<void>}){
   const [active,setActive]=useState<string>('overview')
   const [data,setData]=useState<DataMap>(emptyData())
+  const [archiveReady,setArchiveReady]=useState(false)
   const [loading,setLoading]=useState(false)
   const [loadError,setLoadError]=useState('')
   const [mobileNav,setMobileNav]=useState(false)
@@ -525,14 +568,21 @@ function Application({session,onLogout}:{session:SessionData;onLogout:()=>Promis
       await Promise.all(tableKeys.map(async t=>{
         const rows:DataRow[]=[]
         for(let offset=0;;offset+=500){
-          let q=client.from(t).select(safeColumns[t]);
+          let q=client.from(t).select(t==='units'?safeColumns[t]+',archived_at':safeColumns[t]);
           q=t==='site_departments'?q.order('site_id').order('department_id'):q.order('id')
-          const res=await q.range(offset,offset+499)
+          let res=await q.range(offset,offset+499)
+          if(t==='units'){
+            if(res.error && ['42703','PGRST204'].includes(res.error.code)){
+              setArchiveReady(false)
+              res=await client.from(t).select(safeColumns[t]).order('id').range(offset,offset+499)
+            } else if(!res.error) setArchiveReady(true)
+            else setArchiveReady(false)
+          }
           if(res.error){errors.push(`${names[t]}: ${res.error.message}`);break}
           const raw:unknown=res.data
           if(!Array.isArray(raw)){errors.push(`${names[t]}: respons data tidak valid`);break}
           rows.push(...raw.filter((r):r is DataRow=>r!==null&&typeof r==='object'&&!Array.isArray(r)))
-          if(raw.length<500){next[t]=rows;break}
+          if(raw.length<500){next[t]=t==='units'?rows.filter(r=>!r.archived_at):rows;break}
         }
       }))
       setData(next)
@@ -557,7 +607,7 @@ function Application({session,onLogout}:{session:SessionData;onLogout:()=>Promis
     <aside className={'sidebar '+(mobileNav?'show':'')}><div className="sidebar-brand"><Brand light/><button className="sidebar-close" onClick={()=>setMobileNav(false)}><X size={18}/></button></div>
       <div className="sidebar-workspace"><span className="workspace-dot"/><div><strong>HRB FUEL</strong><small>PT Hutan Rindang Banua</small></div><ChevronDown size={16}/></div>
       <nav className="sidebar-nav">{items.map(group=><div className="nav-section" key={group.heading}><div className="nav-heading">{group.heading}</div>{group.entries.map(e=><button key={e.id} className={'nav-link '+(active===e.id?'active':'')} onClick={()=>navigate(e.id)}><e.icon size={18}/><span>{e.label}</span>{active===e.id&&<ChevronRight size={15}/>}</button>)}</div>)}</nav>
-      <div className="sidebar-bottom"><div className="sidebar-help"><ShieldCheck size={19}/><div><strong>Protected Workspace</strong><small>Supabase Authentication + RLS</small></div></div><div className="sidebar-version">HRB FUEL v0.4.1 HOTFIX • DEVELOPMENT</div></div>
+      <div className="sidebar-bottom"><div className="sidebar-help"><ShieldCheck size={19}/><div><strong>Protected Workspace</strong><small>Supabase Authentication + RLS</small></div></div><div className="sidebar-version">HRB FUEL v0.4.2 • DEVELOPMENT</div></div>
     </aside>
     <div className="main-layout"><header className="topbar"><div className="topbar-left"><button className="hamburger icon-button" onClick={()=>setMobileNav(true)} aria-label="Buka menu"><Menu size={20}/></button><span className="breadcrumb-start">Workspace</span><ChevronRight size={15}/><strong>{active==='overview'?'Dashboard':active==='roadmap'?'Pengembangan':active==='accounts'?'Manajemen Akun':active==='approval-map'?'Pemetaan Atasan':active==='my-signature'?'Tanda Tangan Saya':names[active as TableKey]}</strong></div><div className="topbar-actions">
       <button onClick={()=>void refresh()} className="icon-button" aria-label="Muat ulang data" title="Refresh" disabled={loading}><RefreshCw size={18} className={loading?'spin':''}/></button>
@@ -566,7 +616,7 @@ function Application({session,onLogout}:{session:SessionData;onLogout:()=>Promis
       <button className="icon-button logout" title="Keluar" onClick={()=>void onLogout()}><LogOut size={19}/></button>
     </div></header>
     {notice&&<div className="notice-banner"><Bell size={16}/>{notice}<button onClick={()=>setNotice('')}><X size={15}/></button></div>}
-    {active==='overview'?<Dashboard data={data} roles={session.roles} onNavigate={navigate} error={loadError}/> : active==='roadmap'?<Roadmap roles={session.roles}/> : active==='accounts' && session.roles.includes('APP_ADMIN')?<AccountsPage data={data} currentId={session.user.id}/> : active==='approval-map' && session.roles.includes('APP_ADMIN')?<ApprovalAssignmentPage data={data}/> : active==='my-signature' && session.roles.some(r=>signatureRoles.includes(r))?<SignaturePage key={session.user.id} userId={session.user.id}/> : <MasterPage key={active} table={active as TableKey} data={data} roles={session.roles} onReload={refresh} loadError={loadError} loading={loading}/>}
+    {active==='overview'?<Dashboard data={data} roles={session.roles} onNavigate={navigate} error={loadError}/> : active==='roadmap'?<Roadmap roles={session.roles}/> : active==='accounts' && session.roles.includes('APP_ADMIN')?<AccountsPage data={data} currentId={session.user.id}/> : active==='approval-map' && session.roles.includes('APP_ADMIN')?<ApprovalAssignmentPage data={data}/> : active==='my-signature' && session.roles.some(r=>signatureRoles.includes(r))?<SignaturePage key={session.user.id} userId={session.user.id}/> : <MasterPage key={active} table={active as TableKey} data={data} roles={session.roles} onReload={refresh} loadError={loadError} loading={loading} archiveReady={archiveReady}/>}
     <footer className="footer"><span>© 2026 PT Hutan Rindang Banua</span><span>{loading?'Memuat data...':'Connected environment'} <span className="online-dot"/></span></footer>
     </div>
   </div>
