@@ -1,0 +1,611 @@
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
+import { ApprovalAssignmentPage, SignaturePage, signatureRoles } from './ApprovalTools'
+import { ImportDialog, QrDialog, GpsCapture } from './MasterTools'
+import { errorMessage, functionError, canPrintQr, changedFields } from './repairTools'
+import { importable } from './masterImport'
+import type { User } from '@supabase/supabase-js'
+import {
+  Activity, AlertCircle, ArrowRight, ArrowUpRight, Bell, Building2, CarFront, Check,
+  ChevronDown, ChevronRight, CircleHelp, ClipboardList, Database, FileClock, Fuel,
+  Gauge, Layers3, LockKeyhole, LogOut, MapPin, Menu, Plus, RefreshCw, Search,
+  Settings2, ShieldCheck, SlidersHorizontal, Truck, Users, Warehouse, X
+} from 'lucide-react'
+import {
+  canWrite, configured, descriptions, emptyData, names, roleLabels,
+  safeColumns, shortNumber, supabase, tableKeys, textValue, type DataMap, type DataRow, type TableKey
+} from './lib'
+
+type Field = {name: string; label: string; kind?: 'text'|'number'|'boolean'|'select'; required?: boolean; choices?: {value: string; label: string}[]; ref?: TableKey; locked?: boolean; hint?: string}
+const fieldSets: Record<TableKey, Field[]> = {
+  sites: [
+    {name:'code', label:'Kode Site', required:true, locked:true},
+    {name:'name', label:'Nama Site', required:true},
+    {name:'is_active', label:'Status Aktif', kind:'boolean'}
+  ],
+  departments: [
+    {name:'code',label:'Kode Departemen',required:true,locked:true},
+    {name:'name',label:'Nama Departemen',required:true},
+    {name:'is_active',label:'Status Aktif',kind:'boolean'}
+  ],
+  site_departments: [
+    {name:'site_id',label:'Site',kind:'select',ref:'sites',required:true,locked:true},
+    {name:'department_id',label:'Departemen',kind:'select',ref:'departments',required:true,locked:true},
+    {name:'is_active',label:'Status Aktif',kind:'boolean'}
+  ],
+  fuel_stations: [
+    {name:'site_id',label:'Site Pengisian',kind:'select',ref:'sites',required:true,locked:true},
+    {name:'code',label:'Kode Stasiun',required:true,locked:true},
+    {name:'name',label:'Nama Stasiun',required:true},
+    {name:'description',label:'Keterangan'},
+    {name:'latitude',label:'Latitude',kind:'number',hint:'Koordinat GPS; biarkan kosong jika belum tersedia'},
+    {name:'longitude',label:'Longitude',kind:'number'},
+    {name:'gps_radius_m',label:'Radius GPS (meter)',kind:'number'},
+    {name:'is_active',label:'Status Aktif',kind:'boolean'}
+  ],
+  fuel_tanks: [
+    {name:'station_id',label:'Stasiun BBM',kind:'select',ref:'fuel_stations',required:true,locked:true},
+    {name:'code',label:'Kode Tangki',required:true,locked:true},
+    {name:'name',label:'Nama Tangki',required:true},
+    {name:'tank_type',label:'Jenis Tangki',kind:'select',required:true,choices:[{value:'MAIN',label:'Tangki Utama'},{value:'RESERVE',label:'Tangki Cadangan'}]},
+    {name:'capacity_liters',label:'Kapasitas (Liter)',kind:'number',required:true},
+    {name:'minimum_stock_liters',label:'Batas Minimum (Liter)',kind:'number',required:true},
+    {name:'is_active',label:'Status Aktif',kind:'boolean'}
+  ],
+  units: [
+    {name:'unit_code',label:'Kode Unit',required:true,locked:true},
+    {name:'unit_type',label:'Jenis Unit',kind:'select',required:true,choices:[
+      {value:'LV',label:'Kendaraan LV'}, {value:'HEAVY_EQUIPMENT',label:'Alat Berat'}, {value:'GENSET',label:'Genset'}, {value:'OTHER',label:'Mesin Lainnya'}]},
+    {name:'unit_number',label:'Nomor Internal Unit'},
+    {name:'registration_plate',label:'Nomor Polisi'},
+    {name:'brand',label:'Merek'},
+    {name:'model',label:'Model'},
+    {name:'site_id',label:'Site Asal',kind:'select',ref:'sites',required:true},
+    {name:'department_id',label:'Departemen Pemilik',kind:'select',ref:'departments',hint:'Wajib sebelum unit diaktifkan'},
+    {name:'current_location',label:'Lokasi Unit'},
+    {name:'meter_type',label:'Jenis Meter',kind:'select',required:true,choices:[{value:'KM',label:'Kilometer'},{value:'HM',label:'Hour Meter'},{value:'NONE',label:'Tidak Ada'}]},
+    {name:'is_active',label:'Status Aktif',kind:'boolean'}
+  ]
+}
+const listingColumns: Record<TableKey, string[]> = {
+  sites:['code','name','is_active'], departments:['code','name','is_active'],
+  site_departments:['site_id','department_id','is_active'],
+  fuel_stations:['code','name','site_id','latitude','longitude','is_active'],
+  fuel_tanks:['code','name','station_id','tank_type','capacity_liters','minimum_stock_liters','is_active'],
+  units:['unit_code','registration_plate','unit_type','site_id','department_id','current_location','is_active']
+}
+const pretty = (key: string) => ({
+  code:'Kode',name:'Nama',is_active:'Status',site_id:'Site',department_id:'Departemen',station_id:'Stasiun',
+  latitude:'Latitude',longitude:'Longitude',tank_type:'Jenis',capacity_liters:'Kapasitas',minimum_stock_liters:'Minimum',
+  unit_code:'Kode Unit',registration_plate:'Nomor Polisi',unit_type:'Jenis Unit',current_location:'Lokasi Unit'
+} as Record<string,string>)[key] || key
+
+function Brand({ light = false }: { light?: boolean }) {
+  return <div className={'brand ' + (light ? 'brand-light' : '')}>
+    <div className="brand-icon"><Fuel size={22} strokeWidth={2.35}/></div>
+    <div><div className="brand-title">HRB <span>FUEL</span></div><div className="brand-subtitle">FUEL MANAGEMENT SYSTEM</div></div>
+  </div>
+}
+
+function SetupScreen() {
+  return <div className="setup-screen"><div className="setup-card">
+    <Brand /><div className="setup-divider"/><div className="setup-icon"><Settings2 size={26}/></div>
+    <h1>Hubungkan project Supabase</h1>
+    <p>Aplikasi React sudah disiapkan. Agar login dan data Master HRB FUEL aktif, isi konfigurasi pada file <code>.env.local</code> di komputer Anda.</p>
+    <div className="code-sample">VITE_SUPABASE_URL=https://PROJECT_REF.supabase.co<br/>VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...</div>
+    <p className="hint">Gunakan <b>Publishable Key</b>, bukan <b>Secret / service_role key</b>. Key dapat ditemukan pada Project Settings → API Keys. Restart server setelah mengubah file.</p>
+  </div></div>
+}
+
+type PasswordFlow = 'none' | 'invite' | 'recovery'
+const passwordFlowFromUrl = (): PasswordFlow => {
+  const query = new URLSearchParams(window.location.search)
+  const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''))
+  if (query.get('auth') === 'recovery' || hash.get('type') === 'recovery') return 'recovery'
+  if (query.get('auth') === 'invite' || hash.get('type') === 'invite') return 'invite'
+  return 'none'
+}
+const emailLinkError = (): string => {
+  const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''))
+  if (hash.get('error_code') === 'otp_expired') return 'Tautan email sudah kedaluwarsa atau telah digunakan. Minta tautan baru melalui pemulihan password.'
+  if (hash.has('error')) return 'Tautan autentikasi tidak dapat digunakan. Silakan minta tautan baru.'
+  return ''
+}
+
+function PasswordSetup({ mode, onDone }: { mode: Exclude<PasswordFlow, 'none'>; onDone: () => void }) {
+  const [password, setPassword] = useState('')
+  const [repeat, setRepeat] = useState('')
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState('')
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    setError('')
+    if (password.length < 10) { setError('Password minimal 10 karakter.'); return }
+    if (password !== repeat) { setError('Konfirmasi password tidak sama.'); return }
+    if (!supabase) { setError('Koneksi Supabase belum tersedia.'); return }
+    setPending(true)
+    const { error: authError } = await supabase.auth.updateUser({ password })
+    setPending(false)
+    if (authError) { setError(authError.message); return }
+    window.history.replaceState({}, document.title, window.location.pathname)
+    onDone()
+  }
+  return <div className="setup-screen"><div className="setup-card">
+    <Brand/><div className="setup-divider"/><div className="setup-icon"><LockKeyhole size={26}/></div>
+    <h1>{mode === 'invite' ? 'Aktivasi akun HRB FUEL' : 'Buat password baru'}</h1>
+    <p>{mode === 'invite' ? 'Undangan berhasil diverifikasi. Tetapkan password pribadi untuk akun Anda.' : 'Tautan pemulihan berhasil diverifikasi. Masukkan password baru.'}</p>
+    <form className="login-form" onSubmit={submit}>
+      <label>Password Baru<input type="password" autoComplete="new-password" value={password} onChange={e=>setPassword(e.target.value)} required minLength={10} placeholder="Minimal 10 karakter"/></label>
+      <label>Ulangi Password<input type="password" autoComplete="new-password" value={repeat} onChange={e=>setRepeat(e.target.value)} required minLength={10} placeholder="Ketik kembali password"/></label>
+      {error && <div className="error"><AlertCircle size={16}/>{error}</div>}
+      <button type="submit" className="btn primary login-submit" disabled={pending}>{pending?'Menyimpan...':'Simpan Password'}<ArrowRight size={17}/></button>
+    </form>
+    <p className="hint">Jangan berikan password kepada Administrator atau petugas lain.</p>
+  </div></div>
+}
+
+function Login({ onLogin, onReset, initialMessage = '' }: { onLogin: (e: string, p: string) => Promise<string | null>; onReset: (email: string) => Promise<string | null>; initialMessage?: string }) {
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState(initialMessage)
+  const [resetPending, setResetPending] = useState(false)
+  const [info, setInfo] = useState('')
+  async function resetPassword() {
+    setError(''); setInfo('')
+    if (!email.trim()) { setError('Isi email akun terlebih dahulu untuk meminta tautan pemulihan.'); return }
+    setResetPending(true)
+    const result = await onReset(email.trim())
+    setResetPending(false)
+    if (result) setError(result)
+    else setInfo('Jika email terdaftar, tautan pemulihan password akan dikirim. Periksa Inbox dan Spam.')
+  }
+  async function submit(e: FormEvent) {
+    e.preventDefault(); setError(''); setPending(true)
+    const result = await onLogin(email.trim(), password)
+    if (result) setError(result)
+    setPending(false)
+  }
+  return <div className="login-layout">
+    <section className="login-side"><Brand light/><div className="login-side-content">
+      <div className="eyebrow light">PT HUTAN RINDANG BANUA</div>
+      <h1>Fuel operations,<br/><em>under control.</em></h1>
+      <p>Satu sistem terintegrasi untuk identitas unit, stasiun, persediaan, dan pengendalian solar perusahaan.</p>
+      <div className="side-line"/><div className="side-stat"><div><span>06</span><small>Lokasi Operasional</small></div><div><span>07</span><small>Jenis Pengguna</small></div><div><span>01</span><small>Pusat Kendali</small></div></div>
+    </div><div className="login-foot">INTERNAL ENTERPRISE SYSTEM <span>•</span> DEVELOPMENT v0.4.1</div></section>
+    <section className="login-main"><div className="login-card">
+      <div className="login-lock"><LockKeyhole size={24}/></div>
+      <div className="eyebrow">SECURE ACCESS</div><h2>Masuk ke HRB FUEL</h2>
+      <p>Gunakan akun yang telah dibuat oleh Administrator melalui Supabase Authentication.</p>
+      <form onSubmit={submit} className="login-form">
+        <label>Email Perusahaan<input type="email" autoComplete="username" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="nama@perusahaan.com"/></label>
+        <label>Password<input type="password" autoComplete="current-password" required value={password} onChange={e=>setPassword(e.target.value)} placeholder="Masukkan password"/></label>
+        {error && <div className="error"><AlertCircle size={16}/>{error}</div>}
+        {info && <p className="hint" role="status">{info}</p>}
+        <button type="button" className="inline-action" onClick={()=>void resetPassword()} disabled={resetPending}>{resetPending?'Mengirim...':'Lupa password / tautan undangan kedaluwarsa?'}</button>
+        <button type="submit" className="btn primary login-submit" disabled={pending}>{pending?'Memverifikasi...':'Masuk ke Dashboard'}<ArrowRight size={17}/></button>
+      </form>
+      <div className="secure-note"><ShieldCheck size={17}/> Akses aplikasi dilindungi Authentication dan RLS Supabase.</div>
+    </div></section>
+  </div>
+}
+
+type SessionData = {user: User; profile: DataRow | null; roles: string[]}
+
+function Dashboard({data,roles,onNavigate,error}: {data:DataMap;roles:string[];onNavigate:(key:string)=>void;error:string}) {
+  const activeUnits = data.units.filter(u=>u.is_active).length
+  const stats = [
+    {label:'Site Operasional',v:data.sites.filter(r=>r.is_active).length,icon:Building2,shade:'teal',suffix:'site'},
+    {label:'Unit Terdaftar',v:data.units.length,icon:CarFront,shade:'blue',suffix:'unit'},
+    {label:'Stasiun BBM',v:data.fuel_stations.length,icon:Fuel,shade:'violet',suffix:'stasiun'},
+    {label:'Tangki Tercatat',v:data.fuel_tanks.length,icon:Database,shade:'amber',suffix:'tangki'},
+  ]
+  const bySite = data.sites.map(s=>({
+    name: textValue(s,'name').replace('Site ',''),
+    units: data.units.filter(u=>u.site_id===s.id).length,
+    stations: data.fuel_stations.filter(f=>f.site_id===s.id).length
+  }))
+  const maxUnits = Math.max(1,...bySite.map(d=>d.units))
+  return <div className="page-content">
+    <div className="page-title"><div><div className="eyebrow">OPERATIONAL OVERVIEW</div><h1>Dashboard Pusat</h1><p>Ringkasan data master berdasarkan database HRB FUEL Anda.</p></div><span className="stage-label"><span className="stage-dot"/> DEVELOPMENT v0.4.1</span></div>
+    {error && <div className="error"><AlertCircle size={18}/>{error}</div>}
+    <div className="metric-grid">{stats.map(s=><div className="metric" key={s.label}><div className={'metric-icon '+s.shade}><s.icon size={21}/></div><div className="metric-value">{shortNumber(s.v)}<span>{s.suffix}</span></div><div className="metric-label">{s.label}</div><div className="metric-line"/></div>)}</div>
+    <div className="dashboard-grid">
+      <div className="panel distribution"><div className="panel-head"><div><h3>Distribusi Unit per Site</h3><p>Komposisi unit berdasarkan site administratif</p></div><Layers3 size={19}/></div>
+      {bySite.length ? <div className="distribution-list">{bySite.map(site=><div className="dist-item" key={site.name}><div className="dist-label"><span>{site.name}</span><b>{site.units} unit</b></div><div className="track"><div className="track-fill" style={{width:`${site.units/maxUnits*100}%`}}/></div></div>)}</div> : <EmptyText text="Master site belum tersedia."/>}</div>
+      <div className="panel coverage"><div className="panel-head"><div><h3>Ringkasan Database</h3><p>Kelengkapan tahap fondasi aplikasi</p></div><ShieldCheck size={19}/></div>
+        <div className="coverage-list"><div><span><Check size={16}/> Master Site</span><strong>{data.sites.length} data</strong></div><div><span><Check size={16}/> Departemen</span><strong>{data.departments.length} data</strong></div><div><span><Check size={16}/> Unit Aktif</span><strong>{activeUnits} unit</strong></div><div><span><Check size={16}/> Stasiun & Tangki</span><strong>{data.fuel_stations.length} / {data.fuel_tanks.length}</strong></div></div>
+        <button className="inline-action" onClick={()=>onNavigate('units')}>Kelola Master Unit <ArrowRight size={15}/></button>
+      </div>
+    </div>
+    <div className="dashboard-grid lower">
+      <div className="panel"><div className="panel-head"><div><h3>Akses Anda</h3><p>Role terverifikasi dari akun Supabase</p></div><Users size={19}/></div><div className="role-pills">{roles.map(r=><span key={r}>{roleLabels[r]||r}</span>)}</div><p className="subcopy">Akses penambahan/perubahan dibatasi oleh kebijakan database sesuai role.</p></div>
+      <div className="panel"><div className="panel-head"><div><h3>Modul Berikutnya</h3><p>Belum tersedia pada v0.4.1</p></div><Gauge size={19}/></div><div className="next-list"><span><FileClock size={17}/> Voucher & Approval</span><span><Truck size={17}/> Transaksi dan Mutasi Stok</span><span><Activity size={17}/> Fuel Efficiency km/L & L/HM</span></div><div className="note-strip">Saldo stok dan jumlah transaksi belum dibuat. Dashboard tidak menampilkan angka simulasi sebagai data aktual.</div></div>
+    </div>
+  </div>
+}
+function EmptyText({text}:{text:string}){return <div className="empty"><Database size={27}/><strong>Belum ada data</strong><p>{text}</p></div>}
+
+function MasterPage({table,data,roles,onReload,loadError,loading}: {table:TableKey; data:DataMap; roles:string[];onReload:()=>Promise<void>;loadError:string;loading:boolean}) {
+  const [query,setQuery]=useState('')
+  const [siteFilter,setSiteFilter]=useState('')
+  const [locationFilter,setLocationFilter]=useState('')
+  const [showImport,setShowImport]=useState(false)
+  const [qrRow,setQrRow]=useState<DataRow|null>(null)
+  const [page,setPage]=useState(1)
+  const [deptFilter,setDeptFilter]=useState('')
+  const [modal,setModal]=useState<DataRow|null>(null)
+  const [editing,setEditing]=useState(false)
+  const [saving,setSaving]=useState(false)
+  const [formError,setFormError]=useState('')
+  const [form,setForm]=useState<Record<string,string|boolean>>({})
+  const writing = canWrite(roles,table)
+  const printing = table==='units' && canPrintQr(roles)
+  const rows = data[table]
+  const findDisplay = useCallback((ref:TableKey,id:unknown) => {
+    const r=data[ref].find(x=>x.id===id)
+    if (!r) return id==null?'—':String(id).slice(0,8)
+    return textValue(r,'name') || textValue(r,'unit_code') || textValue(r,'code') || String(id)
+  },[data])
+  const filtered = useMemo(() => rows.filter(row => {
+    const vals=listingColumns[table].map(k=>[row[k],k.endsWith('_id') ? findDisplay(k==='site_id'?'sites':k==='department_id'?'departments':'fuel_stations',row[k]):''].join(' ')).join(' ')
+    const match=vals.toLowerCase().includes(query.toLowerCase())
+    return match && (table!=='units'||(!siteFilter||row.site_id===siteFilter)&&(!deptFilter||row.department_id===deptFilter)&&(!locationFilter||row.current_location===locationFilter))
+  }), [rows,query,table,siteFilter,deptFilter,locationFilter,findDisplay])
+  useEffect(()=>setPage(1),[query,siteFilter,deptFilter,locationFilter,table])
+  const totalPages=Math.max(1,Math.ceil(filtered.length/50))
+  const currentPage=Math.min(page,totalPages)
+  function openModal(r?:DataRow) {
+    const editable=Boolean(r); setEditing(editable); setModal(r||{}); setFormError('')
+    const initial:Record<string,string|boolean>={}
+    for(const f of fieldSets[table]){
+      const orig=r?.[f.name]
+      if (f.kind==='boolean') initial[f.name]=orig===undefined?(table==='units'?false:true):Boolean(orig)
+      else if(orig!=null) initial[f.name]=String(orig)
+      else if(f.name==='tank_type') initial[f.name]='MAIN'
+      else if(f.name==='unit_type') initial[f.name]='LV'
+      else if(f.name==='meter_type') initial[f.name]='KM'
+      else if(f.name==='minimum_stock_liters') initial[f.name]='0'
+      else initial[f.name]=''
+    }
+    setForm(initial)
+  }
+  function changeField(name:string,value:string|boolean){
+    setForm(s=>{
+      if(name==='unit_type'){
+        const meter=value==='LV'?'KM':value==='OTHER'?'NONE':'HM'
+        return {...s,[name]:value,meter_type:meter}
+      }
+      return {...s,[name]:value}
+    })
+  }
+  async function save(e:FormEvent){
+    e.preventDefault()
+    if (!supabase) return
+    if(saving||!writing||loading)return
+    setSaving(true); setFormError('')
+    const payload:Record<string,unknown>={}
+    for (const f of fieldSets[table]) {
+      if(editing && f.locked) continue
+      const value=typeof form[f.name]==='string'?String(form[f.name]).trim():form[f.name]
+      if(f.required && (value==='' || value===undefined || value===null)) {setFormError(`${f.label} wajib diisi.`);setSaving(false);return}
+      if(f.kind==='boolean') payload[f.name]=Boolean(value)
+      else if(f.kind==='number') {if(value!==''&&!Number.isFinite(Number(value))){setFormError(`${f.label} harus berupa angka yang valid.`);setSaving(false);return}payload[f.name]=value===''?null:Number(value)}
+      else payload[f.name]=value===''?null:String(value).trim()
+    }
+    if(table==='fuel_tanks'&&Number(payload.minimum_stock_liters)>Number(payload.capacity_liters||form.capacity_liters)){
+      setFormError('Batas minimum stok tidak boleh melebihi kapasitas tangki.');setSaving(false);return
+    }
+    if(table==='fuel_stations'){
+      const lat=payload.latitude,lon=payload.longitude,radius=payload.gps_radius_m
+      if((lat===null)!==(lon===null)||(lat!==null&&(!Number.isFinite(Number(lat))||Math.abs(Number(lat))>90))||(lon!==null&&(!Number.isFinite(Number(lon))||Math.abs(Number(lon))>180))||(radius!==null&&(!Number.isFinite(Number(radius))||Number(radius)<=0||!Number.isInteger(radius)))){setFormError('Koordinat harus berpasangan dan valid; radius harus bilangan bulat positif.');setSaving(false);return}
+    }
+    if(table==='units'){
+      const active=Boolean(payload.is_active)
+      const dep=payload.department_id ?? form.department_id
+      if(active && !dep){setFormError('Unit aktif wajib memiliki departemen pemilik.');setSaving(false);return}
+      if(active && !data.site_departments.some(r=>r.site_id===payload.site_id && r.department_id===dep && r.is_active===true)) {setFormError('Relasi Site Asal dan Departemen Pemilik belum aktif. Tambahkan atau aktifkan di menu Relasi Site & Dept, lalu muat ulang.');setSaving(false);return}
+      if(active && (!data.sites.some(r=>r.id===payload.site_id&&r.is_active===true)||!data.departments.some(r=>r.id===dep&&r.is_active===true))){setFormError('Site dan departemen harus aktif.');setSaving(false);return}
+    }
+    try{
+      const changes=editing?changedFields(payload,modal||{}):payload
+      if(editing&&!Object.keys(changes).length){setModal(null);return}
+      let res
+      if(editing){
+        if(table==='site_departments') res=await supabase.from(table).update(changes).eq('site_id',textValue(modal||{},'site_id')).eq('department_id',textValue(modal||{},'department_id')).select('site_id').single()
+        else res=await supabase.from(table).update(changes).eq('id',textValue(modal||{},'id')).select('id').single()
+      } else res=await supabase.from(table).insert(payload).select(table==='site_departments'?'site_id':'id').single()
+      if(res.error) throw res.error
+      setModal(null)
+      await onReload()
+    } catch(err){const msg=errorMessage(err);setFormError(msg)}
+    finally{setSaving(false)}
+  }
+  function display(row:DataRow,key:string){
+    if(key==='is_active') return <span className={'state-tag '+(row[key]?'on':'off')}><span className="state-dot"/>{row[key]?'Aktif':'Nonaktif'}</span>
+    if(key==='site_id') return findDisplay('sites',row[key])
+    if(key==='department_id') return findDisplay('departments',row[key])
+    if(key==='station_id') return findDisplay('fuel_stations',row[key])
+    if(key==='tank_type') return row[key]==='MAIN'?'Utama':'Cadangan'
+    if(key==='unit_type') return ({LV:'LV',HEAVY_EQUIPMENT:'Alat Berat',GENSET:'Genset',OTHER:'Lainnya'} as Record<string,string>)[String(row[key])]||String(row[key])
+    if(key==='capacity_liters'||key==='minimum_stock_liters') return `${shortNumber(Number(row[key])||0)} L`
+    return row[key]==null?'—':String(row[key])
+  }
+  function refOptions(ref:TableKey) {return data[ref].map(row=>({value:String(row.id),label: textValue(row,'name')+(textValue(row,'code')?` (${textValue(row,'code')})`:'')}))}
+  return <div className="page-content">
+    <div className="page-title"><div><div className="eyebrow">MASTER DATA</div><h1>{names[table]}</h1><p>{descriptions[table]}</p></div>
+    {writing&& <div className="tool-actions">{importable(table)&&<button className="btn outline" disabled={loading||!!loadError} title={loadError?"Muat ulang master data terlebih dahulu":"Import Excel"} onClick={()=>setShowImport(true)}>Import Excel</button>}<button className="btn primary" onClick={()=>openModal()}><Plus size={18}/>Tambah Data</button></div>}</div>
+    {loadError&&<div className="error" role="alert">{loadError}</div>}
+    <div className="panel master-panel">
+      <div className="master-toolbar"><div className="search-field"><Search size={18}/><input aria-label="Cari master data" placeholder="Cari data master..." value={query} onChange={e=>setQuery(e.target.value)}/></div>
+        {table==='units'&&<><select value={siteFilter} onChange={e=>setSiteFilter(e.target.value)} aria-label="Filter site"><option value="">Semua Site</option>{data.sites.map(s=><option key={String(s.id)} value={String(s.id)}>{String(s.name)}</option>)}</select>
+          <select value={deptFilter} onChange={e=>setDeptFilter(e.target.value)} aria-label="Filter departemen"><option value="">Semua Departemen</option>{data.departments.map(d=><option key={String(d.id)} value={String(d.id)}>{String(d.name)}</option>)}</select><select aria-label="Filter lokasi unit" value={locationFilter} onChange={e=>setLocationFilter(e.target.value)}><option value="">Semua Lokasi</option>{Array.from(new Set(data.units.map(r=>textValue(r,"current_location")).filter(Boolean))).sort().map(l=><option key={l} value={l}>{l}</option>)}</select></>}
+        <span className="results-count">{filtered.length} data</span></div>
+      {filtered.length ? <div className="table-scroll"><table className="data-table"><thead><tr>{listingColumns[table].map(k=><th key={k}>{pretty(k)}</th>)}{(writing||printing)&&<th className="right">Aksi</th>}</tr></thead>
+      <tbody>{filtered.slice((currentPage-1)*50,currentPage*50).map((row,i)=><tr key={String(row.id||`${row.site_id}-${row.department_id}-${i}`)}>{listingColumns[table].map((key,j)=><td key={key} className={j===0?'primary-cell':''}>{display(row,key)}</td>)}{(writing||printing)&&<td className="right">{printing&&<button className="small-action qr-action" onClick={()=>setQrRow(row)}>QR Label</button>}{writing&&<button className="small-action" onClick={()=>openModal(row)}>Edit <ArrowUpRight size={14}/></button>}</td>}</tr>)}</tbody></table></div> : <EmptyText text={rows.length?'Tidak ada data yang sesuai filter.':'Belum ada data. Gunakan Tambah Data untuk memulai.'}/>}
+    </div>
+    {filtered.length>50&&<div className="tool-pagination"><button className="btn outline" disabled={currentPage===1} onClick={()=>setPage(currentPage-1)}>Sebelumnya</button><span>Halaman {currentPage} / {totalPages}</span><button className="btn outline" disabled={currentPage===totalPages} onClick={()=>setPage(currentPage+1)}>Berikutnya</button></div>}
+    {showImport&&writing&&importable(table)&&<ImportDialog table={table} data={data} onClose={()=>setShowImport(false)} onReload={onReload}/>}
+    {qrRow&&printing&&<QrDialog row={qrRow} onClose={()=>setQrRow(null)}/>}
+    <div className="info-note"><ShieldCheck size={18}/><p>{printing&&!writing?'Akun Anda memiliki akses baca dan cetak QR, tanpa hak edit.':writing?'Perubahan Anda dikendalikan oleh RLS dan tercatat pada audit master data.':'Akun Anda hanya memiliki akses baca pada modul ini.'} Saldo tangki, token QR, dan histori transaksi tidak dapat diedit melalui Master Data.</p></div>
+    {modal!==null&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget&&!saving)setModal(null)}}><div className="modal" role="dialog" aria-modal="true" aria-label={editing?'Edit Data':'Tambah Data'}>
+      <div className="modal-header"><div><div className="eyebrow">{editing?'PERBARUI MASTER':'DATA BARU'}</div><h2>{names[table]}</h2></div><button className="icon-button" onClick={()=>setModal(null)} disabled={saving} aria-label="Tutup"><X size={19}/></button></div>
+      <form onSubmit={save}><div className="modal-body"><div className="form-grid">{table==='fuel_stations'&&<GpsCapture onPosition={(lat,lon)=>setForm(f=>({...f,latitude:lat,longitude:lon}))}/>}{fieldSets[table].map(f=>{
+        const val=form[f.name]
+        const disabled=Boolean(editing&&f.locked)
+        return <label key={f.name} className={(f.name==='name'||f.name==='current_location'||f.name==='description'?'wide ':'')+'form-field'}>
+          <span>{f.label}{f.required&&<b className="required"> *</b>}</span>
+          {f.kind==='boolean'?<div className="switch-row"><input type="checkbox" checked={Boolean(val)} onChange={e=>changeField(f.name,e.target.checked)}/><span>{val?'Aktif':'Nonaktif'}</span></div>:
+          f.kind==='select'?<select value={String(val??'')} disabled={disabled} required={f.required} onChange={e=>changeField(f.name,e.target.value)}>
+            <option value="">— Pilih {f.label} —</option>{(f.ref?refOptions(f.ref):f.choices||[]).map(option=><option key={option.value} value={option.value}>{option.label}</option>)}
+          </select>:<input type={f.kind==='number'?'number':'text'} step={f.kind==='number'?'any':undefined} required={f.required} disabled={disabled} value={String(val??'')} onChange={e=>changeField(f.name,e.target.value)} placeholder={f.label}/>}
+          {f.hint&&<small>{f.hint}</small>}
+        </label>
+      })}</div>{formError&&<div className="error"><AlertCircle size={16}/>{formError}</div>}</div><div className="modal-footer"><button type="button" className="btn outline" onClick={()=>setModal(null)} disabled={saving}>Batal</button><button type="submit" className="btn primary" disabled={saving}>{saving?'Menyimpan...':editing?'Simpan Perubahan':'Tambah Data'}<Check size={17}/></button></div></form>
+    </div></div>}
+  </div>
+}
+
+
+type AdminAccount = {
+  id: string; email: string; created_at: string
+  profile: {full_name:string;employee_code:string|null;is_active:boolean;site_id:string|null;department_id:string|null}|null
+  roles: {role_code:string;site_id:string|null;station_id:string|null;is_active:boolean}[]
+}
+
+function AccountsPage({data, currentId}: {data:DataMap;currentId:string}) {
+  const [records,setRecords]=useState<AdminAccount[]>([])
+  const [page,setPage]=useState(1)
+  const [hasMore,setHasMore]=useState(false)
+  const [busy,setBusy]=useState(false)
+  const [working,setWorking]=useState('')
+  const [error,setError]=useState('')
+  const [success,setSuccess]=useState('')
+  const [query,setQuery]=useState('')
+  const [showInvite,setShowInvite]=useState(false)
+  const [delivery,setDelivery]=useState<'email'|'link'>('email')
+  const [activation,setActivation]=useState('')
+  const [copied,setCopied]=useState(false)
+  const [verified,setVerified]=useState(false)
+  const [inviteError,setInviteError]=useState('')
+  const [form,setForm]=useState({email:'',full_name:'',employee_code:'',role_code:'DRIVER_OPERATOR',site_id:'',department_id:'',station_id:''})
+  const canSite = form.role_code==='SITE_LOGISTICS_ADMIN'
+  const canStation = form.role_code==='FUEL_ATTENDANT'
+  const siteName=(id:string|null)=>String(data.sites.find(s=>s.id===id)?.name || '—')
+  const deptName=(id:string|null)=>String(data.departments.find(s=>s.id===id)?.name || '—')
+  const stationName=(id:string|null)=>String(data.fuel_stations.find(s=>s.id===id)?.name || '—')
+  const loadAccounts=useCallback(async()=>{
+    const client=supabase
+    if(!client)return
+    setBusy(true);setError('')
+    try {
+      const {data:response,error:apiError}=await client.functions.invoke('hrb-user-admin',{body:{action:'list',page}})
+      if(apiError)throw new Error(await functionError(apiError))
+      const result=response as {users?:AdminAccount[];hasMore?:boolean;error?:string}
+      if(result.error)throw new Error(result.error)
+      setRecords(Array.isArray(result.users)?result.users:[])
+      setHasMore(Boolean(result.hasMore))
+    }catch(err){setError('Tidak dapat memuat akun. Pastikan Edge Function hrb-user-admin sudah dipasang. '+errorMessage(err))}
+    finally{setBusy(false)}
+  },[page])
+  useEffect(()=>{void loadAccounts()},[loadAccounts])
+  const filtered=records.filter(r=>[r.email,r.profile?.full_name,r.profile?.employee_code,...r.roles.map(x=>x.role_code)].join(' ').toLowerCase().includes(query.toLowerCase()))
+  async function submitInvite(e:FormEvent){
+    e.preventDefault(); const client=supabase;if(!client)return
+    if(working)return
+    setWorking('invite');setError('');setSuccess('');setInviteError('');setActivation('');setCopied(false)
+    try {
+      const {data:response,error:apiError}=await client.functions.invoke('hrb-user-admin',{body:{action:'invite',delivery,identity_verified:verified,...form,
+        site_id:form.site_id||null,department_id:form.department_id||null,station_id:form.station_id||null}})
+      if(apiError)throw new Error(await functionError(apiError))
+      const result=response as {error?:string;message?:string;activation_link?:string}
+      if(result.error)throw new Error(result.error)
+      if(delivery==='link'&&!result.activation_link)throw new Error('Tautan tidak diterima; periksa daftar akun sebelum mengulang.')
+      if(result.activation_link)setActivation(result.activation_link)
+      setSuccess(result.message||'Akun berhasil dibuat')
+      setShowInvite(false)
+      setForm({email:'',full_name:'',employee_code:'',role_code:'DRIVER_OPERATOR',site_id:'',department_id:'',station_id:''})
+      await loadAccounts()
+    } catch(err){setInviteError(errorMessage(err))}
+    finally{setWorking('')}
+  }
+  async function setActive(row:AdminAccount){
+    if(!row.profile || row.id===currentId)return
+    const next=!row.profile.is_active
+    if(!window.confirm(`${next?'Aktifkan':'Nonaktifkan'} akun ${row.profile.full_name}?`))return
+    const client=supabase;if(!client)return
+    setWorking(row.id);setError('');setSuccess('')
+    try {
+      const {data:response,error:apiError}=await client.functions.invoke('hrb-user-admin',{body:{action:'set_active',user_id:row.id,is_active:next}})
+      if(apiError)throw new Error(await functionError(apiError))
+      const result=response as {error?:string;message?:string}
+      if(result.error)throw new Error(result.error)
+      setSuccess(result.message||'Status diperbarui')
+      await loadAccounts()
+    }catch(err){setError(errorMessage(err))}
+    finally{setWorking('')}
+  }
+  return <div className="page-content">
+    <div className="page-title"><div><div className="eyebrow">ADMINISTRATOR PORTAL</div><h1>Manajemen Akun</h1><p>Kelola undangan akun dan status pengguna. Otorisasi diproses di server.</p></div>
+      <button className="btn primary" disabled={!!working||!!activation} onClick={()=>{setError('');setInviteError('');setDelivery('email');setVerified(false);setShowInvite(true)}}><Plus size={18}/>Tambah Karyawan</button></div>
+    <div className="info-note"><ShieldCheck size={18}/><p>Hanya Administrator dapat mengakses operasi akun ini. Password tidak disimpan di aplikasi. Role awal dipilih saat undangan dibuat, dan setiap perubahan status dicatat dalam audit.</p></div>
+    {error&&<div className="error" style={{marginTop:15}}><AlertCircle size={17}/>{error}</div>}
+    {success&&<div className="notice-banner" style={{borderRadius:9,marginTop:15}}><Check size={16}/>{success}</div>}
+    <div className="panel master-panel" style={{marginTop:18}}>
+      <div className="master-toolbar"><div className="search-field"><Search size={18}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Cari akun pada halaman ini..."/></div><button className="btn outline" onClick={()=>void loadAccounts()} disabled={busy}><RefreshCw size={15}/>Muat Ulang</button><span className="results-count">{busy?'Memuat...':`${filtered.length} akun (hal. ${page})`}</span></div>
+      {filtered.length?<div className="table-scroll"><table className="data-table"><thead><tr><th>Karyawan</th><th>Email</th><th>Role & Lingkup</th><th>Status</th><th className="right">Aksi</th></tr></thead>
+        <tbody>{filtered.map(r=><tr key={r.id}><td className="primary-cell">{r.profile?.full_name||'Profil belum dibuat'}<div style={{fontSize:10,color:'#8ca1a0',marginTop:4}}>{r.profile?.employee_code||'—'}</div></td>
+          <td>{r.email}</td><td>{r.roles.length?r.roles.map((x,i)=><div key={i} style={{lineHeight:1.8}}>{roleLabels[x.role_code]||x.role_code}<span style={{display:'block',fontSize:10,color:'#8ca1a0'}}>{x.site_id?siteName(x.site_id):x.station_id?stationName(x.station_id):r.profile?.department_id?deptName(r.profile.department_id):'Akses global'}</span></div>):'Belum ada role'}</td>
+          <td><span className={'state-tag '+(r.profile?.is_active?'on':'off')}><span className="state-dot"/>{r.profile?.is_active?'Aktif':'Nonaktif'}</span></td>
+          <td className="right">{r.id!==currentId && r.profile && !r.roles.some(x=>x.role_code==='APP_ADMIN')?<button className="small-action" disabled={Boolean(working)} onClick={()=>void setActive(r)}>{working===r.id?'Memproses...':r.profile.is_active?'Nonaktifkan':'Aktifkan'}</button>:<span style={{color:'#a2b3af'}}>—</span>}</td></tr>)}</tbody></table></div>
+      :<EmptyText text={busy?'Sedang memuat pengguna...':'Belum ada akun atau tidak ada yang cocok pada halaman ini.'}/>}
+      <div className="master-toolbar" style={{justifyContent:'flex-end'}}><button className="btn outline" disabled={page===1||busy} onClick={()=>setPage(p=>Math.max(1,p-1))}>Sebelumnya</button><span className="results-count">Halaman {page}</span><button className="btn outline" disabled={!hasMore||busy} onClick={()=>setPage(p=>p+1)}>Berikutnya</button></div>
+    </div>
+    {activation&&<div className="modal-backdrop"><div className="modal" role="dialog" aria-modal="true" aria-label="Tautan aktivasi"><div className="modal-header"><h2>Tautan aktivasi siap</h2></div><div className="modal-body"><p>Salin dan berikan secara pribadi kepada karyawan yang dituju. Tautan dapat digunakan untuk masuk akun; jangan bagikan ke pihak lain. Berlaku sesuai masa token Supabase.</p><label className="form-field"><span>Tautan rahasia (tidak disimpan aplikasi)</span><input readOnly value={activation} onFocus={e=>e.target.select()}/></label><button className="btn outline" onClick={async()=>{try{await navigator.clipboard.writeText(activation);setCopied(true)}catch{setCopied(false)}}}>{copied?'Disalin':'Salin tautan'}</button><p className="subcopy">Jika salin otomatis gagal, pilih teks di atas dan salin manual. Tautan tidak akan tampil lagi setelah ditutup.</p></div><div className="modal-footer"><button className="btn primary" onClick={()=>{setActivation('');setCopied(false)}}>Selesai</button></div></div></div>}
+    {showInvite&&<div className="modal-backdrop"><div className="modal" role="dialog" aria-modal="true" aria-label="Tambah Karyawan">
+      <div className="modal-header"><div><div className="eyebrow">AKSES BARU</div><h2>Tambah Karyawan</h2></div><button className="icon-button" onClick={()=>setShowInvite(false)} disabled={Boolean(working)}><X size={19}/></button></div>
+      <form onSubmit={submitInvite}><div className="modal-body"><div className="form-grid">
+        <label className="form-field"><span>Nama Lengkap *</span><input required value={form.full_name} onChange={e=>setForm(f=>({...f,full_name:e.target.value}))}/></label>
+        <label className="form-field"><span>Email *</span><input type="email" required value={form.email} onChange={e=>setForm(f=>({...f,email:e.target.value}))}/></label>
+        <label className="form-field"><span>Kode Karyawan</span><input value={form.employee_code} onChange={e=>setForm(f=>({...f,employee_code:e.target.value}))}/></label>
+        <label className="form-field"><span>Role Awal *</span><select value={form.role_code} onChange={e=>setForm(f=>({...f,role_code:e.target.value,station_id:'',site_id:e.target.value==='FUEL_ATTENDANT'?'':f.site_id}))}>{Object.entries(roleLabels).filter(([key])=>key!=='APP_ADMIN').map(([key,value])=><option key={key} value={key}>{value}</option>)}</select></label>
+        <label className="form-field"><span>Site Karyawan {canSite?'*':''}</span><select value={form.site_id} required={canSite} onChange={e=>setForm(f=>({...f,site_id:e.target.value}))} disabled={canStation}><option value="">— Pilih Site —</option>{data.sites.filter(x=>x.is_active).map(s=><option key={String(s.id)} value={String(s.id)}>{String(s.name)}</option>)}</select></label>
+        <label className="form-field"><span>Departemen</span><select value={form.department_id} onChange={e=>setForm(f=>({...f,department_id:e.target.value}))}><option value="">— Pilih Departemen —</option>{data.departments.filter(x=>x.is_active).map(d=><option key={String(d.id)} value={String(d.id)}>{String(d.name)}</option>)}</select></label>
+        {canStation&&<label className="form-field wide"><span>Stasiun BBM Tugas *</span><select required value={form.station_id} onChange={e=>setForm(f=>({...f,station_id:e.target.value}))}><option value="">— Pilih Stasiun —</option>{data.fuel_stations.filter(x=>x.is_active).map(s=><option key={String(s.id)} value={String(s.id)}>{String(s.name)}</option>)}</select></label>}
+      <label className="form-field wide"><span>Metode aktivasi</span><select value={delivery} onChange={e=>setDelivery(e.target.value==='link'?'link':'email')}><option value="email">Kirim undangan email</option><option value="link">Buat tautan aktivasi manual (tanpa email)</option></select></label>{delivery==='link'&&<label className="form-field wide"><span><input type="checkbox" checked={verified} onChange={e=>setVerified(e.target.checked)} required/> Saya telah memverifikasi identitas penerima dan akan menyerahkan tautan secara privat.</span></label>}
+      </div><div className="info-note"><CircleHelp size={18}/><p>{delivery==='email'?'Undangan dikirim ke email karyawan.':'Tautan rahasia ditampilkan satu kali. Berikan langsung hanya kepada karyawan yang telah diverifikasi identitasnya; jangan buka sendiri atau bagikan di grup.'} Karyawan membuat password sendiri. Atasan Departemen perlu penetapan wilayah approval.</p></div>{inviteError&&<div className="error" role="alert">{inviteError}</div>}</div>
+      <div className="modal-footer"><button type="button" className="btn outline" disabled={Boolean(working)} onClick={()=>setShowInvite(false)}>Batal</button><button type="submit" className="btn primary" disabled={Boolean(working)||(delivery==='link'&&!verified)}>{working?'Memproses...':delivery==='link'?'Buat Tautan':'Kirim Undangan'}<ArrowRight size={17}/></button></div></form>
+    </div></div>}
+  </div>
+}
+
+function Roadmap({roles}:{roles:string[]}) {return <div className="page-content"><div className="page-title"><div><div className="eyebrow">ROADMAP</div><h1>Modul Tahap Berikutnya</h1><p>Fitur ini belum diaktifkan pada fondasi v0.4.1.</p></div></div><div className="roadmap-grid">
+  {[{icon:ClipboardList,title:'Pengajuan & Approval',detail:'Driver → Atasan Departemen → Admin Logistik Site → Kepala Logistik.'},
+    {icon:FileClock,title:'Voucher & Tanda Tangan',detail:'Voucher berlaku 24 jam, tanda tangan profil dan versi dokumen.'},
+    {icon:Truck,title:'Pengisian BBM',detail:'Scan unit, batas realisasi ≤ persetujuan, pengurangan stok sekali.'},
+    {icon:Warehouse,title:'Persediaan & Stock Opname',detail:'Saldo per tangki, penerimaan, koreksi disetujui, audit mutasi.'},
+    {icon:Gauge,title:'Efisiensi BBM',detail:'Estimasi km/L atau L/HM dibanding standar Kepala Logistik.'},
+    {icon:Users,title:'Kelola Akun & Delegasi',detail:'Membutuhkan API otorisasi server terpisah; belum aman dibuka dari frontend.'}
+  ].map(i=><div className="panel roadmap-card" key={i.title}><div className="metric-icon teal"><i.icon size={23}/></div><h3>{i.title}</h3><p>{i.detail}</p><span>Fase berikutnya <ArrowRight size={14}/></span></div>)}</div><div className="info-note"><CircleHelp size={18}/><p>Role login saat ini: {roles.map(r=>roleLabels[r]||r).join(' • ')}. Jangan gunakan v0.4.1 untuk transaksi stok atau voucher perusahaan.</p></div></div>}
+
+function Application({session,onLogout}:{session:SessionData;onLogout:()=>Promise<void>}){
+  const [active,setActive]=useState<string>('overview')
+  const [data,setData]=useState<DataMap>(emptyData())
+  const [loading,setLoading]=useState(false)
+  const [loadError,setLoadError]=useState('')
+  const [mobileNav,setMobileNav]=useState(false)
+  const [notice,setNotice]=useState('')
+  const refresh = useCallback(async()=>{
+    // Keep a non-null client reference for use inside Promise callbacks.
+    const client = supabase
+    if (!client) return
+    setLoading(true); setLoadError('')
+    try {
+      const next = emptyData()
+      const errors: string[] = []
+      await Promise.all(tableKeys.map(async t=>{
+        const rows:DataRow[]=[]
+        for(let offset=0;;offset+=500){
+          let q=client.from(t).select(safeColumns[t]);
+          q=t==='site_departments'?q.order('site_id').order('department_id'):q.order('id')
+          const res=await q.range(offset,offset+499)
+          if(res.error){errors.push(`${names[t]}: ${res.error.message}`);break}
+          const raw:unknown=res.data
+          if(!Array.isArray(raw)){errors.push(`${names[t]}: respons data tidak valid`);break}
+          rows.push(...raw.filter((r):r is DataRow=>r!==null&&typeof r==='object'&&!Array.isArray(r)))
+          if(raw.length<500){next[t]=rows;break}
+        }
+      }))
+      setData(next)
+      if (errors.length) setLoadError(errors.join(' | '))
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : 'Gagal memuat data master.')
+    } finally {
+      setLoading(false)
+    }
+  },[])
+  useEffect(()=>{void refresh()},[refresh])
+  function navigate(p:string){setActive(p);setMobileNav(false);setNotice('')}
+  const items: {heading:string; entries:{id:string;label:string;icon:typeof Database}[]}[]=[
+    {heading:'WORKSPACE',entries:[{id:'overview',label:'Dashboard Pusat',icon:Layers3}]},
+    {heading:'AKUN & AKSES',entries:session.roles.includes('APP_ADMIN')?[{id:'accounts',label:'Manajemen Akun',icon:Users}]:[]},
+    {heading:'PERSETUJUAN',entries:[...(session.roles.includes('APP_ADMIN')?[{id:'approval-map',label:'Pemetaan Atasan',icon:ShieldCheck}]:[]),...(session.roles.some(r=>signatureRoles.includes(r))?[{id:'my-signature',label:'Tanda Tangan Saya',icon:FileClock}]:[])]},
+    {heading:'MASTER DATA',entries:[{id:'sites',label:'Site Operasional',icon:MapPin},{id:'departments',label:'Departemen',icon:Building2},{id:'site_departments',label:'Relasi Site & Dept',icon:SlidersHorizontal},{id:'fuel_stations',label:'Stasiun BBM',icon:Fuel},{id:'fuel_tanks',label:'Tangki Solar',icon:Database},{id:'units',label:'Kendaraan & Mesin',icon:CarFront}]},
+    {heading:'PENGEMBANGAN',entries:[{id:'roadmap',label:'Modul Berikutnya',icon:ClipboardList}]}
+  ]
+  return <div className="app-shell">
+    {mobileNav&&<div className="sidebar-shade" onClick={()=>setMobileNav(false)}/>}
+    <aside className={'sidebar '+(mobileNav?'show':'')}><div className="sidebar-brand"><Brand light/><button className="sidebar-close" onClick={()=>setMobileNav(false)}><X size={18}/></button></div>
+      <div className="sidebar-workspace"><span className="workspace-dot"/><div><strong>HRB FUEL</strong><small>PT Hutan Rindang Banua</small></div><ChevronDown size={16}/></div>
+      <nav className="sidebar-nav">{items.map(group=><div className="nav-section" key={group.heading}><div className="nav-heading">{group.heading}</div>{group.entries.map(e=><button key={e.id} className={'nav-link '+(active===e.id?'active':'')} onClick={()=>navigate(e.id)}><e.icon size={18}/><span>{e.label}</span>{active===e.id&&<ChevronRight size={15}/>}</button>)}</div>)}</nav>
+      <div className="sidebar-bottom"><div className="sidebar-help"><ShieldCheck size={19}/><div><strong>Protected Workspace</strong><small>Supabase Authentication + RLS</small></div></div><div className="sidebar-version">HRB FUEL v0.4.1 • DEVELOPMENT</div></div>
+    </aside>
+    <div className="main-layout"><header className="topbar"><div className="topbar-left"><button className="hamburger icon-button" onClick={()=>setMobileNav(true)} aria-label="Buka menu"><Menu size={20}/></button><span className="breadcrumb-start">Workspace</span><ChevronRight size={15}/><strong>{active==='overview'?'Dashboard':active==='roadmap'?'Pengembangan':active==='accounts'?'Manajemen Akun':active==='approval-map'?'Pemetaan Atasan':active==='my-signature'?'Tanda Tangan Saya':names[active as TableKey]}</strong></div><div className="topbar-actions">
+      <button onClick={()=>void refresh()} className="icon-button" aria-label="Muat ulang data" title="Refresh" disabled={loading}><RefreshCw size={18} className={loading?'spin':''}/></button>
+      <button onClick={()=>setNotice(notice?'':'Notifikasi transaksi akan tersedia pada fase berikutnya.')} className="icon-button" aria-label="Notifikasi"><Bell size={19}/></button>
+      <div className="topbar-divider"/><div className="user-avatar">{textValue(session.profile||{},'full_name').slice(0,1)||'A'}</div><div className="user-desc"><strong>{textValue(session.profile||{},'full_name')||'Pengguna'}</strong><small>{roleLabels[session.roles[0]]||'User'}</small></div>
+      <button className="icon-button logout" title="Keluar" onClick={()=>void onLogout()}><LogOut size={19}/></button>
+    </div></header>
+    {notice&&<div className="notice-banner"><Bell size={16}/>{notice}<button onClick={()=>setNotice('')}><X size={15}/></button></div>}
+    {active==='overview'?<Dashboard data={data} roles={session.roles} onNavigate={navigate} error={loadError}/> : active==='roadmap'?<Roadmap roles={session.roles}/> : active==='accounts' && session.roles.includes('APP_ADMIN')?<AccountsPage data={data} currentId={session.user.id}/> : active==='approval-map' && session.roles.includes('APP_ADMIN')?<ApprovalAssignmentPage data={data}/> : active==='my-signature' && session.roles.some(r=>signatureRoles.includes(r))?<SignaturePage key={session.user.id} userId={session.user.id}/> : <MasterPage key={active} table={active as TableKey} data={data} roles={session.roles} onReload={refresh} loadError={loadError} loading={loading}/>}
+    <footer className="footer"><span>© 2026 PT Hutan Rindang Banua</span><span>{loading?'Memuat data...':'Connected environment'} <span className="online-dot"/></span></footer>
+    </div>
+  </div>
+}
+
+export default function App(){
+  const [user,setUser]=useState<User|null>(null)
+  const [checking,setChecking]=useState(true)
+  const [sessionData,setSessionData]=useState<SessionData|null>(null)
+  const [sessionError,setSessionError]=useState('')
+  const [passwordFlow,setPasswordFlow]=useState<PasswordFlow>(passwordFlowFromUrl)
+  const [authLinkError]=useState(emailLinkError)
+  useEffect(()=>{
+    if(!supabase){setChecking(false);return}
+    let live=true
+    supabase.auth.getUser().then(({data})=>{if(live){setUser(data.user);setChecking(false)}}).catch(()=>{if(live)setChecking(false)})
+    const {data:{subscription}}=supabase.auth.onAuthStateChange((event,session)=>{
+      if(live){
+        if (event === 'PASSWORD_RECOVERY') setPasswordFlow('recovery')
+        setUser(session?.user||null);setChecking(false)
+      }
+    })
+    return()=>{live=false;subscription.unsubscribe()}
+  },[])
+  useEffect(()=>{
+    if(!supabase||!user){setSessionData(null);setSessionError('');return}
+    let live=true
+    const client=supabase
+    async function verify(){
+      const [p,r]=await Promise.all([
+        client.from('profiles').select('id,full_name,is_active,site_id,department_id').eq('id',user!.id).maybeSingle(),
+        client.from('user_roles').select('role_code,is_active,site_id,station_id').eq('user_id',user!.id).eq('is_active',true)
+      ])
+      if(!live)return
+      if(p.error||r.error){setSessionError((p.error?.message||r.error?.message)||'Tidak dapat memverifikasi akun.');setSessionData(null);return}
+      if(!p.data?.is_active || !r.data?.length){setSessionError('Akun belum aktif atau belum memiliki role yang diizinkan. Hubungi Administrator.');setSessionData(null);return}
+      setSessionError('');setSessionData({user:user!,profile:p.data,roles:(r.data||[]).map(x=>x.role_code)})
+    }
+    void verify()
+    return()=>{live=false}
+  },[user])
+  async function login(e:string,p:string){
+    if(!supabase)return 'Koneksi Supabase belum disiapkan.'
+    const {error}=await supabase.auth.signInWithPassword({email:e,password:p})
+    if(!error){setPasswordFlow('none');window.history.replaceState({},document.title,window.location.pathname)}
+    return error?.message||null
+  }
+  async function resetPassword(email: string) {
+    if (!supabase) return 'Koneksi Supabase belum disiapkan.'
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: 'https://hrb-fuel.pages.dev/?auth=recovery'
+    })
+    return error?.message || null
+  }
+  async function logout(){await supabase?.auth.signOut();setUser(null);setSessionData(null)}
+  if(!configured)return <SetupScreen/>
+  if(checking || (user && !sessionData && !sessionError))return <div className="boot"><Brand/><div className="boot-spinner"/><p>Memverifikasi sesi pengguna...</p></div>
+  if(!user)return <Login onLogin={login} onReset={resetPassword} initialMessage={authLinkError}/>
+  if(passwordFlow !== 'none')return <PasswordSetup mode={passwordFlow} onDone={()=>setPasswordFlow('none')}/>
+  if(sessionError)return <div className="setup-screen"><div className="setup-card"><Brand/><div className="setup-divider"/><AlertCircle size={35} color="#ce6847"/><h1>Akses belum tersedia</h1><p>{sessionError}</p><p className="hint">Pastikan Administrator telah membuat profil, memberikan role aktif, dan kebijakan RLS telah diuji.</p><button className="btn primary" onClick={()=>void logout()}>Keluar akun <LogOut size={16}/></button></div></div>
+  return sessionData?<Application key={sessionData.user.id} session={sessionData} onLogout={logout}/>:null
+}
