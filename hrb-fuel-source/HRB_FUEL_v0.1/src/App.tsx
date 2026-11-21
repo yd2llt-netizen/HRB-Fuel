@@ -464,9 +464,26 @@ function AccountsPage({data, currentId}: {data:DataMap;currentId:string}) {
   useEffect(()=>{void loadAccounts()},[loadAccounts])
   const filtered=records.filter(r=>[r.email,r.profile?.full_name,r.profile?.employee_code,...r.roles.map(x=>x.role_code)].join(' ').toLowerCase().includes(query.toLowerCase()))
   async function submitInvite(e:FormEvent){
-    e.preventDefault(); const client=supabase;if(!client)return
+    e.preventDefault(); const client=supabase;if(!client||working)return
     setWorking('invite');setError('');setSuccess('')
     try {
+      const lookup=await client.rpc('hrb_lookup_archived_employee',{p_email:form.email.trim().toLowerCase()})
+      if(lookup.error && lookup.error.code!=='PGRST202')throw lookup.error
+      if(!lookup.error && lookup.data){
+        const archived=lookup.data as {id:string;full_name:string;employee_code:string|null}
+        if(!window.confirm('Email ini milik akun yang telah diarsipkan: '+archived.full_name+' (kode: '+(archived.employee_code||'—')+').\n\nPastikan ini orang yang sama, bukan pemilik email baru. Aktifkan kembali akun lama dengan role dan lingkup yang dipilih? Pemetaan persetujuan lama akan dinonaktifkan.'))return
+        const restored=await client.rpc('hrb_restore_archived_employee',{
+          p_id:archived.id,p_email:form.email.trim().toLowerCase(),p_full_name:form.full_name,
+          p_employee_code:form.employee_code||null,p_role:form.role_code,p_site:form.site_id||null,
+          p_department:form.department_id||null,p_station:form.station_id||null})
+        if(restored.error)throw restored.error
+        if(restored.data!==true)throw new Error('Pemulihan akun belum berhasil.')
+        setSuccess('Akun lama berhasil diaktifkan kembali. Karyawan dapat login dengan password sebelumnya atau gunakan Lupa password untuk membuat password baru. Tetapkan ulang pemetaan atasan jika diperlukan.')
+        setShowInvite(false)
+        setForm({email:'',full_name:'',employee_code:'',role_code:'DRIVER_OPERATOR',site_id:'',department_id:'',station_id:''})
+        if(page===1)await loadAccounts();else setPage(1)
+        return
+      }
       const {data:response,error:apiError}=await client.functions.invoke('hrb-user-admin',{body:{action:'invite',...form,
         site_id:form.site_id||null,department_id:form.department_id||null,station_id:form.station_id||null}})
       if(apiError)throw new Error(await accountApiError(apiError))
@@ -476,7 +493,7 @@ function AccountsPage({data, currentId}: {data:DataMap;currentId:string}) {
       setShowInvite(false)
       setForm({email:'',full_name:'',employee_code:'',role_code:'DRIVER_OPERATOR',site_id:'',department_id:'',station_id:''})
       await loadAccounts()
-    } catch(err){setError(err instanceof Error?err.message:String(err))}
+    } catch(err){setError(readableError(err))}
     finally{setWorking('')}
   }
   async function archiveEmployee(row:AdminAccount){
@@ -510,7 +527,7 @@ function AccountsPage({data, currentId}: {data:DataMap;currentId:string}) {
   }
   return <div className="page-content">
     <div className="page-title"><div><div className="eyebrow">ADMINISTRATOR PORTAL</div><h1>Manajemen Akun</h1><p>Kelola undangan akun dan status pengguna. Otorisasi diproses di server.</p></div>
-      <button className="btn primary" onClick={()=>{setError('');setShowInvite(true)}}><Plus size={18}/>Undang Karyawan</button></div>
+      <button className="btn primary" onClick={()=>{setError('');setShowInvite(true)}}><Plus size={18}/>Tambah Karyawan</button></div>
     <div className="info-note"><ShieldCheck size={18}/><p>Hanya Administrator dapat mengakses operasi akun ini. Password tidak disimpan di aplikasi. Role awal dipilih saat undangan dibuat, dan setiap perubahan status dicatat dalam audit.</p></div>
     {error&&<div className="error" style={{marginTop:15}}><AlertCircle size={17}/>{error}</div>}
     {success&&<div className="notice-banner" style={{borderRadius:9,marginTop:15}}><Check size={16}/>{success}</div>}
@@ -524,8 +541,8 @@ function AccountsPage({data, currentId}: {data:DataMap;currentId:string}) {
       :<EmptyText text={busy?'Sedang memuat pengguna...':'Belum ada akun atau tidak ada yang cocok pada halaman ini.'}/>}
       <div className="master-toolbar" style={{justifyContent:'flex-end'}}><button className="btn outline" disabled={page===1||busy} onClick={()=>setPage(p=>Math.max(1,p-1))}>Sebelumnya</button><span className="results-count">Halaman {page}</span><button className="btn outline" disabled={!hasMore||busy} onClick={()=>setPage(p=>p+1)}>Berikutnya</button></div>
     </div>
-    {showInvite&&<div className="modal-backdrop"><div className="modal" role="dialog" aria-modal="true" aria-label="Undang Karyawan">
-      <div className="modal-header"><div><div className="eyebrow">AKSES BARU</div><h2>Undang Karyawan</h2></div><button className="icon-button" onClick={()=>setShowInvite(false)} disabled={Boolean(working)}><X size={19}/></button></div>
+    {showInvite&&<div className="modal-backdrop"><div className="modal" role="dialog" aria-modal="true" aria-label="Tambah Karyawan">
+      <div className="modal-header"><div><div className="eyebrow">AKSES BARU</div><h2>Tambah Karyawan</h2></div><button className="icon-button" onClick={()=>setShowInvite(false)} disabled={Boolean(working)}><X size={19}/></button></div>
       <form onSubmit={submitInvite}><div className="modal-body"><div className="form-grid">
         <label className="form-field"><span>Nama Lengkap *</span><input required value={form.full_name} onChange={e=>setForm(f=>({...f,full_name:e.target.value}))}/></label>
         <label className="form-field"><span>Email *</span><input type="email" required value={form.email} onChange={e=>setForm(f=>({...f,email:e.target.value}))}/></label>
@@ -534,8 +551,8 @@ function AccountsPage({data, currentId}: {data:DataMap;currentId:string}) {
         <label className="form-field"><span>Site Karyawan {canSite?'*':''}</span><select value={form.site_id} required={canSite} onChange={e=>setForm(f=>({...f,site_id:e.target.value}))} disabled={canStation}><option value="">— Pilih Site —</option>{data.sites.filter(x=>x.is_active).map(s=><option key={String(s.id)} value={String(s.id)}>{String(s.name)}</option>)}</select></label>
         <label className="form-field"><span>Departemen</span><select value={form.department_id} onChange={e=>setForm(f=>({...f,department_id:e.target.value}))}><option value="">— Pilih Departemen —</option>{data.departments.filter(x=>x.is_active).map(d=><option key={String(d.id)} value={String(d.id)}>{String(d.name)}</option>)}</select></label>
         {canStation&&<label className="form-field wide"><span>Stasiun BBM Tugas *</span><select required value={form.station_id} onChange={e=>setForm(f=>({...f,station_id:e.target.value}))}><option value="">— Pilih Stasiun —</option>{data.fuel_stations.filter(x=>x.is_active).map(s=><option key={String(s.id)} value={String(s.id)}>{String(s.name)}</option>)}</select></label>}
-      </div><div className="info-note"><CircleHelp size={18}/><p>Undangan akan dikirim ke email yang diinput. Atasan Departemen tetap memerlukan penetapan wilayah approval pada modul tersendiri. Tidak ada password yang dikirim atau disimpan oleh Administrator.</p></div></div>
-      <div className="modal-footer"><button type="button" className="btn outline" disabled={Boolean(working)} onClick={()=>setShowInvite(false)}>Batal</button><button type="submit" className="btn primary" disabled={Boolean(working)}>{working?'Memproses...':'Kirim Undangan'}<ArrowRight size={17}/></button></div></form>
+      </div><div className="info-note"><CircleHelp size={18}/><p>Email baru akan menerima undangan. Email yang pernah diarsipkan dapat diaktifkan kembali untuk orang yang sama setelah konfirmasi. Gunakan nama dan kode karyawan lama; role dan lingkup dapat dipilih ulang. Atasan wajib dipetakan kembali. Password tidak disimpan oleh Administrator.</p></div></div>
+      <div className="modal-footer"><button type="button" className="btn outline" disabled={Boolean(working)} onClick={()=>setShowInvite(false)}>Batal</button><button type="submit" className="btn primary" disabled={Boolean(working)}>{working?'Memproses...':'Simpan / Daftarkan'}<ArrowRight size={17}/></button></div></form>
     </div></div>}
   </div>
 }
@@ -607,7 +624,7 @@ function Application({session,onLogout}:{session:SessionData;onLogout:()=>Promis
     <aside className={'sidebar '+(mobileNav?'show':'')}><div className="sidebar-brand"><Brand light/><button className="sidebar-close" onClick={()=>setMobileNav(false)}><X size={18}/></button></div>
       <div className="sidebar-workspace"><span className="workspace-dot"/><div><strong>HRB FUEL</strong><small>PT Hutan Rindang Banua</small></div><ChevronDown size={16}/></div>
       <nav className="sidebar-nav">{items.map(group=><div className="nav-section" key={group.heading}><div className="nav-heading">{group.heading}</div>{group.entries.map(e=><button key={e.id} className={'nav-link '+(active===e.id?'active':'')} onClick={()=>navigate(e.id)}><e.icon size={18}/><span>{e.label}</span>{active===e.id&&<ChevronRight size={15}/>}</button>)}</div>)}</nav>
-      <div className="sidebar-bottom"><div className="sidebar-help"><ShieldCheck size={19}/><div><strong>Protected Workspace</strong><small>Supabase Authentication + RLS</small></div></div><div className="sidebar-version">HRB FUEL v0.4.2 • DEVELOPMENT</div></div>
+      <div className="sidebar-bottom"><div className="sidebar-help"><ShieldCheck size={19}/><div><strong>Protected Workspace</strong><small>Supabase Authentication + RLS</small></div></div><div className="sidebar-version">HRB FUEL v0.4.3 • DEVELOPMENT</div></div>
     </aside>
     <div className="main-layout"><header className="topbar"><div className="topbar-left"><button className="hamburger icon-button" onClick={()=>setMobileNav(true)} aria-label="Buka menu"><Menu size={20}/></button><span className="breadcrumb-start">Workspace</span><ChevronRight size={15}/><strong>{active==='overview'?'Dashboard':active==='roadmap'?'Pengembangan':active==='accounts'?'Manajemen Akun':active==='approval-map'?'Pemetaan Atasan':active==='my-signature'?'Tanda Tangan Saya':names[active as TableKey]}</strong></div><div className="topbar-actions">
       <button onClick={()=>void refresh()} className="icon-button" aria-label="Muat ulang data" title="Refresh" disabled={loading}><RefreshCw size={18} className={loading?'spin':''}/></button>
