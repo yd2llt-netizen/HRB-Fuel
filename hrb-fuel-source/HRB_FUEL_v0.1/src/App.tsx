@@ -14,6 +14,30 @@ import {
   safeColumns, shortNumber, supabase, tableKeys, textValue, type DataMap, type DataRow, type TableKey
 } from './lib'
 
+function readableError(error: unknown): string {
+  if (error && typeof error === 'object') {
+    const e = error as Record<string, unknown>
+    const parts = [e.message, e.details, e.hint, typeof e.code === 'string' ? 'Kode: ' + e.code : null]
+      .filter((x): x is string => typeof x === 'string' && x.trim().length > 0)
+    if (parts.length) return [...new Set(parts)].join(' | ')
+  }
+  return typeof error === 'string' ? error : 'Terjadi kesalahan. Periksa koneksi atau log server.'
+}
+async function accountApiError(error: unknown): Promise<string> {
+  if (error && typeof error === 'object' && 'context' in error && error.context instanceof Response) {
+    const response = error.context
+    try {
+      const body: unknown = await response.clone().json()
+      if (body && typeof body === 'object') {
+        const e = body as Record<string, unknown>
+        const detail = typeof e.error === 'string' ? e.error : readableError(e)
+        return 'HTTP ' + response.status + ': ' + detail
+      }
+    } catch { /* fallback to status */ }
+    return 'HTTP ' + response.status + ': ' + readableError(error)
+  }
+  return readableError(error)
+}
 type Field = {name: string; label: string; kind?: 'text'|'number'|'boolean'|'select'; required?: boolean; choices?: {value: string; label: string}[]; ref?: TableKey; locked?: boolean; hint?: string}
 const fieldSets: Record<TableKey, Field[]> = {
   sites: [
@@ -224,7 +248,7 @@ function Dashboard({data,roles,onNavigate,error}: {data:DataMap;roles:string[];o
 }
 function EmptyText({text}:{text:string}){return <div className="empty"><Database size={27}/><strong>Belum ada data</strong><p>{text}</p></div>}
 
-function MasterPage({table,data,roles,onReload,setError,loadError,loading}: {table:TableKey; data:DataMap; roles:string[];onReload:()=>Promise<void>;setError:(s:string)=>void;loadError:string;loading:boolean}) {
+function MasterPage({table,data,roles,onReload,loadError,loading}: {table:TableKey; data:DataMap; roles:string[];onReload:()=>Promise<void>;loadError:string;loading:boolean}) {
   const [query,setQuery]=useState('')
   const [siteFilter,setSiteFilter]=useState('')
   const [locationFilter,setLocationFilter]=useState('')
@@ -238,6 +262,7 @@ function MasterPage({table,data,roles,onReload,setError,loadError,loading}: {tab
   const [formError,setFormError]=useState('')
   const [form,setForm]=useState<Record<string,string|boolean>>({})
   const writing = canWrite(roles,table)
+  const qrAllowed = table==='units' && roles.some(r=>['APP_ADMIN','CENTRAL_LOGISTICS_ADMIN','HEAD_LOGISTICS'].includes(r))
   const rows = data[table]
   const findDisplay = useCallback((ref:TableKey,id:unknown) => {
     const r=data[ref].find(x=>x.id===id)
@@ -300,17 +325,29 @@ function MasterPage({table,data,roles,onReload,setError,loadError,loading}: {tab
       const active=Boolean(payload.is_active)
       const dep=payload.department_id ?? form.department_id
       if(active && !dep){setFormError('Unit aktif wajib memiliki departemen pemilik.');setSaving(false);return}
+      if(active && !data.site_departments.some(r=>r.site_id===payload.site_id && r.department_id===dep && r.is_active===true)){
+        setFormError('Relasi Site dan Departemen pemilik belum aktif. Periksa menu Relasi Site & Dept, lalu muat ulang data.');setSaving(false);return
+      }
     }
     try{
       let res
       if(editing){
-        if(table==='site_departments') res=await supabase.from(table).update(payload).eq('site_id',textValue(modal||{},'site_id')).eq('department_id',textValue(modal||{},'department_id'))
-        else res=await supabase.from(table).update(payload).eq('id',textValue(modal||{},'id'))
+        const original = modal || {}
+        const changed = Object.fromEntries(Object.entries(payload).filter(([key,value])=>{
+          const before = original[key]
+          if (typeof value === 'number') return before == null || Number(before)!==value
+          if (typeof value === 'boolean') return before!==value
+          return String(before??'')!==String(value??'')
+        }))
+        if(!Object.keys(changed).length){setModal(null);return}
+        if(table==='site_departments') res=await supabase.from(table).update(changed).eq('site_id',textValue(original,'site_id')).eq('department_id',textValue(original,'department_id')).select('site_id')
+        else res=await supabase.from(table).update(changed).eq('id',textValue(original,'id')).select('id')
+        if(!res.error && (!Array.isArray(res.data)||res.data.length!==1)) throw new Error('Tidak ada satu data yang berhasil diperbarui. Periksa hak akses akun dan status data.')
       } else res=await supabase.from(table).insert(payload)
       if(res.error) throw res.error
       setModal(null)
       await onReload()
-    } catch(err){const msg=err instanceof Error?err.message:String(err);setFormError(msg);setError('Gagal menyimpan: '+msg)}
+    } catch(err){setFormError('Gagal menyimpan: '+readableError(err))}
     finally{setSaving(false)}
   }
   function display(row:DataRow,key:string){
@@ -333,12 +370,12 @@ function MasterPage({table,data,roles,onReload,setError,loadError,loading}: {tab
         {table==='units'&&<><select value={siteFilter} onChange={e=>setSiteFilter(e.target.value)} aria-label="Filter site"><option value="">Semua Site</option>{data.sites.map(s=><option key={String(s.id)} value={String(s.id)}>{String(s.name)}</option>)}</select>
           <select value={deptFilter} onChange={e=>setDeptFilter(e.target.value)} aria-label="Filter departemen"><option value="">Semua Departemen</option>{data.departments.map(d=><option key={String(d.id)} value={String(d.id)}>{String(d.name)}</option>)}</select><select aria-label="Filter lokasi unit" value={locationFilter} onChange={e=>setLocationFilter(e.target.value)}><option value="">Semua Lokasi</option>{Array.from(new Set(data.units.map(r=>textValue(r,"current_location")).filter(Boolean))).sort().map(l=><option key={l} value={l}>{l}</option>)}</select></>}
         <span className="results-count">{filtered.length} data</span></div>
-      {filtered.length ? <div className="table-scroll"><table className="data-table"><thead><tr>{listingColumns[table].map(k=><th key={k}>{pretty(k)}</th>)}{writing&&<th className="right">Aksi</th>}</tr></thead>
-      <tbody>{filtered.slice((currentPage-1)*50,currentPage*50).map((row,i)=><tr key={String(row.id||`${row.site_id}-${row.department_id}-${i}`)}>{listingColumns[table].map((key,j)=><td key={key} className={j===0?'primary-cell':''}>{display(row,key)}</td>)}{writing&&<td className="right">{table==='units'&&row.is_active===true&&<button className="small-action qr-action" onClick={()=>setQrRow(row)}>QR Label</button>}<button className="small-action" onClick={()=>openModal(row)}>Edit <ArrowUpRight size={14}/></button></td>}</tr>)}</tbody></table></div> : <EmptyText text={rows.length?'Tidak ada data yang sesuai filter.':'Belum ada data. Gunakan Tambah Data untuk memulai.'}/>}
+      {filtered.length ? <div className="table-scroll"><table className="data-table"><thead><tr>{listingColumns[table].map(k=><th key={k}>{pretty(k)}</th>)}{(writing||qrAllowed)&&<th className="right">Aksi</th>}</tr></thead>
+      <tbody>{filtered.slice((currentPage-1)*50,currentPage*50).map((row,i)=><tr key={String(row.id||`${row.site_id}-${row.department_id}-${i}`)}>{listingColumns[table].map((key,j)=><td key={key} className={j===0?'primary-cell':''}>{display(row,key)}</td>)}{(writing||qrAllowed)&&<td className="right">{qrAllowed&&row.id!=null&&<button className="small-action qr-action" onClick={()=>setQrRow(row)}>QR Label</button>}{writing&&<button className="small-action" onClick={()=>openModal(row)}>Edit <ArrowUpRight size={14}/></button>}</td>}</tr>)}</tbody></table></div> : <EmptyText text={rows.length?'Tidak ada data yang sesuai filter.':'Belum ada data. Gunakan Tambah Data untuk memulai.'}/>}
     </div>
     {filtered.length>50&&<div className="tool-pagination"><button className="btn outline" disabled={currentPage===1} onClick={()=>setPage(currentPage-1)}>Sebelumnya</button><span>Halaman {currentPage} / {totalPages}</span><button className="btn outline" disabled={currentPage===totalPages} onClick={()=>setPage(currentPage+1)}>Berikutnya</button></div>}
     {showImport&&writing&&importable(table)&&<ImportDialog table={table} data={data} onClose={()=>setShowImport(false)} onReload={onReload}/>}
-    {qrRow&&writing&&table==='units'&&<QrDialog row={qrRow} onClose={()=>setQrRow(null)}/>}
+    {qrRow&&qrAllowed&&<QrDialog row={qrRow} onClose={()=>setQrRow(null)}/>}
     <div className="info-note"><ShieldCheck size={18}/><p>{writing?'Perubahan Anda dikendalikan oleh RLS dan tercatat pada audit master data.':'Akun Anda hanya memiliki akses baca pada modul ini.'} Saldo tangki, token QR, dan histori transaksi tidak dapat diedit melalui Master Data.</p></div>
     {modal!==null&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget&&!saving)setModal(null)}}><div className="modal" role="dialog" aria-modal="true" aria-label={editing?'Edit Data':'Tambah Data'}>
       <div className="modal-header"><div><div className="eyebrow">{editing?'PERBARUI MASTER':'DATA BARU'}</div><h2>{names[table]}</h2></div><button className="icon-button" onClick={()=>setModal(null)} disabled={saving} aria-label="Tutup"><X size={19}/></button></div>
@@ -387,7 +424,7 @@ function AccountsPage({data, currentId}: {data:DataMap;currentId:string}) {
     setBusy(true);setError('')
     try {
       const {data:response,error:apiError}=await client.functions.invoke('hrb-user-admin',{body:{action:'list',page}})
-      if(apiError)throw apiError
+      if(apiError)throw new Error(await accountApiError(apiError))
       const result=response as {users?:AdminAccount[];hasMore?:boolean;error?:string}
       if(result.error)throw new Error(result.error)
       setRecords(Array.isArray(result.users)?result.users:[])
@@ -403,7 +440,7 @@ function AccountsPage({data, currentId}: {data:DataMap;currentId:string}) {
     try {
       const {data:response,error:apiError}=await client.functions.invoke('hrb-user-admin',{body:{action:'invite',...form,
         site_id:form.site_id||null,department_id:form.department_id||null,station_id:form.station_id||null}})
-      if(apiError)throw apiError
+      if(apiError)throw new Error(await accountApiError(apiError))
       const result=response as {error?:string;message?:string}
       if(result.error)throw new Error(result.error)
       setSuccess(result.message||'Undangan berhasil dikirim')
@@ -421,7 +458,7 @@ function AccountsPage({data, currentId}: {data:DataMap;currentId:string}) {
     setWorking(row.id);setError('');setSuccess('')
     try {
       const {data:response,error:apiError}=await client.functions.invoke('hrb-user-admin',{body:{action:'set_active',user_id:row.id,is_active:next}})
-      if(apiError)throw apiError
+      if(apiError)throw new Error(await accountApiError(apiError))
       const result=response as {error?:string;message?:string}
       if(result.error)throw new Error(result.error)
       setSuccess(result.message||'Status diperbarui')
@@ -520,7 +557,7 @@ function Application({session,onLogout}:{session:SessionData;onLogout:()=>Promis
     <aside className={'sidebar '+(mobileNav?'show':'')}><div className="sidebar-brand"><Brand light/><button className="sidebar-close" onClick={()=>setMobileNav(false)}><X size={18}/></button></div>
       <div className="sidebar-workspace"><span className="workspace-dot"/><div><strong>HRB FUEL</strong><small>PT Hutan Rindang Banua</small></div><ChevronDown size={16}/></div>
       <nav className="sidebar-nav">{items.map(group=><div className="nav-section" key={group.heading}><div className="nav-heading">{group.heading}</div>{group.entries.map(e=><button key={e.id} className={'nav-link '+(active===e.id?'active':'')} onClick={()=>navigate(e.id)}><e.icon size={18}/><span>{e.label}</span>{active===e.id&&<ChevronRight size={15}/>}</button>)}</div>)}</nav>
-      <div className="sidebar-bottom"><div className="sidebar-help"><ShieldCheck size={19}/><div><strong>Protected Workspace</strong><small>Supabase Authentication + RLS</small></div></div><div className="sidebar-version">HRB FUEL v0.4 • DEVELOPMENT</div></div>
+      <div className="sidebar-bottom"><div className="sidebar-help"><ShieldCheck size={19}/><div><strong>Protected Workspace</strong><small>Supabase Authentication + RLS</small></div></div><div className="sidebar-version">HRB FUEL v0.4.1 HOTFIX • DEVELOPMENT</div></div>
     </aside>
     <div className="main-layout"><header className="topbar"><div className="topbar-left"><button className="hamburger icon-button" onClick={()=>setMobileNav(true)} aria-label="Buka menu"><Menu size={20}/></button><span className="breadcrumb-start">Workspace</span><ChevronRight size={15}/><strong>{active==='overview'?'Dashboard':active==='roadmap'?'Pengembangan':active==='accounts'?'Manajemen Akun':active==='approval-map'?'Pemetaan Atasan':active==='my-signature'?'Tanda Tangan Saya':names[active as TableKey]}</strong></div><div className="topbar-actions">
       <button onClick={()=>void refresh()} className="icon-button" aria-label="Muat ulang data" title="Refresh" disabled={loading}><RefreshCw size={18} className={loading?'spin':''}/></button>
@@ -529,7 +566,7 @@ function Application({session,onLogout}:{session:SessionData;onLogout:()=>Promis
       <button className="icon-button logout" title="Keluar" onClick={()=>void onLogout()}><LogOut size={19}/></button>
     </div></header>
     {notice&&<div className="notice-banner"><Bell size={16}/>{notice}<button onClick={()=>setNotice('')}><X size={15}/></button></div>}
-    {active==='overview'?<Dashboard data={data} roles={session.roles} onNavigate={navigate} error={loadError}/> : active==='roadmap'?<Roadmap roles={session.roles}/> : active==='accounts' && session.roles.includes('APP_ADMIN')?<AccountsPage data={data} currentId={session.user.id}/> : active==='approval-map' && session.roles.includes('APP_ADMIN')?<ApprovalAssignmentPage data={data}/> : active==='my-signature' && session.roles.some(r=>signatureRoles.includes(r))?<SignaturePage key={session.user.id} userId={session.user.id}/> : <MasterPage key={active} table={active as TableKey} data={data} roles={session.roles} onReload={refresh} setError={setLoadError} loadError={loadError} loading={loading}/>}
+    {active==='overview'?<Dashboard data={data} roles={session.roles} onNavigate={navigate} error={loadError}/> : active==='roadmap'?<Roadmap roles={session.roles}/> : active==='accounts' && session.roles.includes('APP_ADMIN')?<AccountsPage data={data} currentId={session.user.id}/> : active==='approval-map' && session.roles.includes('APP_ADMIN')?<ApprovalAssignmentPage data={data}/> : active==='my-signature' && session.roles.some(r=>signatureRoles.includes(r))?<SignaturePage key={session.user.id} userId={session.user.id}/> : <MasterPage key={active} table={active as TableKey} data={data} roles={session.roles} onReload={refresh} loadError={loadError} loading={loading}/>}
     <footer className="footer"><span>© 2026 PT Hutan Rindang Banua</span><span>{loading?'Memuat data...':'Connected environment'} <span className="online-dot"/></span></footer>
     </div>
   </div>
