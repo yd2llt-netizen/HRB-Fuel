@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react'
-import {Download,FileSpreadsheet,MapPin,QrCode,X} from 'lucide-react'
+import {Download,FileSpreadsheet,MapPin,Printer,QrCode,X} from 'lucide-react'
 import {supabase, type DataMap,type DataRow} from './lib'
 import {headers,validateRows,type ImportTable,type Preview,type InputRow} from './masterImport'
 
@@ -26,8 +26,30 @@ export function ImportDialog({table,data,onClose,onReload}:{table:ImportTable;da
 export function QrDialog({row,onClose}:{row:DataRow;onClose:()=>void}){
  const [src,setSrc]=useState(''),[err,setErr]=useState('');const payload=`HRBFUEL:UNIT:${String(row.id)}`
  useEffect(()=>{let live=true;import('qrcode').then(q=>(q.default||q).toDataURL(payload,{width:420,margin:4,errorCorrectionLevel:'M'})).then(v=>{if(live)setSrc(v)}).catch(e=>{if(live)setErr(message(e))});return()=>{live=false}},[payload])
- async function exportLabel(){try{const image=new Image();image.src=src;await image.decode();const canvas=document.createElement('canvas');canvas.width=600;canvas.height=650;const ctx=canvas.getContext('2d');if(!ctx)throw new Error('Canvas tidak tersedia');ctx.fillStyle='#ffffff';ctx.fillRect(0,0,600,650);ctx.fillStyle='#103f3b';ctx.textAlign='center';ctx.font='bold 32px sans-serif';ctx.fillText('HRB FUEL',300,55);ctx.drawImage(image,90,77,420,420);ctx.fillStyle='#111111';ctx.font='bold 24px sans-serif';ctx.fillText(String(row.unit_code),300,540,550);ctx.font='20px sans-serif';ctx.fillText(String(row.registration_plate||row.unit_number||row.unit_type||''),300,578,550);ctx.font='16px sans-serif';ctx.fillText('IDENTITAS UNIT • BUKAN VOUCHER',300,615,550);canvas.toBlob(b=>{if(b)download(b,`HRB_${String(row.unit_code).replace(/[^a-z0-9_-]/gi,'_')}_QR.png`);else setErr('Gagal membuat PNG')},'image/png')}catch(e){setErr(message(e))}}
- return <div className="modal-backdrop"><div className="modal qr-modal" role="dialog" aria-modal="true" aria-label="Label QR Unit"><div className="modal-header"><div><div className="eyebrow">ASSET IDENTIFICATION</div><h2><QrCode size={21}/> Label QR Unit</h2></div><button className="icon-button" onClick={onClose} aria-label="Tutup"><X size={20}/></button></div><div className="modal-body qr-body"><div className="qr-label"><b>HRB FUEL</b>{src?<img src={src} alt="QR identitas unit"/>:<p>Menyiapkan QR...</p>}<strong>{String(row.unit_code)}</strong><span>{String(row.registration_plate||row.unit_number||row.unit_type||'')}</span></div><p className="subcopy">QR berisi ID unit, bukan token rahasia atau voucher. Pemindaian dan validasi transaksi belum diaktifkan. Cetak PNG melalui aplikasi foto atau printer label.</p>{err&&<div className="error">{err}</div>}</div><div className="modal-footer"><button className="btn outline" onClick={onClose}>Tutup</button><button className="btn primary" disabled={!src} onClick={()=>void exportLabel()}><Download size={17}/> Unduh Label PNG</button></div></div></div>
+ async function exportLabel(){try{const image=new Image();image.src=src;await image.decode();const canvas=document.createElement('canvas');canvas.width=600;canvas.height=650;const ctx=canvas.getContext('2d');if(!ctx)throw new Error('Canvas tidak tersedia');ctx.fillStyle='#ffffff';ctx.fillRect(0,0,600,650);ctx.fillStyle='#103f3b';ctx.textAlign='center';ctx.font='bold 32px sans-serif';ctx.fillText('HRB FUEL',300,55);ctx.drawImage(image,90,77,420,420);ctx.fillStyle='#111111';ctx.font='bold 24px sans-serif';ctx.fillText(String(row.unit_code),300,540,550);ctx.font='20px sans-serif';ctx.fillText(String(row.registration_plate||row.unit_number||row.unit_type||''),300,578,550);ctx.font='16px sans-serif';ctx.fillText(row.is_active===true?'IDENTITAS UNIT • BUKAN VOUCHER':'UNIT NONAKTIF • BUKAN VOUCHER',300,615,550);canvas.toBlob(b=>{if(b)download(b,`HRB_${String(row.unit_code).replace(/[^a-z0-9_-]/gi,'_')}_QR.png`);else setErr('Gagal membuat PNG')},'image/png')}catch(e){setErr(message(e))}}
+ async function printLabel(){
+  if(!src)return
+  const popup=window.open('','_blank','width=650,height=750')
+  if(!popup){setErr('Browser memblokir jendela cetak. Izinkan pop-up atau unduh PNG.');return}
+  popup.opener=null
+  try{
+   const doc=popup.document
+   doc.title='HRB FUEL - Label QR Unit'
+   const style=doc.createElement('style')
+   style.textContent='@page{margin:12mm}body{font:16px Arial,sans-serif;text-align:center;color:#111;background:#fff}main{width:65mm;max-width:100%;margin:12mm auto;padding:4mm;border:1px solid #333;box-sizing:border-box;break-inside:avoid}img{width:100%;height:auto;display:block}h2,p{margin:2mm 0;overflow-wrap:anywhere}small{font-size:10px} @media print{main{margin:0 auto}}'
+   doc.head.appendChild(style)
+   const label=doc.createElement('main')
+   const brand=doc.createElement('h2');brand.textContent='HRB FUEL'
+   const image=doc.createElement('img');image.alt='QR identitas unit';image.src=src
+   const code=doc.createElement('h2');code.textContent=String(row.unit_code)
+   const plate=doc.createElement('p');plate.textContent=String(row.registration_plate||row.unit_number||row.unit_type||'')
+   const notice=doc.createElement('small');notice.textContent=row.is_active===true?'IDENTITAS UNIT - BUKAN VOUCHER':'UNIT NONAKTIF - BUKAN VOUCHER'
+   label.append(brand,image,code,plate,notice);doc.body.appendChild(label)
+   await image.decode()
+   popup.focus();popup.print()
+  }catch(e){popup.close();setErr('Gagal mencetak: '+message(e))}
+ }
+ return <div className="modal-backdrop"><div className="modal qr-modal" role="dialog" aria-modal="true" aria-label="Label QR Unit"><div className="modal-header"><div><div className="eyebrow">ASSET IDENTIFICATION</div><h2><QrCode size={21}/> Label QR Unit</h2></div><button className="icon-button" onClick={onClose} aria-label="Tutup"><X size={20}/></button></div><div className="modal-body qr-body"><div className="qr-label"><b>HRB FUEL</b>{src?<img src={src} alt="QR identitas unit"/>:<p>Menyiapkan QR...</p>}<strong>{String(row.unit_code)}</strong><span>{String(row.registration_plate||row.unit_number||row.unit_type||'')}</span></div><p className="subcopy">{row.is_active!==true?'UNIT NONAKTIF — ':''}QR berisi ID unit, bukan token rahasia atau voucher. Pemindaian dan validasi transaksi belum diaktifkan.</p>{err&&<div className="error">{err}</div>}</div><div className="modal-footer"><button className="btn outline" onClick={onClose}>Tutup</button><button className="btn outline" disabled={!src} onClick={()=>void printLabel()}><Printer size={17}/> Cetak QR</button><button className="btn primary" disabled={!src} onClick={()=>void exportLabel()}><Download size={17}/> Unduh Label PNG</button></div></div></div>
 }
 export function GpsCapture({onPosition}:{onPosition:(lat:string,lon:string)=>void}){
  const [status,setStatus]=useState(''),[busy,setBusy]=useState(false)
