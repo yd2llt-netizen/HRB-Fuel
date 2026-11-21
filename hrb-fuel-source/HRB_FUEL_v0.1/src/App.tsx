@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
+import { ApprovalAssignmentPage, SignaturePage, signatureRoles } from './ApprovalTools'
 import { ImportDialog, QrDialog, GpsCapture } from './MasterTools'
 import { importable } from './masterImport'
 import type { User } from '@supabase/supabase-js'
@@ -169,7 +170,7 @@ function Login({ onLogin, onReset, initialMessage = '' }: { onLogin: (e: string,
       <h1>Fuel operations,<br/><em>under control.</em></h1>
       <p>Satu sistem terintegrasi untuk identitas unit, stasiun, persediaan, dan pengendalian solar perusahaan.</p>
       <div className="side-line"/><div className="side-stat"><div><span>06</span><small>Lokasi Operasional</small></div><div><span>07</span><small>Jenis Pengguna</small></div><div><span>01</span><small>Pusat Kendali</small></div></div>
-    </div><div className="login-foot">INTERNAL ENTERPRISE SYSTEM <span>•</span> DEVELOPMENT v0.3</div></section>
+    </div><div className="login-foot">INTERNAL ENTERPRISE SYSTEM <span>•</span> DEVELOPMENT v0.4</div></section>
     <section className="login-main"><div className="login-card">
       <div className="login-lock"><LockKeyhole size={24}/></div>
       <div className="eyebrow">SECURE ACCESS</div><h2>Masuk ke HRB FUEL</h2>
@@ -204,7 +205,7 @@ function Dashboard({data,roles,onNavigate,error}: {data:DataMap;roles:string[];o
   }))
   const maxUnits = Math.max(1,...bySite.map(d=>d.units))
   return <div className="page-content">
-    <div className="page-title"><div><div className="eyebrow">OPERATIONAL OVERVIEW</div><h1>Dashboard Pusat</h1><p>Ringkasan data master berdasarkan database HRB FUEL Anda.</p></div><span className="stage-label"><span className="stage-dot"/> DEVELOPMENT v0.3</span></div>
+    <div className="page-title"><div><div className="eyebrow">OPERATIONAL OVERVIEW</div><h1>Dashboard Pusat</h1><p>Ringkasan data master berdasarkan database HRB FUEL Anda.</p></div><span className="stage-label"><span className="stage-dot"/> DEVELOPMENT v0.4</span></div>
     {error && <div className="error"><AlertCircle size={18}/>{error}</div>}
     <div className="metric-grid">{stats.map(s=><div className="metric" key={s.label}><div className={'metric-icon '+s.shade}><s.icon size={21}/></div><div className="metric-value">{shortNumber(s.v)}<span>{s.suffix}</span></div><div className="metric-label">{s.label}</div><div className="metric-line"/></div>)}</div>
     <div className="dashboard-grid">
@@ -217,7 +218,7 @@ function Dashboard({data,roles,onNavigate,error}: {data:DataMap;roles:string[];o
     </div>
     <div className="dashboard-grid lower">
       <div className="panel"><div className="panel-head"><div><h3>Akses Anda</h3><p>Role terverifikasi dari akun Supabase</p></div><Users size={19}/></div><div className="role-pills">{roles.map(r=><span key={r}>{roleLabels[r]||r}</span>)}</div><p className="subcopy">Akses penambahan/perubahan dibatasi oleh kebijakan database sesuai role.</p></div>
-      <div className="panel"><div className="panel-head"><div><h3>Modul Berikutnya</h3><p>Belum tersedia pada v0.3</p></div><Gauge size={19}/></div><div className="next-list"><span><FileClock size={17}/> Voucher & Approval</span><span><Truck size={17}/> Transaksi dan Mutasi Stok</span><span><Activity size={17}/> Fuel Efficiency km/L & L/HM</span></div><div className="note-strip">Saldo stok dan jumlah transaksi belum dibuat. Dashboard tidak menampilkan angka simulasi sebagai data aktual.</div></div>
+      <div className="panel"><div className="panel-head"><div><h3>Modul Berikutnya</h3><p>Belum tersedia pada v0.4</p></div><Gauge size={19}/></div><div className="next-list"><span><FileClock size={17}/> Voucher & Approval</span><span><Truck size={17}/> Transaksi dan Mutasi Stok</span><span><Activity size={17}/> Fuel Efficiency km/L & L/HM</span></div><div className="note-strip">Saldo stok dan jumlah transaksi belum dibuat. Dashboard tidak menampilkan angka simulasi sebagai data aktual.</div></div>
     </div>
   </div>
 }
@@ -460,14 +461,14 @@ function AccountsPage({data, currentId}: {data:DataMap;currentId:string}) {
   </div>
 }
 
-function Roadmap({roles}:{roles:string[]}) {return <div className="page-content"><div className="page-title"><div><div className="eyebrow">ROADMAP</div><h1>Modul Tahap Berikutnya</h1><p>Fitur ini belum diaktifkan pada fondasi v0.3.</p></div></div><div className="roadmap-grid">
+function Roadmap({roles}:{roles:string[]}) {return <div className="page-content"><div className="page-title"><div><div className="eyebrow">ROADMAP</div><h1>Modul Tahap Berikutnya</h1><p>Fitur ini belum diaktifkan pada fondasi v0.4.</p></div></div><div className="roadmap-grid">
   {[{icon:ClipboardList,title:'Pengajuan & Approval',detail:'Driver → Atasan Departemen → Admin Logistik Site → Kepala Logistik.'},
     {icon:FileClock,title:'Voucher & Tanda Tangan',detail:'Voucher berlaku 24 jam, tanda tangan profil dan versi dokumen.'},
     {icon:Truck,title:'Pengisian BBM',detail:'Scan unit, batas realisasi ≤ persetujuan, pengurangan stok sekali.'},
     {icon:Warehouse,title:'Persediaan & Stock Opname',detail:'Saldo per tangki, penerimaan, koreksi disetujui, audit mutasi.'},
     {icon:Gauge,title:'Efisiensi BBM',detail:'Estimasi km/L atau L/HM dibanding standar Kepala Logistik.'},
     {icon:Users,title:'Kelola Akun & Delegasi',detail:'Membutuhkan API otorisasi server terpisah; belum aman dibuka dari frontend.'}
-  ].map(i=><div className="panel roadmap-card" key={i.title}><div className="metric-icon teal"><i.icon size={23}/></div><h3>{i.title}</h3><p>{i.detail}</p><span>Fase berikutnya <ArrowRight size={14}/></span></div>)}</div><div className="info-note"><CircleHelp size={18}/><p>Role login saat ini: {roles.map(r=>roleLabels[r]||r).join(' • ')}. Jangan gunakan v0.3 untuk transaksi stok atau voucher perusahaan.</p></div></div>}
+  ].map(i=><div className="panel roadmap-card" key={i.title}><div className="metric-icon teal"><i.icon size={23}/></div><h3>{i.title}</h3><p>{i.detail}</p><span>Fase berikutnya <ArrowRight size={14}/></span></div>)}</div><div className="info-note"><CircleHelp size={18}/><p>Role login saat ini: {roles.map(r=>roleLabels[r]||r).join(' • ')}. Jangan gunakan v0.4 untuk transaksi stok atau voucher perusahaan.</p></div></div>}
 
 function Application({session,onLogout}:{session:SessionData;onLogout:()=>Promise<void>}){
   const [active,setActive]=useState<string>('overview')
@@ -510,6 +511,7 @@ function Application({session,onLogout}:{session:SessionData;onLogout:()=>Promis
   const items: {heading:string; entries:{id:string;label:string;icon:typeof Database}[]}[]=[
     {heading:'WORKSPACE',entries:[{id:'overview',label:'Dashboard Pusat',icon:Layers3}]},
     {heading:'AKUN & AKSES',entries:session.roles.includes('APP_ADMIN')?[{id:'accounts',label:'Manajemen Akun',icon:Users}]:[]},
+    {heading:'PERSETUJUAN',entries:[...(session.roles.includes('APP_ADMIN')?[{id:'approval-map',label:'Pemetaan Atasan',icon:ShieldCheck}]:[]),...(session.roles.some(r=>signatureRoles.includes(r))?[{id:'my-signature',label:'Tanda Tangan Saya',icon:FileClock}]:[])]},
     {heading:'MASTER DATA',entries:[{id:'sites',label:'Site Operasional',icon:MapPin},{id:'departments',label:'Departemen',icon:Building2},{id:'site_departments',label:'Relasi Site & Dept',icon:SlidersHorizontal},{id:'fuel_stations',label:'Stasiun BBM',icon:Fuel},{id:'fuel_tanks',label:'Tangki Solar',icon:Database},{id:'units',label:'Kendaraan & Mesin',icon:CarFront}]},
     {heading:'PENGEMBANGAN',entries:[{id:'roadmap',label:'Modul Berikutnya',icon:ClipboardList}]}
   ]
@@ -518,16 +520,16 @@ function Application({session,onLogout}:{session:SessionData;onLogout:()=>Promis
     <aside className={'sidebar '+(mobileNav?'show':'')}><div className="sidebar-brand"><Brand light/><button className="sidebar-close" onClick={()=>setMobileNav(false)}><X size={18}/></button></div>
       <div className="sidebar-workspace"><span className="workspace-dot"/><div><strong>HRB FUEL</strong><small>PT Hutan Rindang Banua</small></div><ChevronDown size={16}/></div>
       <nav className="sidebar-nav">{items.map(group=><div className="nav-section" key={group.heading}><div className="nav-heading">{group.heading}</div>{group.entries.map(e=><button key={e.id} className={'nav-link '+(active===e.id?'active':'')} onClick={()=>navigate(e.id)}><e.icon size={18}/><span>{e.label}</span>{active===e.id&&<ChevronRight size={15}/>}</button>)}</div>)}</nav>
-      <div className="sidebar-bottom"><div className="sidebar-help"><ShieldCheck size={19}/><div><strong>Protected Workspace</strong><small>Supabase Authentication + RLS</small></div></div><div className="sidebar-version">HRB FUEL v0.3 • DEVELOPMENT</div></div>
+      <div className="sidebar-bottom"><div className="sidebar-help"><ShieldCheck size={19}/><div><strong>Protected Workspace</strong><small>Supabase Authentication + RLS</small></div></div><div className="sidebar-version">HRB FUEL v0.4 • DEVELOPMENT</div></div>
     </aside>
-    <div className="main-layout"><header className="topbar"><div className="topbar-left"><button className="hamburger icon-button" onClick={()=>setMobileNav(true)} aria-label="Buka menu"><Menu size={20}/></button><span className="breadcrumb-start">Workspace</span><ChevronRight size={15}/><strong>{active==='overview'?'Dashboard':active==='roadmap'?'Pengembangan':active==='accounts'?'Manajemen Akun':names[active as TableKey]}</strong></div><div className="topbar-actions">
+    <div className="main-layout"><header className="topbar"><div className="topbar-left"><button className="hamburger icon-button" onClick={()=>setMobileNav(true)} aria-label="Buka menu"><Menu size={20}/></button><span className="breadcrumb-start">Workspace</span><ChevronRight size={15}/><strong>{active==='overview'?'Dashboard':active==='roadmap'?'Pengembangan':active==='accounts'?'Manajemen Akun':active==='approval-map'?'Pemetaan Atasan':active==='my-signature'?'Tanda Tangan Saya':names[active as TableKey]}</strong></div><div className="topbar-actions">
       <button onClick={()=>void refresh()} className="icon-button" aria-label="Muat ulang data" title="Refresh" disabled={loading}><RefreshCw size={18} className={loading?'spin':''}/></button>
       <button onClick={()=>setNotice(notice?'':'Notifikasi transaksi akan tersedia pada fase berikutnya.')} className="icon-button" aria-label="Notifikasi"><Bell size={19}/></button>
       <div className="topbar-divider"/><div className="user-avatar">{textValue(session.profile||{},'full_name').slice(0,1)||'A'}</div><div className="user-desc"><strong>{textValue(session.profile||{},'full_name')||'Pengguna'}</strong><small>{roleLabels[session.roles[0]]||'User'}</small></div>
       <button className="icon-button logout" title="Keluar" onClick={()=>void onLogout()}><LogOut size={19}/></button>
     </div></header>
     {notice&&<div className="notice-banner"><Bell size={16}/>{notice}<button onClick={()=>setNotice('')}><X size={15}/></button></div>}
-    {active==='overview'?<Dashboard data={data} roles={session.roles} onNavigate={navigate} error={loadError}/> : active==='roadmap'?<Roadmap roles={session.roles}/> : active==='accounts' && session.roles.includes('APP_ADMIN')?<AccountsPage data={data} currentId={session.user.id}/> : <MasterPage key={active} table={active as TableKey} data={data} roles={session.roles} onReload={refresh} setError={setLoadError} loadError={loadError} loading={loading}/>}
+    {active==='overview'?<Dashboard data={data} roles={session.roles} onNavigate={navigate} error={loadError}/> : active==='roadmap'?<Roadmap roles={session.roles}/> : active==='accounts' && session.roles.includes('APP_ADMIN')?<AccountsPage data={data} currentId={session.user.id}/> : active==='approval-map' && session.roles.includes('APP_ADMIN')?<ApprovalAssignmentPage data={data}/> : active==='my-signature' && session.roles.some(r=>signatureRoles.includes(r))?<SignaturePage key={session.user.id} userId={session.user.id}/> : <MasterPage key={active} table={active as TableKey} data={data} roles={session.roles} onReload={refresh} setError={setLoadError} loadError={loadError} loading={loading}/>}
     <footer className="footer"><span>© 2026 PT Hutan Rindang Banua</span><span>{loading?'Memuat data...':'Connected environment'} <span className="online-dot"/></span></footer>
     </div>
   </div>
