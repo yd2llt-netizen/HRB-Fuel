@@ -92,11 +92,69 @@ function SetupScreen() {
   </div></div>
 }
 
-function Login({ onLogin }: { onLogin: (e: string, p: string) => Promise<string | null> }) {
+type PasswordFlow = 'none' | 'invite' | 'recovery'
+const passwordFlowFromUrl = (): PasswordFlow => {
+  const query = new URLSearchParams(window.location.search)
+  const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''))
+  if (query.get('auth') === 'recovery' || hash.get('type') === 'recovery') return 'recovery'
+  if (query.get('auth') === 'invite' || hash.get('type') === 'invite') return 'invite'
+  return 'none'
+}
+const emailLinkError = (): string => {
+  const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''))
+  if (hash.get('error_code') === 'otp_expired') return 'Tautan email sudah kedaluwarsa atau telah digunakan. Minta tautan baru melalui pemulihan password.'
+  if (hash.has('error')) return 'Tautan autentikasi tidak dapat digunakan. Silakan minta tautan baru.'
+  return ''
+}
+
+function PasswordSetup({ mode, onDone }: { mode: Exclude<PasswordFlow, 'none'>; onDone: () => void }) {
+  const [password, setPassword] = useState('')
+  const [repeat, setRepeat] = useState('')
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState('')
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    setError('')
+    if (password.length < 10) { setError('Password minimal 10 karakter.'); return }
+    if (password !== repeat) { setError('Konfirmasi password tidak sama.'); return }
+    if (!supabase) { setError('Koneksi Supabase belum tersedia.'); return }
+    setPending(true)
+    const { error: authError } = await supabase.auth.updateUser({ password })
+    setPending(false)
+    if (authError) { setError(authError.message); return }
+    window.history.replaceState({}, document.title, window.location.pathname)
+    onDone()
+  }
+  return <div className="setup-screen"><div className="setup-card">
+    <Brand/><div className="setup-divider"/><div className="setup-icon"><LockKeyhole size={26}/></div>
+    <h1>{mode === 'invite' ? 'Aktivasi akun HRB FUEL' : 'Buat password baru'}</h1>
+    <p>{mode === 'invite' ? 'Undangan berhasil diverifikasi. Tetapkan password pribadi untuk akun Anda.' : 'Tautan pemulihan berhasil diverifikasi. Masukkan password baru.'}</p>
+    <form className="login-form" onSubmit={submit}>
+      <label>Password Baru<input type="password" autoComplete="new-password" value={password} onChange={e=>setPassword(e.target.value)} required minLength={10} placeholder="Minimal 10 karakter"/></label>
+      <label>Ulangi Password<input type="password" autoComplete="new-password" value={repeat} onChange={e=>setRepeat(e.target.value)} required minLength={10} placeholder="Ketik kembali password"/></label>
+      {error && <div className="error"><AlertCircle size={16}/>{error}</div>}
+      <button type="submit" className="btn primary login-submit" disabled={pending}>{pending?'Menyimpan...':'Simpan Password'}<ArrowRight size={17}/></button>
+    </form>
+    <p className="hint">Jangan berikan password kepada Administrator atau petugas lain.</p>
+  </div></div>
+}
+
+function Login({ onLogin, onReset, initialMessage = '' }: { onLogin: (e: string, p: string) => Promise<string | null>; onReset: (email: string) => Promise<string | null>; initialMessage?: string }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState(initialMessage)
+  const [resetPending, setResetPending] = useState(false)
+  const [info, setInfo] = useState('')
+  async function resetPassword() {
+    setError(''); setInfo('')
+    if (!email.trim()) { setError('Isi email akun terlebih dahulu untuk meminta tautan pemulihan.'); return }
+    setResetPending(true)
+    const result = await onReset(email.trim())
+    setResetPending(false)
+    if (result) setError(result)
+    else setInfo('Jika email terdaftar, tautan pemulihan password akan dikirim. Periksa Inbox dan Spam.')
+  }
   async function submit(e: FormEvent) {
     e.preventDefault(); setError(''); setPending(true)
     const result = await onLogin(email.trim(), password)
@@ -118,6 +176,8 @@ function Login({ onLogin }: { onLogin: (e: string, p: string) => Promise<string 
         <label>Email Perusahaan<input type="email" autoComplete="username" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="nama@perusahaan.com"/></label>
         <label>Password<input type="password" autoComplete="current-password" required value={password} onChange={e=>setPassword(e.target.value)} placeholder="Masukkan password"/></label>
         {error && <div className="error"><AlertCircle size={16}/>{error}</div>}
+        {info && <p className="hint" role="status">{info}</p>}
+        <button type="button" className="inline-action" onClick={()=>void resetPassword()} disabled={resetPending}>{resetPending?'Mengirim...':'Lupa password / tautan undangan kedaluwarsa?'}</button>
         <button type="submit" className="btn primary login-submit" disabled={pending}>{pending?'Memverifikasi...':'Masuk ke Dashboard'}<ArrowRight size={17}/></button>
       </form>
       <div className="secure-note"><ShieldCheck size={17}/> Akses aplikasi dilindungi Authentication dan RLS Supabase.</div>
@@ -466,12 +526,17 @@ export default function App(){
   const [checking,setChecking]=useState(true)
   const [sessionData,setSessionData]=useState<SessionData|null>(null)
   const [sessionError,setSessionError]=useState('')
+  const [passwordFlow,setPasswordFlow]=useState<PasswordFlow>(passwordFlowFromUrl)
+  const [authLinkError]=useState(emailLinkError)
   useEffect(()=>{
     if(!supabase){setChecking(false);return}
     let live=true
     supabase.auth.getUser().then(({data})=>{if(live){setUser(data.user);setChecking(false)}}).catch(()=>{if(live)setChecking(false)})
-    const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,session)=>{
-      if(live){setUser(session?.user||null);setChecking(false)}
+    const {data:{subscription}}=supabase.auth.onAuthStateChange((event,session)=>{
+      if(live){
+        if (event === 'PASSWORD_RECOVERY') setPasswordFlow('recovery')
+        setUser(session?.user||null);setChecking(false)
+      }
     })
     return()=>{live=false;subscription.unsubscribe()}
   },[])
@@ -497,10 +562,18 @@ export default function App(){
     const {error}=await supabase.auth.signInWithPassword({email:e,password:p})
     return error?.message||null
   }
+  async function resetPassword(email: string) {
+    if (!supabase) return 'Koneksi Supabase belum disiapkan.'
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: 'https://hrb-fuel.pages.dev/?auth=recovery'
+    })
+    return error?.message || null
+  }
   async function logout(){await supabase?.auth.signOut();setUser(null);setSessionData(null)}
   if(!configured)return <SetupScreen/>
   if(checking || (user && !sessionData && !sessionError))return <div className="boot"><Brand/><div className="boot-spinner"/><p>Memverifikasi sesi pengguna...</p></div>
-  if(!user)return <Login onLogin={login}/>
+  if(!user)return <Login onLogin={login} onReset={resetPassword} initialMessage={authLinkError}/>
+  if(passwordFlow !== 'none')return <PasswordSetup mode={passwordFlow} onDone={()=>setPasswordFlow('none')}/>
   if(sessionError)return <div className="setup-screen"><div className="setup-card"><Brand/><div className="setup-divider"/><AlertCircle size={35} color="#ce6847"/><h1>Akses belum tersedia</h1><p>{sessionError}</p><p className="hint">Pastikan Administrator telah membuat profil, memberikan role aktif, dan kebijakan RLS telah diuji.</p><button className="btn primary" onClick={()=>void logout()}>Keluar akun <LogOut size={16}/></button></div></div>
   return sessionData?<Application session={sessionData} onLogout={logout}/>:null
 }
