@@ -109,7 +109,7 @@ function Login({ onLogin }: { onLogin: (e: string, p: string) => Promise<string 
       <h1>Fuel operations,<br/><em>under control.</em></h1>
       <p>Satu sistem terintegrasi untuk identitas unit, stasiun, persediaan, dan pengendalian solar perusahaan.</p>
       <div className="side-line"/><div className="side-stat"><div><span>06</span><small>Lokasi Operasional</small></div><div><span>07</span><small>Jenis Pengguna</small></div><div><span>01</span><small>Pusat Kendali</small></div></div>
-    </div><div className="login-foot">INTERNAL ENTERPRISE SYSTEM <span>•</span> DEVELOPMENT v0.1</div></section>
+    </div><div className="login-foot">INTERNAL ENTERPRISE SYSTEM <span>•</span> DEVELOPMENT v0.2</div></section>
     <section className="login-main"><div className="login-card">
       <div className="login-lock"><LockKeyhole size={24}/></div>
       <div className="eyebrow">SECURE ACCESS</div><h2>Masuk ke HRB FUEL</h2>
@@ -142,7 +142,7 @@ function Dashboard({data,roles,onNavigate,error}: {data:DataMap;roles:string[];o
   }))
   const maxUnits = Math.max(1,...bySite.map(d=>d.units))
   return <div className="page-content">
-    <div className="page-title"><div><div className="eyebrow">OPERATIONAL OVERVIEW</div><h1>Dashboard Pusat</h1><p>Ringkasan data master berdasarkan database HRB FUEL Anda.</p></div><span className="stage-label"><span className="stage-dot"/> DEVELOPMENT v0.1</span></div>
+    <div className="page-title"><div><div className="eyebrow">OPERATIONAL OVERVIEW</div><h1>Dashboard Pusat</h1><p>Ringkasan data master berdasarkan database HRB FUEL Anda.</p></div><span className="stage-label"><span className="stage-dot"/> DEVELOPMENT v0.2</span></div>
     {error && <div className="error"><AlertCircle size={18}/>{error}</div>}
     <div className="metric-grid">{stats.map(s=><div className="metric" key={s.label}><div className={'metric-icon '+s.shade}><s.icon size={21}/></div><div className="metric-value">{shortNumber(s.v)}<span>{s.suffix}</span></div><div className="metric-label">{s.label}</div><div className="metric-line"/></div>)}</div>
     <div className="dashboard-grid">
@@ -280,6 +280,109 @@ function MasterPage({table,data,roles,onReload,setError}: {table:TableKey; data:
   </div>
 }
 
+
+type AdminAccount = {
+  id: string; email: string; created_at: string
+  profile: {full_name:string;employee_code:string|null;is_active:boolean;site_id:string|null;department_id:string|null}|null
+  roles: {role_code:string;site_id:string|null;station_id:string|null;is_active:boolean}[]
+}
+
+function AccountsPage({data, currentId}: {data:DataMap;currentId:string}) {
+  const [records,setRecords]=useState<AdminAccount[]>([])
+  const [page,setPage]=useState(1)
+  const [hasMore,setHasMore]=useState(false)
+  const [busy,setBusy]=useState(false)
+  const [working,setWorking]=useState('')
+  const [error,setError]=useState('')
+  const [success,setSuccess]=useState('')
+  const [query,setQuery]=useState('')
+  const [showInvite,setShowInvite]=useState(false)
+  const [form,setForm]=useState({email:'',full_name:'',employee_code:'',role_code:'DRIVER_OPERATOR',site_id:'',department_id:'',station_id:''})
+  const canSite = form.role_code==='SITE_LOGISTICS_ADMIN'
+  const canStation = form.role_code==='FUEL_ATTENDANT'
+  const siteName=(id:string|null)=>String(data.sites.find(s=>s.id===id)?.name || '—')
+  const deptName=(id:string|null)=>String(data.departments.find(s=>s.id===id)?.name || '—')
+  const stationName=(id:string|null)=>String(data.fuel_stations.find(s=>s.id===id)?.name || '—')
+  const loadAccounts=useCallback(async()=>{
+    const client=supabase
+    if(!client)return
+    setBusy(true);setError('')
+    try {
+      const {data:response,error:apiError}=await client.functions.invoke('hrb-user-admin',{body:{action:'list',page}})
+      if(apiError)throw apiError
+      const result=response as {users?:AdminAccount[];hasMore?:boolean;error?:string}
+      if(result.error)throw new Error(result.error)
+      setRecords(Array.isArray(result.users)?result.users:[])
+      setHasMore(Boolean(result.hasMore))
+    }catch(err){setError('Tidak dapat memuat akun. Pastikan Edge Function hrb-user-admin sudah dipasang. '+(err instanceof Error?err.message:String(err)))}
+    finally{setBusy(false)}
+  },[page])
+  useEffect(()=>{void loadAccounts()},[loadAccounts])
+  const filtered=records.filter(r=>[r.email,r.profile?.full_name,r.profile?.employee_code,...r.roles.map(x=>x.role_code)].join(' ').toLowerCase().includes(query.toLowerCase()))
+  async function submitInvite(e:FormEvent){
+    e.preventDefault(); const client=supabase;if(!client)return
+    setWorking('invite');setError('');setSuccess('')
+    try {
+      const {data:response,error:apiError}=await client.functions.invoke('hrb-user-admin',{body:{action:'invite',...form,
+        site_id:form.site_id||null,department_id:form.department_id||null,station_id:form.station_id||null}})
+      if(apiError)throw apiError
+      const result=response as {error?:string;message?:string}
+      if(result.error)throw new Error(result.error)
+      setSuccess(result.message||'Undangan berhasil dikirim')
+      setShowInvite(false)
+      setForm({email:'',full_name:'',employee_code:'',role_code:'DRIVER_OPERATOR',site_id:'',department_id:'',station_id:''})
+      await loadAccounts()
+    } catch(err){setError(err instanceof Error?err.message:String(err))}
+    finally{setWorking('')}
+  }
+  async function setActive(row:AdminAccount){
+    if(!row.profile || row.id===currentId)return
+    const next=!row.profile.is_active
+    if(!window.confirm(`${next?'Aktifkan':'Nonaktifkan'} akun ${row.profile.full_name}?`))return
+    const client=supabase;if(!client)return
+    setWorking(row.id);setError('');setSuccess('')
+    try {
+      const {data:response,error:apiError}=await client.functions.invoke('hrb-user-admin',{body:{action:'set_active',user_id:row.id,is_active:next}})
+      if(apiError)throw apiError
+      const result=response as {error?:string;message?:string}
+      if(result.error)throw new Error(result.error)
+      setSuccess(result.message||'Status diperbarui')
+      await loadAccounts()
+    }catch(err){setError(err instanceof Error?err.message:String(err))}
+    finally{setWorking('')}
+  }
+  return <div className="page-content">
+    <div className="page-title"><div><div className="eyebrow">ADMINISTRATOR PORTAL</div><h1>Manajemen Akun</h1><p>Kelola undangan akun dan status pengguna. Otorisasi diproses di server.</p></div>
+      <button className="btn primary" onClick={()=>{setError('');setShowInvite(true)}}><Plus size={18}/>Undang Karyawan</button></div>
+    <div className="info-note"><ShieldCheck size={18}/><p>Hanya Administrator dapat mengakses operasi akun ini. Password tidak disimpan di aplikasi. Role awal dipilih saat undangan dibuat, dan setiap perubahan status dicatat dalam audit.</p></div>
+    {error&&<div className="error" style={{marginTop:15}}><AlertCircle size={17}/>{error}</div>}
+    {success&&<div className="notice-banner" style={{borderRadius:9,marginTop:15}}><Check size={16}/>{success}</div>}
+    <div className="panel master-panel" style={{marginTop:18}}>
+      <div className="master-toolbar"><div className="search-field"><Search size={18}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Cari akun pada halaman ini..."/></div><button className="btn outline" onClick={()=>void loadAccounts()} disabled={busy}><RefreshCw size={15}/>Muat Ulang</button><span className="results-count">{busy?'Memuat...':`${filtered.length} akun (hal. ${page})`}</span></div>
+      {filtered.length?<div className="table-scroll"><table className="data-table"><thead><tr><th>Karyawan</th><th>Email</th><th>Role & Lingkup</th><th>Status</th><th className="right">Aksi</th></tr></thead>
+        <tbody>{filtered.map(r=><tr key={r.id}><td className="primary-cell">{r.profile?.full_name||'Profil belum dibuat'}<div style={{fontSize:10,color:'#8ca1a0',marginTop:4}}>{r.profile?.employee_code||'—'}</div></td>
+          <td>{r.email}</td><td>{r.roles.length?r.roles.map((x,i)=><div key={i} style={{lineHeight:1.8}}>{roleLabels[x.role_code]||x.role_code}<span style={{display:'block',fontSize:10,color:'#8ca1a0'}}>{x.site_id?siteName(x.site_id):x.station_id?stationName(x.station_id):r.profile?.department_id?deptName(r.profile.department_id):'Akses global'}</span></div>):'Belum ada role'}</td>
+          <td><span className={'state-tag '+(r.profile?.is_active?'on':'off')}><span className="state-dot"/>{r.profile?.is_active?'Aktif':'Nonaktif'}</span></td>
+          <td className="right">{r.id!==currentId && r.profile && !r.roles.some(x=>x.role_code==='APP_ADMIN')?<button className="small-action" disabled={Boolean(working)} onClick={()=>void setActive(r)}>{working===r.id?'Memproses...':r.profile.is_active?'Nonaktifkan':'Aktifkan'}</button>:<span style={{color:'#a2b3af'}}>—</span>}</td></tr>)}</tbody></table></div>
+      :<EmptyText text={busy?'Sedang memuat pengguna...':'Belum ada akun atau tidak ada yang cocok pada halaman ini.'}/>}
+      <div className="master-toolbar" style={{justifyContent:'flex-end'}}><button className="btn outline" disabled={page===1||busy} onClick={()=>setPage(p=>Math.max(1,p-1))}>Sebelumnya</button><span className="results-count">Halaman {page}</span><button className="btn outline" disabled={!hasMore||busy} onClick={()=>setPage(p=>p+1)}>Berikutnya</button></div>
+    </div>
+    {showInvite&&<div className="modal-backdrop"><div className="modal" role="dialog" aria-modal="true" aria-label="Undang Karyawan">
+      <div className="modal-header"><div><div className="eyebrow">AKSES BARU</div><h2>Undang Karyawan</h2></div><button className="icon-button" onClick={()=>setShowInvite(false)} disabled={Boolean(working)}><X size={19}/></button></div>
+      <form onSubmit={submitInvite}><div className="modal-body"><div className="form-grid">
+        <label className="form-field"><span>Nama Lengkap *</span><input required value={form.full_name} onChange={e=>setForm(f=>({...f,full_name:e.target.value}))}/></label>
+        <label className="form-field"><span>Email *</span><input type="email" required value={form.email} onChange={e=>setForm(f=>({...f,email:e.target.value}))}/></label>
+        <label className="form-field"><span>Kode Karyawan</span><input value={form.employee_code} onChange={e=>setForm(f=>({...f,employee_code:e.target.value}))}/></label>
+        <label className="form-field"><span>Role Awal *</span><select value={form.role_code} onChange={e=>setForm(f=>({...f,role_code:e.target.value,station_id:'',site_id:''}))}>{Object.entries(roleLabels).filter(([key])=>key!=='APP_ADMIN').map(([key,value])=><option key={key} value={key}>{value}</option>)}</select></label>
+        <label className="form-field"><span>Site Karyawan {canSite?'*':''}</span><select value={form.site_id} required={canSite} onChange={e=>setForm(f=>({...f,site_id:e.target.value}))} disabled={canStation}><option value="">— Pilih Site —</option>{data.sites.filter(x=>x.is_active).map(s=><option key={String(s.id)} value={String(s.id)}>{String(s.name)}</option>)}</select></label>
+        <label className="form-field"><span>Departemen</span><select value={form.department_id} onChange={e=>setForm(f=>({...f,department_id:e.target.value}))}><option value="">— Pilih Departemen —</option>{data.departments.filter(x=>x.is_active).map(d=><option key={String(d.id)} value={String(d.id)}>{String(d.name)}</option>)}</select></label>
+        {canStation&&<label className="form-field wide"><span>Stasiun BBM Tugas *</span><select required value={form.station_id} onChange={e=>setForm(f=>({...f,station_id:e.target.value}))}><option value="">— Pilih Stasiun —</option>{data.fuel_stations.filter(x=>x.is_active).map(s=><option key={String(s.id)} value={String(s.id)}>{String(s.name)}</option>)}</select></label>}
+      </div><div className="info-note"><CircleHelp size={18}/><p>Undangan akan dikirim ke email yang diinput. Atasan Departemen tetap memerlukan penetapan wilayah approval pada modul tersendiri. Tidak ada password yang dikirim atau disimpan oleh Administrator.</p></div></div>
+      <div className="modal-footer"><button type="button" className="btn outline" disabled={Boolean(working)} onClick={()=>setShowInvite(false)}>Batal</button><button type="submit" className="btn primary" disabled={Boolean(working)}>{working?'Memproses...':'Kirim Undangan'}<ArrowRight size={17}/></button></div></form>
+    </div></div>}
+  </div>
+}
+
 function Roadmap({roles}:{roles:string[]}) {return <div className="page-content"><div className="page-title"><div><div className="eyebrow">ROADMAP</div><h1>Modul Tahap Berikutnya</h1><p>Fitur ini belum diaktifkan pada fondasi v0.1.</p></div></div><div className="roadmap-grid">
   {[{icon:ClipboardList,title:'Pengajuan & Approval',detail:'Driver → Atasan Departemen → Admin Logistik Site → Kepala Logistik.'},
     {icon:FileClock,title:'Voucher & Tanda Tangan',detail:'Voucher berlaku 24 jam, tanda tangan profil dan versi dokumen.'},
@@ -297,22 +400,44 @@ function Application({session,onLogout}:{session:SessionData;onLogout:()=>Promis
   const [mobileNav,setMobileNav]=useState(false)
   const [notice,setNotice]=useState('')
   const refresh = useCallback(async()=>{
-    if(!supabase) return
-    setLoading(true);setLoadError('')
-    const results=await Promise.all(tableKeys.map(t=>supabase!.from(t).select(safeColumns[t]))
-    const next=emptyData(); const errors:string[]=[]
-    tableKeys.forEach((t,i)=>{
-      const res=results[i]; if(res.error) errors.push(`${names[t]}: ${res.error.message}`)
-      else next[t]=(res.data||[]) as unknown as DataRow[]
-    })
-    setData(next)
-    if(errors.length)setLoadError(errors.join(' | '))
-    setLoading(false)
+    // Keep a non-null client reference for use inside Promise callbacks.
+    const client = supabase
+    if (!client) return
+    setLoading(true); setLoadError('')
+    try {
+      const results = await Promise.all(
+        tableKeys.map(t => client.from(t).select(safeColumns[t]))
+      )
+      const next = emptyData()
+      const errors: string[] = []
+      tableKeys.forEach((t, i) => {
+        const res = results[i]
+        if (res.error) {
+          errors.push(`${names[t]}: ${res.error.message}`)
+        } else {
+          // Dynamic select expressions cannot be inferred as typed rows by
+          // Supabase's TypeScript parser. Validate the response at runtime.
+          const rawRows: unknown = res.data
+          next[t] = Array.isArray(rawRows)
+            ? rawRows.filter((row): row is DataRow =>
+                row !== null && typeof row === 'object' && !Array.isArray(row)
+              )
+            : []
+        }
+      })
+      setData(next)
+      if (errors.length) setLoadError(errors.join(' | '))
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : 'Gagal memuat data master.')
+    } finally {
+      setLoading(false)
+    }
   },[])
   useEffect(()=>{void refresh()},[refresh])
   function navigate(p:string){setActive(p);setMobileNav(false);setNotice('')}
   const items: {heading:string; entries:{id:string;label:string;icon:typeof Database}[]}[]=[
     {heading:'WORKSPACE',entries:[{id:'overview',label:'Dashboard Pusat',icon:Layers3}]},
+    {heading:'AKUN & AKSES',entries:session.roles.includes('APP_ADMIN')?[{id:'accounts',label:'Manajemen Akun',icon:Users}]:[]},
     {heading:'MASTER DATA',entries:[{id:'sites',label:'Site Operasional',icon:MapPin},{id:'departments',label:'Departemen',icon:Building2},{id:'site_departments',label:'Relasi Site & Dept',icon:SlidersHorizontal},{id:'fuel_stations',label:'Stasiun BBM',icon:Fuel},{id:'fuel_tanks',label:'Tangki Solar',icon:Database},{id:'units',label:'Kendaraan & Mesin',icon:CarFront}]},
     {heading:'PENGEMBANGAN',entries:[{id:'roadmap',label:'Modul Berikutnya',icon:ClipboardList}]}
   ]
@@ -321,16 +446,16 @@ function Application({session,onLogout}:{session:SessionData;onLogout:()=>Promis
     <aside className={'sidebar '+(mobileNav?'show':'')}><div className="sidebar-brand"><Brand light/><button className="sidebar-close" onClick={()=>setMobileNav(false)}><X size={18}/></button></div>
       <div className="sidebar-workspace"><span className="workspace-dot"/><div><strong>HRB FUEL</strong><small>PT Hutan Rindang Banua</small></div><ChevronDown size={16}/></div>
       <nav className="sidebar-nav">{items.map(group=><div className="nav-section" key={group.heading}><div className="nav-heading">{group.heading}</div>{group.entries.map(e=><button key={e.id} className={'nav-link '+(active===e.id?'active':'')} onClick={()=>navigate(e.id)}><e.icon size={18}/><span>{e.label}</span>{active===e.id&&<ChevronRight size={15}/>}</button>)}</div>)}</nav>
-      <div className="sidebar-bottom"><div className="sidebar-help"><ShieldCheck size={19}/><div><strong>Protected Workspace</strong><small>Supabase Authentication + RLS</small></div></div><div className="sidebar-version">HRB FUEL v0.1 • DEVELOPMENT</div></div>
+      <div className="sidebar-bottom"><div className="sidebar-help"><ShieldCheck size={19}/><div><strong>Protected Workspace</strong><small>Supabase Authentication + RLS</small></div></div><div className="sidebar-version">HRB FUEL v0.2 • DEVELOPMENT</div></div>
     </aside>
-    <div className="main-layout"><header className="topbar"><div className="topbar-left"><button className="hamburger icon-button" onClick={()=>setMobileNav(true)} aria-label="Buka menu"><Menu size={20}/></button><span className="breadcrumb-start">Workspace</span><ChevronRight size={15}/><strong>{active==='overview'?'Dashboard':active==='roadmap'?'Pengembangan':names[active as TableKey]}</strong></div><div className="topbar-actions">
+    <div className="main-layout"><header className="topbar"><div className="topbar-left"><button className="hamburger icon-button" onClick={()=>setMobileNav(true)} aria-label="Buka menu"><Menu size={20}/></button><span className="breadcrumb-start">Workspace</span><ChevronRight size={15}/><strong>{active==='overview'?'Dashboard':active==='roadmap'?'Pengembangan':active==='accounts'?'Manajemen Akun':names[active as TableKey]}</strong></div><div className="topbar-actions">
       <button onClick={()=>void refresh()} className="icon-button" aria-label="Muat ulang data" title="Refresh" disabled={loading}><RefreshCw size={18} className={loading?'spin':''}/></button>
       <button onClick={()=>setNotice(notice?'':'Notifikasi transaksi akan tersedia pada fase berikutnya.')} className="icon-button" aria-label="Notifikasi"><Bell size={19}/></button>
       <div className="topbar-divider"/><div className="user-avatar">{textValue(session.profile||{},'full_name').slice(0,1)||'A'}</div><div className="user-desc"><strong>{textValue(session.profile||{},'full_name')||'Pengguna'}</strong><small>{roleLabels[session.roles[0]]||'User'}</small></div>
       <button className="icon-button logout" title="Keluar" onClick={()=>void onLogout()}><LogOut size={19}/></button>
     </div></header>
     {notice&&<div className="notice-banner"><Bell size={16}/>{notice}<button onClick={()=>setNotice('')}><X size={15}/></button></div>}
-    {active==='overview'?<Dashboard data={data} roles={session.roles} onNavigate={navigate} error={loadError}/> : active==='roadmap'?<Roadmap roles={session.roles}/> : <MasterPage key={active} table={active as TableKey} data={data} roles={session.roles} onReload={refresh} setError={setLoadError}/>}
+    {active==='overview'?<Dashboard data={data} roles={session.roles} onNavigate={navigate} error={loadError}/> : active==='roadmap'?<Roadmap roles={session.roles}/> : active==='accounts' && session.roles.includes('APP_ADMIN')?<AccountsPage data={data} currentId={session.user.id}/> : <MasterPage key={active} table={active as TableKey} data={data} roles={session.roles} onReload={refresh} setError={setLoadError}/>}
     <footer className="footer"><span>© 2026 PT Hutan Rindang Banua</span><span>{loading?'Memuat data...':'Connected environment'} <span className="online-dot"/></span></footer>
     </div>
   </div>
