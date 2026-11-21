@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
+import { ImportDialog, QrDialog, GpsCapture } from './MasterTools'
+import { importable } from './masterImport'
 import type { User } from '@supabase/supabase-js'
 import {
   Activity, AlertCircle, ArrowRight, ArrowUpRight, Bell, Building2, CarFront, Check,
@@ -167,7 +169,7 @@ function Login({ onLogin, onReset, initialMessage = '' }: { onLogin: (e: string,
       <h1>Fuel operations,<br/><em>under control.</em></h1>
       <p>Satu sistem terintegrasi untuk identitas unit, stasiun, persediaan, dan pengendalian solar perusahaan.</p>
       <div className="side-line"/><div className="side-stat"><div><span>06</span><small>Lokasi Operasional</small></div><div><span>07</span><small>Jenis Pengguna</small></div><div><span>01</span><small>Pusat Kendali</small></div></div>
-    </div><div className="login-foot">INTERNAL ENTERPRISE SYSTEM <span>•</span> DEVELOPMENT v0.2</div></section>
+    </div><div className="login-foot">INTERNAL ENTERPRISE SYSTEM <span>•</span> DEVELOPMENT v0.3</div></section>
     <section className="login-main"><div className="login-card">
       <div className="login-lock"><LockKeyhole size={24}/></div>
       <div className="eyebrow">SECURE ACCESS</div><h2>Masuk ke HRB FUEL</h2>
@@ -202,7 +204,7 @@ function Dashboard({data,roles,onNavigate,error}: {data:DataMap;roles:string[];o
   }))
   const maxUnits = Math.max(1,...bySite.map(d=>d.units))
   return <div className="page-content">
-    <div className="page-title"><div><div className="eyebrow">OPERATIONAL OVERVIEW</div><h1>Dashboard Pusat</h1><p>Ringkasan data master berdasarkan database HRB FUEL Anda.</p></div><span className="stage-label"><span className="stage-dot"/> DEVELOPMENT v0.2</span></div>
+    <div className="page-title"><div><div className="eyebrow">OPERATIONAL OVERVIEW</div><h1>Dashboard Pusat</h1><p>Ringkasan data master berdasarkan database HRB FUEL Anda.</p></div><span className="stage-label"><span className="stage-dot"/> DEVELOPMENT v0.3</span></div>
     {error && <div className="error"><AlertCircle size={18}/>{error}</div>}
     <div className="metric-grid">{stats.map(s=><div className="metric" key={s.label}><div className={'metric-icon '+s.shade}><s.icon size={21}/></div><div className="metric-value">{shortNumber(s.v)}<span>{s.suffix}</span></div><div className="metric-label">{s.label}</div><div className="metric-line"/></div>)}</div>
     <div className="dashboard-grid">
@@ -215,15 +217,19 @@ function Dashboard({data,roles,onNavigate,error}: {data:DataMap;roles:string[];o
     </div>
     <div className="dashboard-grid lower">
       <div className="panel"><div className="panel-head"><div><h3>Akses Anda</h3><p>Role terverifikasi dari akun Supabase</p></div><Users size={19}/></div><div className="role-pills">{roles.map(r=><span key={r}>{roleLabels[r]||r}</span>)}</div><p className="subcopy">Akses penambahan/perubahan dibatasi oleh kebijakan database sesuai role.</p></div>
-      <div className="panel"><div className="panel-head"><div><h3>Modul Berikutnya</h3><p>Belum tersedia pada v0.1</p></div><Gauge size={19}/></div><div className="next-list"><span><FileClock size={17}/> Voucher & Approval</span><span><Truck size={17}/> Transaksi dan Mutasi Stok</span><span><Activity size={17}/> Fuel Efficiency km/L & L/HM</span></div><div className="note-strip">Saldo stok dan jumlah transaksi belum dibuat. Dashboard tidak menampilkan angka simulasi sebagai data aktual.</div></div>
+      <div className="panel"><div className="panel-head"><div><h3>Modul Berikutnya</h3><p>Belum tersedia pada v0.3</p></div><Gauge size={19}/></div><div className="next-list"><span><FileClock size={17}/> Voucher & Approval</span><span><Truck size={17}/> Transaksi dan Mutasi Stok</span><span><Activity size={17}/> Fuel Efficiency km/L & L/HM</span></div><div className="note-strip">Saldo stok dan jumlah transaksi belum dibuat. Dashboard tidak menampilkan angka simulasi sebagai data aktual.</div></div>
     </div>
   </div>
 }
 function EmptyText({text}:{text:string}){return <div className="empty"><Database size={27}/><strong>Belum ada data</strong><p>{text}</p></div>}
 
-function MasterPage({table,data,roles,onReload,setError}: {table:TableKey; data:DataMap; roles:string[];onReload:()=>Promise<void>;setError:(s:string)=>void}) {
+function MasterPage({table,data,roles,onReload,setError,loadError,loading}: {table:TableKey; data:DataMap; roles:string[];onReload:()=>Promise<void>;setError:(s:string)=>void;loadError:string;loading:boolean}) {
   const [query,setQuery]=useState('')
   const [siteFilter,setSiteFilter]=useState('')
+  const [locationFilter,setLocationFilter]=useState('')
+  const [showImport,setShowImport]=useState(false)
+  const [qrRow,setQrRow]=useState<DataRow|null>(null)
+  const [page,setPage]=useState(1)
   const [deptFilter,setDeptFilter]=useState('')
   const [modal,setModal]=useState<DataRow|null>(null)
   const [editing,setEditing]=useState(false)
@@ -240,8 +246,11 @@ function MasterPage({table,data,roles,onReload,setError}: {table:TableKey; data:
   const filtered = useMemo(() => rows.filter(row => {
     const vals=listingColumns[table].map(k=>[row[k],k.endsWith('_id') ? findDisplay(k==='site_id'?'sites':k==='department_id'?'departments':'fuel_stations',row[k]):''].join(' ')).join(' ')
     const match=vals.toLowerCase().includes(query.toLowerCase())
-    return match && (table!=='units'||(!siteFilter||row.site_id===siteFilter)&&(!deptFilter||row.department_id===deptFilter))
-  }), [rows,query,table,siteFilter,deptFilter,findDisplay])
+    return match && (table!=='units'||(!siteFilter||row.site_id===siteFilter)&&(!deptFilter||row.department_id===deptFilter)&&(!locationFilter||row.current_location===locationFilter))
+  }), [rows,query,table,siteFilter,deptFilter,locationFilter,findDisplay])
+  useEffect(()=>setPage(1),[query,siteFilter,deptFilter,locationFilter,table])
+  const totalPages=Math.max(1,Math.ceil(filtered.length/50))
+  const currentPage=Math.min(page,totalPages)
   function openModal(r?:DataRow) {
     const editable=Boolean(r); setEditing(editable); setModal(r||{}); setFormError('')
     const initial:Record<string,string|boolean>={}
@@ -282,6 +291,10 @@ function MasterPage({table,data,roles,onReload,setError}: {table:TableKey; data:
     if(table==='fuel_tanks'&&Number(payload.minimum_stock_liters)>Number(payload.capacity_liters||form.capacity_liters)){
       setFormError('Batas minimum stok tidak boleh melebihi kapasitas tangki.');setSaving(false);return
     }
+    if(table==='fuel_stations'){
+      const lat=payload.latitude,lon=payload.longitude,radius=payload.gps_radius_m
+      if((lat===null)!==(lon===null)||(lat!==null&&(!Number.isFinite(Number(lat))||Math.abs(Number(lat))>90))||(lon!==null&&(!Number.isFinite(Number(lon))||Math.abs(Number(lon))>180))||(radius!==null&&(!Number.isFinite(Number(radius))||Number(radius)<=0||!Number.isInteger(radius)))){setFormError('Koordinat harus berpasangan dan valid; radius harus bilangan bulat positif.');setSaving(false);return}
+    }
     if(table==='units'){
       const active=Boolean(payload.is_active)
       const dep=payload.department_id ?? form.department_id
@@ -312,19 +325,23 @@ function MasterPage({table,data,roles,onReload,setError}: {table:TableKey; data:
   function refOptions(ref:TableKey) {return data[ref].map(row=>({value:String(row.id),label: textValue(row,'name')+(textValue(row,'code')?` (${textValue(row,'code')})`:'')}))}
   return <div className="page-content">
     <div className="page-title"><div><div className="eyebrow">MASTER DATA</div><h1>{names[table]}</h1><p>{descriptions[table]}</p></div>
-    {writing&& <button className="btn primary" onClick={()=>openModal()}><Plus size={18}/>Tambah Data</button>}</div>
+    {writing&& <div className="tool-actions">{importable(table)&&<button className="btn outline" disabled={loading||!!loadError} title={loadError?"Muat ulang master data terlebih dahulu":"Import Excel"} onClick={()=>setShowImport(true)}>Import Excel</button>}<button className="btn primary" onClick={()=>openModal()}><Plus size={18}/>Tambah Data</button></div>}</div>
+    {loadError&&<div className="error" role="alert">{loadError}</div>}
     <div className="panel master-panel">
       <div className="master-toolbar"><div className="search-field"><Search size={18}/><input aria-label="Cari master data" placeholder="Cari data master..." value={query} onChange={e=>setQuery(e.target.value)}/></div>
         {table==='units'&&<><select value={siteFilter} onChange={e=>setSiteFilter(e.target.value)} aria-label="Filter site"><option value="">Semua Site</option>{data.sites.map(s=><option key={String(s.id)} value={String(s.id)}>{String(s.name)}</option>)}</select>
-          <select value={deptFilter} onChange={e=>setDeptFilter(e.target.value)} aria-label="Filter departemen"><option value="">Semua Departemen</option>{data.departments.map(d=><option key={String(d.id)} value={String(d.id)}>{String(d.name)}</option>)}</select></>}
+          <select value={deptFilter} onChange={e=>setDeptFilter(e.target.value)} aria-label="Filter departemen"><option value="">Semua Departemen</option>{data.departments.map(d=><option key={String(d.id)} value={String(d.id)}>{String(d.name)}</option>)}</select><select aria-label="Filter lokasi unit" value={locationFilter} onChange={e=>setLocationFilter(e.target.value)}><option value="">Semua Lokasi</option>{Array.from(new Set(data.units.map(r=>textValue(r,"current_location")).filter(Boolean))).sort().map(l=><option key={l} value={l}>{l}</option>)}</select></>}
         <span className="results-count">{filtered.length} data</span></div>
       {filtered.length ? <div className="table-scroll"><table className="data-table"><thead><tr>{listingColumns[table].map(k=><th key={k}>{pretty(k)}</th>)}{writing&&<th className="right">Aksi</th>}</tr></thead>
-      <tbody>{filtered.map((row,i)=><tr key={String(row.id||`${row.site_id}-${row.department_id}-${i}`)}>{listingColumns[table].map((key,j)=><td key={key} className={j===0?'primary-cell':''}>{display(row,key)}</td>)}{writing&&<td className="right"><button className="small-action" onClick={()=>openModal(row)}>Edit <ArrowUpRight size={14}/></button></td>}</tr>)}</tbody></table></div> : <EmptyText text={rows.length?'Tidak ada data yang sesuai filter.':'Belum ada data. Gunakan Tambah Data untuk memulai.'}/>}
+      <tbody>{filtered.slice((currentPage-1)*50,currentPage*50).map((row,i)=><tr key={String(row.id||`${row.site_id}-${row.department_id}-${i}`)}>{listingColumns[table].map((key,j)=><td key={key} className={j===0?'primary-cell':''}>{display(row,key)}</td>)}{writing&&<td className="right">{table==='units'&&row.is_active===true&&<button className="small-action qr-action" onClick={()=>setQrRow(row)}>QR Label</button>}<button className="small-action" onClick={()=>openModal(row)}>Edit <ArrowUpRight size={14}/></button></td>}</tr>)}</tbody></table></div> : <EmptyText text={rows.length?'Tidak ada data yang sesuai filter.':'Belum ada data. Gunakan Tambah Data untuk memulai.'}/>}
     </div>
+    {filtered.length>50&&<div className="tool-pagination"><button className="btn outline" disabled={currentPage===1} onClick={()=>setPage(currentPage-1)}>Sebelumnya</button><span>Halaman {currentPage} / {totalPages}</span><button className="btn outline" disabled={currentPage===totalPages} onClick={()=>setPage(currentPage+1)}>Berikutnya</button></div>}
+    {showImport&&writing&&importable(table)&&<ImportDialog table={table} data={data} onClose={()=>setShowImport(false)} onReload={onReload}/>}
+    {qrRow&&writing&&table==='units'&&<QrDialog row={qrRow} onClose={()=>setQrRow(null)}/>}
     <div className="info-note"><ShieldCheck size={18}/><p>{writing?'Perubahan Anda dikendalikan oleh RLS dan tercatat pada audit master data.':'Akun Anda hanya memiliki akses baca pada modul ini.'} Saldo tangki, token QR, dan histori transaksi tidak dapat diedit melalui Master Data.</p></div>
     {modal!==null&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget&&!saving)setModal(null)}}><div className="modal" role="dialog" aria-modal="true" aria-label={editing?'Edit Data':'Tambah Data'}>
       <div className="modal-header"><div><div className="eyebrow">{editing?'PERBARUI MASTER':'DATA BARU'}</div><h2>{names[table]}</h2></div><button className="icon-button" onClick={()=>setModal(null)} disabled={saving} aria-label="Tutup"><X size={19}/></button></div>
-      <form onSubmit={save}><div className="modal-body"><div className="form-grid">{fieldSets[table].map(f=>{
+      <form onSubmit={save}><div className="modal-body"><div className="form-grid">{table==='fuel_stations'&&<GpsCapture onPosition={(lat,lon)=>setForm(f=>({...f,latitude:lat,longitude:lon}))}/>}{fieldSets[table].map(f=>{
         const val=form[f.name]
         const disabled=Boolean(editing&&f.locked)
         return <label key={f.name} className={(f.name==='name'||f.name==='current_location'||f.name==='description'?'wide ':'')+'form-field'}>
@@ -443,14 +460,14 @@ function AccountsPage({data, currentId}: {data:DataMap;currentId:string}) {
   </div>
 }
 
-function Roadmap({roles}:{roles:string[]}) {return <div className="page-content"><div className="page-title"><div><div className="eyebrow">ROADMAP</div><h1>Modul Tahap Berikutnya</h1><p>Fitur ini belum diaktifkan pada fondasi v0.1.</p></div></div><div className="roadmap-grid">
+function Roadmap({roles}:{roles:string[]}) {return <div className="page-content"><div className="page-title"><div><div className="eyebrow">ROADMAP</div><h1>Modul Tahap Berikutnya</h1><p>Fitur ini belum diaktifkan pada fondasi v0.3.</p></div></div><div className="roadmap-grid">
   {[{icon:ClipboardList,title:'Pengajuan & Approval',detail:'Driver → Atasan Departemen → Admin Logistik Site → Kepala Logistik.'},
     {icon:FileClock,title:'Voucher & Tanda Tangan',detail:'Voucher berlaku 24 jam, tanda tangan profil dan versi dokumen.'},
     {icon:Truck,title:'Pengisian BBM',detail:'Scan unit, batas realisasi ≤ persetujuan, pengurangan stok sekali.'},
     {icon:Warehouse,title:'Persediaan & Stock Opname',detail:'Saldo per tangki, penerimaan, koreksi disetujui, audit mutasi.'},
     {icon:Gauge,title:'Efisiensi BBM',detail:'Estimasi km/L atau L/HM dibanding standar Kepala Logistik.'},
     {icon:Users,title:'Kelola Akun & Delegasi',detail:'Membutuhkan API otorisasi server terpisah; belum aman dibuka dari frontend.'}
-  ].map(i=><div className="panel roadmap-card" key={i.title}><div className="metric-icon teal"><i.icon size={23}/></div><h3>{i.title}</h3><p>{i.detail}</p><span>Fase berikutnya <ArrowRight size={14}/></span></div>)}</div><div className="info-note"><CircleHelp size={18}/><p>Role login saat ini: {roles.map(r=>roleLabels[r]||r).join(' • ')}. Jangan gunakan v0.1 untuk transaksi stok atau voucher perusahaan.</p></div></div>}
+  ].map(i=><div className="panel roadmap-card" key={i.title}><div className="metric-icon teal"><i.icon size={23}/></div><h3>{i.title}</h3><p>{i.detail}</p><span>Fase berikutnya <ArrowRight size={14}/></span></div>)}</div><div className="info-note"><CircleHelp size={18}/><p>Role login saat ini: {roles.map(r=>roleLabels[r]||r).join(' • ')}. Jangan gunakan v0.3 untuk transaksi stok atau voucher perusahaan.</p></div></div>}
 
 function Application({session,onLogout}:{session:SessionData;onLogout:()=>Promise<void>}){
   const [active,setActive]=useState<string>('overview')
@@ -465,26 +482,21 @@ function Application({session,onLogout}:{session:SessionData;onLogout:()=>Promis
     if (!client) return
     setLoading(true); setLoadError('')
     try {
-      const results = await Promise.all(
-        tableKeys.map(t => client.from(t).select(safeColumns[t]))
-      )
       const next = emptyData()
       const errors: string[] = []
-      tableKeys.forEach((t, i) => {
-        const res = results[i]
-        if (res.error) {
-          errors.push(`${names[t]}: ${res.error.message}`)
-        } else {
-          // Dynamic select expressions cannot be inferred as typed rows by
-          // Supabase's TypeScript parser. Validate the response at runtime.
-          const rawRows: unknown = res.data
-          next[t] = Array.isArray(rawRows)
-            ? rawRows.filter((row): row is DataRow =>
-                row !== null && typeof row === 'object' && !Array.isArray(row)
-              )
-            : []
+      await Promise.all(tableKeys.map(async t=>{
+        const rows:DataRow[]=[]
+        for(let offset=0;;offset+=500){
+          let q=client.from(t).select(safeColumns[t]);
+          q=t==='site_departments'?q.order('site_id').order('department_id'):q.order('id')
+          const res=await q.range(offset,offset+499)
+          if(res.error){errors.push(`${names[t]}: ${res.error.message}`);break}
+          const raw:unknown=res.data
+          if(!Array.isArray(raw)){errors.push(`${names[t]}: respons data tidak valid`);break}
+          rows.push(...raw.filter((r):r is DataRow=>r!==null&&typeof r==='object'&&!Array.isArray(r)))
+          if(raw.length<500){next[t]=rows;break}
         }
-      })
+      }))
       setData(next)
       if (errors.length) setLoadError(errors.join(' | '))
     } catch (error) {
@@ -506,7 +518,7 @@ function Application({session,onLogout}:{session:SessionData;onLogout:()=>Promis
     <aside className={'sidebar '+(mobileNav?'show':'')}><div className="sidebar-brand"><Brand light/><button className="sidebar-close" onClick={()=>setMobileNav(false)}><X size={18}/></button></div>
       <div className="sidebar-workspace"><span className="workspace-dot"/><div><strong>HRB FUEL</strong><small>PT Hutan Rindang Banua</small></div><ChevronDown size={16}/></div>
       <nav className="sidebar-nav">{items.map(group=><div className="nav-section" key={group.heading}><div className="nav-heading">{group.heading}</div>{group.entries.map(e=><button key={e.id} className={'nav-link '+(active===e.id?'active':'')} onClick={()=>navigate(e.id)}><e.icon size={18}/><span>{e.label}</span>{active===e.id&&<ChevronRight size={15}/>}</button>)}</div>)}</nav>
-      <div className="sidebar-bottom"><div className="sidebar-help"><ShieldCheck size={19}/><div><strong>Protected Workspace</strong><small>Supabase Authentication + RLS</small></div></div><div className="sidebar-version">HRB FUEL v0.2 • DEVELOPMENT</div></div>
+      <div className="sidebar-bottom"><div className="sidebar-help"><ShieldCheck size={19}/><div><strong>Protected Workspace</strong><small>Supabase Authentication + RLS</small></div></div><div className="sidebar-version">HRB FUEL v0.3 • DEVELOPMENT</div></div>
     </aside>
     <div className="main-layout"><header className="topbar"><div className="topbar-left"><button className="hamburger icon-button" onClick={()=>setMobileNav(true)} aria-label="Buka menu"><Menu size={20}/></button><span className="breadcrumb-start">Workspace</span><ChevronRight size={15}/><strong>{active==='overview'?'Dashboard':active==='roadmap'?'Pengembangan':active==='accounts'?'Manajemen Akun':names[active as TableKey]}</strong></div><div className="topbar-actions">
       <button onClick={()=>void refresh()} className="icon-button" aria-label="Muat ulang data" title="Refresh" disabled={loading}><RefreshCw size={18} className={loading?'spin':''}/></button>
@@ -515,7 +527,7 @@ function Application({session,onLogout}:{session:SessionData;onLogout:()=>Promis
       <button className="icon-button logout" title="Keluar" onClick={()=>void onLogout()}><LogOut size={19}/></button>
     </div></header>
     {notice&&<div className="notice-banner"><Bell size={16}/>{notice}<button onClick={()=>setNotice('')}><X size={15}/></button></div>}
-    {active==='overview'?<Dashboard data={data} roles={session.roles} onNavigate={navigate} error={loadError}/> : active==='roadmap'?<Roadmap roles={session.roles}/> : active==='accounts' && session.roles.includes('APP_ADMIN')?<AccountsPage data={data} currentId={session.user.id}/> : <MasterPage key={active} table={active as TableKey} data={data} roles={session.roles} onReload={refresh} setError={setLoadError}/>}
+    {active==='overview'?<Dashboard data={data} roles={session.roles} onNavigate={navigate} error={loadError}/> : active==='roadmap'?<Roadmap roles={session.roles}/> : active==='accounts' && session.roles.includes('APP_ADMIN')?<AccountsPage data={data} currentId={session.user.id}/> : <MasterPage key={active} table={active as TableKey} data={data} roles={session.roles} onReload={refresh} setError={setLoadError} loadError={loadError} loading={loading}/>}
     <footer className="footer"><span>© 2026 PT Hutan Rindang Banua</span><span>{loading?'Memuat data...':'Connected environment'} <span className="online-dot"/></span></footer>
     </div>
   </div>
@@ -560,6 +572,7 @@ export default function App(){
   async function login(e:string,p:string){
     if(!supabase)return 'Koneksi Supabase belum disiapkan.'
     const {error}=await supabase.auth.signInWithPassword({email:e,password:p})
+    if(!error){setPasswordFlow('none');window.history.replaceState({},document.title,window.location.pathname)}
     return error?.message||null
   }
   async function resetPassword(email: string) {
