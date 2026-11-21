@@ -3,9 +3,11 @@
 -- Jalankan seluruh skrip hanya di project HRB Fuel. Tidak ada perubahan data lama.
 BEGIN;
 -- Fail cleanly if prerequisite archive/signature migrations are missing.
-DO $ BEGIN
+DO $hrb_preflight$
+BEGIN
  IF to_regclass('public.hrb_signature_versions') IS NULL OR to_regclass('public.hrb_approval_assignments') IS NULL OR NOT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='profiles' AND column_name='archived_at') OR NOT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='units' AND column_name='archived_at') THEN RAISE EXCEPTION 'Pasang SQL v0.4 dan v0.4.2 terlebih dahulu'; END IF;
-END $;
+END;
+$hrb_preflight$;
 CREATE SCHEMA IF NOT EXISTS hrb_fuel_v05;
 REVOKE ALL ON SCHEMA hrb_fuel_v05 FROM PUBLIC, anon, authenticated;
 GRANT USAGE ON SCHEMA hrb_fuel_v05 TO authenticated;
