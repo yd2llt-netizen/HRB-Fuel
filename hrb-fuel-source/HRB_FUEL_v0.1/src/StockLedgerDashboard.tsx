@@ -138,7 +138,15 @@ export function StockLedgerDashboard({mode='full'}:{mode?:'home'|'full'}){
    if(result.data!==(kind==='request'?id:true))throw new Error('Keputusan belum terkonfirmasi')
    setReversal(null);setNotice(kind==='request'?'Pengajuan reversal dikirim. Stok belum berubah.':kind==='approve'?'Reversal disetujui. Ledger dan saldo telah diperbarui.':'Pengajuan reversal ditolak.')
    setRefreshToken(n=>n+1)
-  }catch(e){setReversalError('Belum terkonfirmasi: '+errorMessage(e)+'. Periksa histori sebelum mencoba kembali.')}
+  }catch(e){
+   const fullMessage=errorMessage(e)
+   const code=errorCode(e)
+   setReversalError(
+    'Keputusan belum berhasil: '+fullMessage+
+    (code?' (Kode: '+code+')':'')+
+    '. Saldo tidak dinyatakan berubah. Periksa histori dan kondisi saldo sebelum mencoba lagi.'
+   )
+  }
   finally{busy.current=false;setSaving(false)}
  }
  const supportsReversal=typeof summary?.receipt_reversal_liters==='number'
@@ -154,22 +162,60 @@ export function StockLedgerDashboard({mode='full'}:{mode?:'home'|'full'}){
   </div>
   {error&&<div className="error" role="alert"><AlertCircle size={17}/>{error}</div>}
   {notice&&<div role="status" className="notice-banner">{notice}</div>}
-  {reversal&&<section className="panel" style={{margin:'12px 0'}}>
-   <h3>{reversal.kind==='request'?'Cancel / Ajukan Reversal':reversal.kind==='approve'?'Setujui Reversal':'Tolak Reversal'}</h3>
-   <p>{reversal.row.site_name} · {reversal.row.tank_name} · {reversal.row.reference_no} · {fmt(reversal.row.delta_liters)} L</p>
-   {reversal.kind!=='request'&&<p>Alasan: {reversal.row.reversal_reason} · Bukti: {reversal.row.reversal_evidence}</p>}
-   <label>{reversal.kind==='request'?'Alasan pembatalan (wajib)':reversal.kind==='reject'?'Alasan penolakan (wajib)':'Catatan keputusan (opsional)'}
-    <textarea value={reason} maxLength={500} disabled={saving} onChange={e=>setReason(e.target.value)}/>
-   </label>
-   {reversal.kind==='request'&&<label>Nomor dokumen / referensi bukti (wajib)
-    <input value={evidence} maxLength={500} disabled={saving} onChange={e=>setEvidence(e.target.value)}/>
-   </label>}
-   {reversalError&&<div role="alert" className="error">{reversalError}</div>}
-   <div style={{display:'flex',gap:8,flexWrap:'wrap',marginTop:12}}>
-    <button type="button" className="btn primary" disabled={saving||(reversal.kind!=='approve'&&reason.trim().length<5)||(reversal.kind==='request'&&evidence.trim().length<3)} onClick={()=>void submitReversal()}>{saving?'Memproses...':reversal.kind==='request'?'Kirim pengajuan':reversal.kind==='approve'?'Konfirmasi Reversal':'Konfirmasi Tolak'}</button>
-    <button type="button" className="btn outline" disabled={saving} onClick={()=>{setReversal(null);setRefreshToken(n=>n+1)}}>Tutup</button>
+  {reversal&&<div className="modal-backdrop" role="presentation">
+   <div className="modal fuel-reversal-modal" role="dialog" aria-modal="true" aria-labelledby="reversal-dialog-title">
+    <div className="modal-header">
+     <div>
+      <div className="eyebrow">HRB FUEL · KONTROL PERSEDIAAN</div>
+      <h2 id="reversal-dialog-title">{reversal.kind==='request'?'Ajukan Cancel / Reversal':reversal.kind==='approve'?'Setujui Reversal Penerimaan':'Tolak Reversal Penerimaan'}</h2>
+     </div>
+     <button type="button" className="btn outline" disabled={saving}
+      onClick={()=>{setReversal(null);setReversalError('');setRefreshToken(n=>n+1)}}>Tutup</button>
+    </div>
+    <form onSubmit={e=>{e.preventDefault();void submitReversal()}}>
+     <div className="modal-body">
+      <div className="fuel-reversal-overview">
+       <div><small>Site / Tangki</small><strong>{reversal.row.site_name} · {reversal.row.tank_name}</strong></div>
+       <div><small>Referensi penerimaan</small><strong>{reversal.row.reference_no||'—'}</strong></div>
+       <div><small>Jumlah penerimaan</small><strong>{fmt(Math.abs(reversal.row.delta_liters))} L</strong></div>
+       <div><small>Status</small><strong>{reversal.row.reversal_status==='PENDING'?'Menunggu keputusan':reversal.row.reversal_status||'Aktif'}</strong></div>
+      </div>
+      {reversal.kind!=='request'&&<div className="fuel-reversal-evidence">
+       <p><strong>Alasan pengajuan:</strong> {reversal.row.reversal_reason||'Belum tersedia'}</p>
+       <p><strong>Referensi bukti:</strong> {reversal.row.reversal_evidence||'Belum tersedia'}</p>
+      </div>}
+      <div className="info-note"><AlertCircle size={18}/>
+       <p>{reversal.kind==='approve'
+        ?'Persetujuan akan membuat mutasi pembalik dan mengurangi saldo solar hanya jika database memvalidasi saldo, ledger dan histori. Transaksi asli tetap tercatat.'
+        :reversal.kind==='reject'
+         ?'Penolakan tidak mengubah saldo tangki. Catatan penolakan akan disimpan dalam audit.'
+         :'Permintaan tidak langsung mengubah saldo. Kepala Logistik harus memberikan keputusan terlebih dahulu.'}</p>
+      </div>
+      <label className="form-field fuel-reversal-field">
+       <span>{reversal.kind==='request'?'Alasan pembatalan (wajib)':reversal.kind==='reject'?'Alasan penolakan (wajib)':'Catatan keputusan (opsional)'}</span>
+       <textarea autoFocus value={reason} minLength={reversal.kind==='approve'?undefined:5}
+        maxLength={500} rows={3} disabled={saving}
+        placeholder={reversal.kind==='approve'?'Catatan tambahan untuk histori keputusan (opsional)':'Jelaskan alasan agar mudah diaudit'}
+        onChange={e=>setReason(e.target.value)}/>
+      </label>
+      {reversal.kind==='request'&&<label className="form-field fuel-reversal-field">
+       <span>Nomor dokumen / referensi bukti (wajib)</span>
+       <input value={evidence} minLength={3} maxLength={500} disabled={saving}
+        onChange={e=>setEvidence(e.target.value)} placeholder="Nomor dokumen yang dapat diverifikasi"/>
+      </label>}
+      {reversalError&&<div role="alert" className="error fuel-reversal-alert"><AlertCircle size={18}/>{reversalError}</div>}
+     </div>
+     <div className="modal-footer">
+      <button type="button" className="btn outline" disabled={saving}
+       onClick={()=>{setReversal(null);setReversalError('');setRefreshToken(n=>n+1)}}>Kembali</button>
+      <button type="submit" className="btn primary"
+       disabled={saving||(reversal.kind!=='approve'&&reason.trim().length<5)||(reversal.kind==='request'&&evidence.trim().length<3)}>
+       {saving?'Memproses keputusan...':reversal.kind==='request'?'Kirim pengajuan':reversal.kind==='approve'?'Konfirmasi Setujui Reversal':'Konfirmasi Tolak'}
+      </button>
+     </div>
+    </form>
    </div>
-  </section>}
+  </div>}
   <div className="fuel-ledger-filters" aria-label="Filter laporan stok">
    <label>Site pengisian
     <select value={site} disabled={loading&&!report} onChange={e=>updateSite(e.target.value)}>
