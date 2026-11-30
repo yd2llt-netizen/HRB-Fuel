@@ -591,6 +591,30 @@ function AccountsPage({data, currentId}: {data:DataMap;currentId:string}) {
         if(page===1)await loadAccounts();else setPage(1)
         return
       }
+      // Exact email lookup runs server-side with APP_ADMIN authorization.
+      const existing=await client.rpc('hrb_find_registered_email',{p_email:form.email.trim().toLowerCase()})
+      if(existing.error && existing.error.code!=='PGRST202')throw existing.error
+      if(!existing.error && existing.data){
+        const old=existing.data as {id:string;status:string;full_name:string|null}
+        if(old.status==='ORPHAN'){
+          if(!window.confirm('Email ini sudah punya akun Auth namun belum memiliki profil/role. Pastikan akun ini milik orang yang sama. Lengkapi tanpa mengundang ulang?'))return
+          const fix=await client.rpc('hrb_complete_orphan_account',{
+            p_user_id:old.id,p_email:form.email.trim().toLowerCase(),
+            p_full_name:form.full_name.trim(),p_employee_code:form.employee_code.trim()||null,
+            p_role:form.role_code,p_site:siteForSave,p_department:departmentForSave,p_station:stationForSave
+          })
+          if(fix.error)throw fix.error
+          if(fix.data!==true)throw new Error('Database belum mengonfirmasi perubahan profil.')
+          setSuccess('Akun Auth lama berhasil dilengkapi profil dan role, tanpa membuat akun duplikat.')
+          setShowInvite(false)
+          setForm({email:'',full_name:'',employee_code:'',role_code:'DRIVER_OPERATOR',site_id:'',department_id:'',station_id:''})
+          if(page===1)await loadAccounts();else setPage(1)
+          return
+        }
+        if(old.status==='ACTIVE')throw new Error('Email sudah dimiliki akun aktif'+(old.full_name?' ('+old.full_name+')':'')+'. Gunakan Edit Akun, bukan Tambah Karyawan.')
+        if(old.status==='NEEDS_REVIEW')throw new Error('Akun Auth tersedia tetapi profil/role tidak konsisten. Periksa Authentication, profiles dan user_roles terlebih dahulu.')
+        // ARCHIVED is handled by the existing same-identity restore flow below.
+      }
       const lookup=await client.rpc('hrb_lookup_archived_employee',{p_email:form.email.trim().toLowerCase()})
       if(lookup.error && lookup.error.code!=='PGRST202')throw lookup.error
       if(!lookup.error && lookup.data){
@@ -610,7 +634,12 @@ function AccountsPage({data, currentId}: {data:DataMap;currentId:string}) {
       }
       const {data:response,error:apiError}=await client.functions.invoke('hrb-user-admin',{body:{action:'invite',...form,
         site_id:siteForSave,department_id:departmentForSave,station_id:stationForSave}})
-      if(apiError)throw new Error(await accountApiError(apiError))
+      if(apiError){
+        const why=await accountApiError(apiError)
+        if(/already been registered|user already registered|email_exists|user_already_exists/i.test(why))
+          throw new Error('Email sudah terdaftar di Supabase Auth. Tidak boleh diundang kembali. Gunakan Edit, Lengkapi Profil, atau Pulihkan Akun sesuai hasil pemeriksaan. '+why)
+        throw new Error(why)
+      }
       const result=response as {error?:string;message?:string}
       if(result.error)throw new Error(result.error)
       setSuccess(result.message||'Undangan berhasil dikirim')
