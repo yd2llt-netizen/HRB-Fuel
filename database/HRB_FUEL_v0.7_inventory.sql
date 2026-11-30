@@ -62,6 +62,24 @@ CREATE UNIQUE INDEX IF NOT EXISTS v07_one_pending_opname_per_tank
  ON hrb_fuel_v07.stock_opnames(tank_id) WHERE status='PENDING';
 CREATE INDEX IF NOT EXISTS v07_opname_time ON hrb_fuel_v07.stock_opnames(proposed_at DESC);
 
+-- Kepala Logistik may establish per-tank opname frequency; every change is audited.
+CREATE TABLE IF NOT EXISTS hrb_fuel_v07.opname_rules (
+ tank_id uuid PRIMARY KEY REFERENCES public.fuel_tanks(id) ON DELETE RESTRICT,
+ interval_days integer NOT NULL CHECK(interval_days BETWEEN 1 AND 365),
+ updated_by uuid NOT NULL REFERENCES public.profiles(id) ON DELETE RESTRICT,
+ updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS hrb_fuel_v07.opname_rule_audit (
+ id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+ tank_id uuid NOT NULL REFERENCES public.fuel_tanks(id) ON DELETE RESTRICT,
+ previous_days integer,
+ updated_days integer NOT NULL CHECK(updated_days BETWEEN 1 AND 365),
+ actor_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE RESTRICT,
+ changed_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE hrb_fuel_v07.opname_rules ENABLE ROW LEVEL SECURITY;
+ALTER TABLE hrb_fuel_v07.opname_rule_audit ENABLE ROW LEVEL SECURITY;
+
 ALTER TABLE hrb_fuel_v07.movements ENABLE ROW LEVEL SECURITY;
 ALTER TABLE hrb_fuel_v07.stock_opnames ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON ALL TABLES IN SCHEMA hrb_fuel_v07 FROM PUBLIC,anon,authenticated;
@@ -137,6 +155,10 @@ BEGIN
  SELECT t.id,t.code AS tank_code,t.name AS tank_name,t.station_id,
    st.name AS station_name,st.site_id,si.name AS site_name,
    t.capacity_liters,t.minimum_stock_liters,
+   rules.interval_days AS opname_interval_days,
+   CASE WHEN rules.interval_days IS NOT NULL AND b.tank_id IS NOT NULL
+     THEN COALESCE(last_opname.approved_at,b.opened_at)+make_interval(days=>rules.interval_days)
+     ELSE NULL END AS next_opname_due,
    b.available_liters,b.tank_id IS NOT NULL AS initialized,
    coalesce(l.total_delta,0) AS ledger_total,
    CASE WHEN b.tank_id IS NULL THEN NULL ELSE b.available_liters-coalesce(l.total_delta,0) END AS reconciliation_diff,
@@ -146,6 +168,11 @@ BEGIN
  JOIN public.fuel_stations st ON st.id=t.station_id
  JOIN public.sites si ON si.id=st.site_id
  LEFT JOIN hrb_fuel_v06.tank_balances b ON b.tank_id=t.id
+ LEFT JOIN hrb_fuel_v07.opname_rules rules ON rules.tank_id=t.id
+ LEFT JOIN LATERAL (
+  SELECT max(o.decided_at) AS approved_at FROM hrb_fuel_v07.stock_opnames o
+  WHERE o.tank_id=t.id AND o.status='APPROVED'
+ ) last_opname ON true
  LEFT JOIN LATERAL (
   SELECT sum(s.delta_liters) AS total_delta
   FROM hrb_fuel_v06.stock_ledger s WHERE s.tank_id=t.id
@@ -418,6 +445,36 @@ BEGIN
 END;
 $decide_opname$;
 
+-- Jadwal stock opname ditetapkan Kepala Logistik, tanpa mengubah saldo tangki.
+CREATE OR REPLACE FUNCTION hrb_fuel_v07.set_opname_interval(p_tank uuid,p_days integer)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $set_interval$
+DECLARE
+ a uuid:=hrb_fuel_v05.actor();
+ old_days integer;
+BEGIN
+ IF NOT hrb_fuel_v05.has_role(a,'HEAD_LOGISTICS') THEN
+  RAISE EXCEPTION 'Hanya Kepala Logistik dapat menetapkan frekuensi stock opname' USING ERRCODE='42501';
+ END IF;
+ IF p_tank IS NULL OR p_days IS NULL OR p_days NOT BETWEEN 1 AND 365 THEN
+  RAISE EXCEPTION 'Frekuensi stock opname harus 1 sampai 365 hari';
+ END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.fuel_tanks t
+  JOIN public.fuel_stations st ON st.id=t.station_id
+  JOIN public.sites si ON si.id=st.site_id
+  WHERE t.id=p_tank AND t.is_active AND st.is_active AND si.is_active) THEN
+  RAISE EXCEPTION 'Tangki/site tidak aktif';
+ END IF;
+ SELECT interval_days INTO old_days FROM hrb_fuel_v07.opname_rules WHERE tank_id=p_tank FOR UPDATE;
+ IF old_days IS NOT DISTINCT FROM p_days THEN RETURN true; END IF;
+ INSERT INTO hrb_fuel_v07.opname_rules(tank_id,interval_days,updated_by,updated_at)
+ VALUES(p_tank,p_days,a,now()) ON CONFLICT (tank_id) DO UPDATE
+ SET interval_days=EXCLUDED.interval_days,updated_by=a,updated_at=now();
+ INSERT INTO hrb_fuel_v07.opname_rule_audit(tank_id,previous_days,updated_days,actor_id)
+ VALUES(p_tank,old_days,p_days,a);
+ RETURN true;
+END;
+$set_interval$;
+
 -- Internal functions use a privileged owner; caller identity comes from auth.uid().
 -- Never grant any direct table write to authenticated or the public.
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA hrb_fuel_v07 FROM PUBLIC,anon,authenticated;
@@ -426,7 +483,8 @@ GRANT EXECUTE ON FUNCTION
  hrb_fuel_v07.receive(uuid,uuid,numeric,text,text),
  hrb_fuel_v07.transfer(uuid,uuid,uuid,numeric,text,text),
  hrb_fuel_v07.propose_opname(uuid,uuid,numeric,text),
- hrb_fuel_v07.decide_opname(uuid,boolean,text)
+ hrb_fuel_v07.decide_opname(uuid,boolean,text),
+ hrb_fuel_v07.set_opname_interval(uuid,integer)
  TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.hrb_v07_inventory()
@@ -454,19 +512,26 @@ RETURNS boolean LANGUAGE sql SECURITY INVOKER SET search_path='' AS $decide_wrap
  SELECT hrb_fuel_v07.decide_opname(p_id,p_approve,p_note);
 $decide_wrap$;
 
+CREATE OR REPLACE FUNCTION public.hrb_v07_set_opname_interval(p_tank uuid,p_days integer)
+RETURNS boolean LANGUAGE sql SECURITY INVOKER SET search_path='' AS $interval_wrap$
+ SELECT hrb_fuel_v07.set_opname_interval(p_tank,p_days);
+$interval_wrap$;
+
 REVOKE ALL ON FUNCTION
  public.hrb_v07_inventory(),
  public.hrb_v07_receive(uuid,uuid,numeric,text,text),
  public.hrb_v07_transfer(uuid,uuid,uuid,numeric,text,text),
  public.hrb_v07_opname_propose(uuid,uuid,numeric,text),
- public.hrb_v07_opname_decide(uuid,boolean,text)
+ public.hrb_v07_opname_decide(uuid,boolean,text),
+ public.hrb_v07_set_opname_interval(uuid,integer)
  FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION
  public.hrb_v07_inventory(),
  public.hrb_v07_receive(uuid,uuid,numeric,text,text),
  public.hrb_v07_transfer(uuid,uuid,uuid,numeric,text,text),
  public.hrb_v07_opname_propose(uuid,uuid,numeric,text),
- public.hrb_v07_opname_decide(uuid,boolean,text)
+ public.hrb_v07_opname_decide(uuid,boolean,text),
+ public.hrb_v07_set_opname_interval(uuid,integer)
  TO authenticated;
 
 NOTIFY pgrst,'reload schema';
