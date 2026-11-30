@@ -1,0 +1,214 @@
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { CheckCircle2, ClipboardCheck, Fuel, RefreshCw, ShieldCheck, AlertTriangle } from 'lucide-react'
+import { supabase } from './lib'
+
+type Approval = {
+ id:string; station_id:string; station_label:string; unit_label:string;
+ requester_name:string; purpose:string; approved_liters:number;
+ approved_at:string; expires_at:string; version:number;
+ status:'READY'|'EXPIRED'|'COMPLETED'; actual_liters:number|null;
+ tank_id:string|null; completed_at:string|null; can_fill:boolean
+}
+type Stock = {
+ id:string;station_id:string;name:string;code:string;
+ capacity_liters:number;available_liters:number|null; initialized:boolean
+}
+const failText=(e:unknown)=>e&&typeof e==='object'&&'message' in e?String(e.message):String(e)
+const dateText=(value:string|null)=>value?new Date(value).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Makassar'})+' WITA':'—'
+const literText=(n:number)=>Number(n).toLocaleString('id-ID',{maximumFractionDigits:2})+' L'
+
+export function FuelAttendantPage({roles}:{roles:string[]}){
+ const canComplete=roles.includes('FUEL_ATTENDANT')
+ const [rows,setRows]=useState<Approval[]>([])
+ const [tanks,setTanks]=useState<Stock[]>([])
+ const [page,setPage]=useState(0)
+ const [activeFilter,setActiveFilter]=useState<'READY'|'EXPIRED'|'COMPLETED'>('READY')
+ const [selected,setSelected]=useState<Approval|null>(null)
+ const [tankId,setTankId]=useState('')
+ const [actual,setActual]=useState('')
+ const [note,setNote]=useState('')
+ const [busy,setBusy]=useState(false)
+ const [sending,setSending]=useState(false)
+ const [error,setError]=useState('')
+ const [success,setSuccess]=useState('')
+ const reload=useCallback(async()=>{
+  if(!supabase)return
+  setBusy(true);setError('')
+  try {
+   const [queueResult,tankResult]=await Promise.all([
+    supabase.rpc('hrb_v06_queue',{p_offset:page*50}),
+    supabase.rpc('hrb_v06_tanks')
+   ])
+   if(queueResult.error)throw queueResult.error
+   if(tankResult.error)throw tankResult.error
+   if(!Array.isArray(queueResult.data)||!Array.isArray(tankResult.data))
+     throw new Error('Respons antrean pengisian tidak valid')
+   setRows(queueResult.data as Approval[])
+   setTanks(tankResult.data as Stock[])
+  }catch(e){
+   setRows([]);setTanks([])
+   const code=e&&typeof e==='object'&&'code' in e?String(e.code):''
+   setError(code==='PGRST202'?'Modul Pengisian v0.6 belum diaktifkan di Supabase. Administrator perlu menjalankan SQL HRB_FUEL_v0.6_attendant.sql.':failText(e))
+  }finally{setBusy(false)}
+ },[page])
+ useEffect(()=>{void reload()},[reload])
+ const shown=rows.filter(r=>r.status===activeFilter)
+ const availableTanks=tanks.filter(t=>t.station_id===selected?.station_id&&t.initialized)
+ const selectedTank=tanks.find(t=>t.id===tankId)
+ const canSave=selected?.can_fill&&tankId&&selectedTank?.initialized&&
+     Number(actual)>0&&Number(actual)<=Number(selected.approved_liters)&&
+     Number(actual)<=Number(selectedTank?.available_liters??0)&&
+     Number(actual)===Math.round(Number(actual)*100)/100
+ async function complete(e:FormEvent){
+  e.preventDefault()
+  if(!supabase||!canComplete||!selected||!canSave||sending)return
+  if(!window.confirm('Konfirmasi solar aktual '+literText(Number(actual))+' dari tangki '+(selectedTank?.name||'')+' untuk '+selected.unit_label+'? Stok akan berkurang dan transaksi tidak dapat diulang.'))return
+  setSending(true);setError('');setSuccess('')
+  try{
+   const res=await supabase.rpc('hrb_v06_complete',{
+    p_request:selected.id,p_version:selected.version,p_tank:tankId,
+    p_actual:Number(actual),p_note:note.trim()
+   })
+   if(res.error)throw res.error
+   if(res.data!==true)throw new Error('Database belum mengonfirmasi realisasi pengisian')
+   setSelected(null);setActual('');setTankId('');setNote('')
+   setSuccess('Realisasi pengisian berhasil dicatat. Stok berkurang sesuai liter aktual dan voucher ditandai selesai.')
+   await reload()
+  }catch(e){setError(failText(e))}
+  finally{setSending(false)}
+ }
+ return <div className="page-content">
+  <div className="page-title"><div><div className="eyebrow">FUEL OPERATIONS · V0.6</div>
+   <h1>Antrean Pengisian BBM</h1>
+   <p>Hanya pengajuan yang sudah disetujui Kepala Logistik. Petugas melihat antrean sesuai stasiun tugasnya.</p>
+   </div><button className="btn outline" disabled={busy||sending} onClick={()=>void reload()}><RefreshCw size={16}/> Muat ulang</button>
+  </div>
+  <div className="info-note"><ShieldCheck size={18}/><p>Persetujuan final berlaku 24 jam. Realisasi tidak boleh melebihi liter disetujui atau stok tersedia; setiap pengajuan hanya dapat diselesaikan satu kali. Saldo awal tangki harus diotorisasi Kepala Logistik.</p></div>
+  {error&&<div className="error" role="alert"><AlertTriangle size={17}/>{error}</div>}
+  {success&&<div className="notice-banner" role="status"><CheckCircle2 size={17}/>{success}</div>}
+  <div className="panel" style={{marginTop:18}}>
+   <div style={{display:'flex',gap:9,flexWrap:'wrap',marginBottom:15}}>
+    {(['READY','COMPLETED','EXPIRED'] as const).map(k=><button type="button" key={k}
+     className={'btn '+(activeFilter===k?'primary':'outline')} onClick={()=>{setActiveFilter(k);setSelected(null)}}>
+     {k==='READY'?'Menunggu Pengisian':k==='COMPLETED'?'Selesai':'Kedaluwarsa'} ({rows.filter(r=>r.status===k).length})
+    </button>)}
+   </div>
+   {busy&&<p className="approval-caption">Memuat daftar pengajuan...</p>}
+   <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,300px),1fr))',gap:14}}>
+    {shown.map(r=><div key={r.id} className="panel" style={{padding:16,margin:0,boxShadow:'none'}}>
+     <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8,flexWrap:'wrap'}}>
+      <strong style={{fontSize:15}}>{r.unit_label}</strong>
+      <span className={'state-tag '+(r.status==='READY'?'on':'off')}>{r.status==='READY'?'Siap diisi':r.status==='COMPLETED'?'Selesai':'Kedaluwarsa'}</span>
+     </div>
+     <div className="approval-caption">{r.station_label} · {r.requester_name}</div>
+     <div style={{fontSize:22,fontWeight:700,margin:'12px 0 3px'}}>{literText(Number(r.approved_liters))}</div>
+     <div className="approval-caption">Disetujui: {dateText(r.approved_at)}</div>
+     <div className="approval-caption">Berlaku hingga: {dateText(r.expires_at)}</div>
+     <div className="approval-caption">Keperluan: {r.purpose}</div>
+     {r.status==='COMPLETED'&&<p><strong>Realisasi:</strong> {literText(Number(r.actual_liters))} · {dateText(r.completed_at)}</p>}
+     {r.status==='READY'&&canComplete&&<button className="btn primary" style={{marginTop:12}}
+       disabled={!r.can_fill||sending||busy} onClick={()=>{setSelected(r);setTankId('');setActual('');setNote('');setError('')}}>
+      <Fuel size={16}/> Proses Pengisian
+     </button>}
+    </div>)}
+   </div>
+   {!shown.length&&!busy&&<p className="approval-caption">
+    {activeFilter==='READY'?'Tidak ada pengajuan disetujui yang masih berlaku untuk stasiun tugas Anda.':
+     activeFilter==='COMPLETED'?'Belum ada realisasi pengisian di halaman ini.':'Tidak ada pengajuan kedaluwarsa di halaman ini.'}
+   </p>}
+   <div style={{display:'flex',gap:9,justifyContent:'space-between',alignItems:'center',marginTop:20}}>
+     <button className="btn outline" disabled={busy||sending||page===0} onClick={()=>setPage(p=>p-1)}>Sebelumnya</button>
+     <span className="approval-caption">Halaman {page+1}</span>
+     <button className="btn outline" disabled={busy||sending||rows.length<50} onClick={()=>setPage(p=>p+1)}>Berikutnya</button>
+   </div>
+  </div>
+  {selected&&<form className="panel approval-form" style={{marginTop:18}} onSubmit={complete}>
+    <h3>Realisasi Solar — {selected.unit_label}</h3>
+    <p>Stasiun: <strong>{selected.station_label}</strong> · Persetujuan: <strong>{literText(Number(selected.approved_liters))}</strong></p>
+    <div className="approval-fields">
+      <label>Tangki Pengisian *
+        <select required value={tankId} onChange={e=>setTankId(e.target.value)}>
+         <option value="">Pilih tangki dengan stok tersedia</option>
+         {availableTanks.map(t=><option key={t.id} value={t.id}>{t.name} ({t.code}) — Stok {literText(Number(t.available_liters))}</option>)}
+        </select>
+      </label>
+      <label>Liter aktual *
+       <input type="number" required min="0.01" step="0.01" max={Math.min(Number(selected.approved_liters),Number(selectedTank?.available_liters??selected.approved_liters))} value={actual} onChange={e=>setActual(e.target.value)} />
+      </label>
+      <label>Catatan (opsional)
+       <input maxLength={500} value={note} onChange={e=>setNote(e.target.value)} placeholder="Misalnya kondisi pengisian" />
+      </label>
+    </div>
+    {!availableTanks.length&&<div className="error">Tidak ada tangki yang telah memiliki saldo awal pada stasiun ini. Kepala Logistik harus menetapkan saldo awal tangki sebelum realisasi dapat dilakukan.</div>}
+    <div style={{display:'flex',gap:9,flexWrap:'wrap',marginTop:12}}>
+     <button className="btn primary" disabled={!canSave||sending||busy}><ClipboardCheck size={17}/>{sending?'Menyimpan...':'Selesaikan Pengisian'}</button>
+     <button type="button" className="btn outline" disabled={sending} onClick={()=>setSelected(null)}>Batal</button>
+    </div>
+   </form>}
+ </div>
+}
+
+export function FuelStockOpeningPage(){
+ const [tanks,setTanks]=useState<Stock[]>([])
+ const [tankId,setTankId]=useState('')
+ const [liters,setLiters]=useState('')
+ const [busy,setBusy]=useState(false)
+ const [error,setError]=useState('')
+ const [notice,setNotice]=useState('')
+ const reload=useCallback(async()=>{
+  if(!supabase)return
+  setBusy(true);setError('')
+  try{
+   const r=await supabase.rpc('hrb_v06_tanks')
+   if(r.error)throw r.error
+   if(!Array.isArray(r.data))throw new Error('Respons stok tangki tidak valid')
+   setTanks(r.data as Stock[])
+  }catch(e){setTanks([]);setError(failText(e))}
+  finally{setBusy(false)}
+ },[])
+ useEffect(()=>{void reload()},[reload])
+ const pending=tanks.filter(t=>!t.initialized)
+ const chosen=tanks.find(t=>t.id===tankId)
+ async function save(e:FormEvent){
+  e.preventDefault();if(!supabase||busy||!chosen||chosen.initialized)return
+  const initial=Number(liters)
+  if(!Number.isFinite(initial)||initial<0||initial>Number(chosen.capacity_liters)||initial!==Math.round(initial*100)/100){setError('Saldo awal harus 0 hingga kapasitas tangki (maksimal dua desimal).');return}
+  if(!window.confirm('Tetapkan saldo awal '+literText(initial)+' pada '+chosen.name+'? Penetapan hanya bisa dilakukan sekali dan akan tercatat dalam audit stok.'))return
+  setBusy(true);setError('');setNotice('')
+  try{
+   const r=await supabase.rpc('hrb_v06_open_tank',{p_tank:tankId,p_liters:initial})
+   if(r.error)throw r.error
+   if(r.data!==true)throw new Error('Database belum mengonfirmasi saldo awal')
+   setNotice('Saldo awal tangki tersimpan; petugas dapat memilih tangki ini untuk pengisian.')
+   setTankId('');setLiters('');await reload()
+  }catch(e){setError(failText(e))}
+  finally{setBusy(false)}
+ }
+ return <div className="page-content">
+  <div className="page-title"><div><div className="eyebrow">KONTROL LOGISTIK · V0.6</div><h1>Saldo Awal Tangki</h1>
+    <p>Penetapan stok pembukaan satu kali oleh Kepala Logistik, sebelum Petugas Pengisian boleh mencatat realisasi.</p></div>
+    <button className="btn outline" disabled={busy} onClick={()=>void reload()}><RefreshCw size={16}/> Muat ulang</button></div>
+  <div className="info-note"><ShieldCheck size={18}/><p>Gunakan hasil pengukuran stok fisik yang telah diverifikasi. Penetapan saldo awal tidak dapat ditimpa; stock opname dan koreksi selanjutnya wajib melalui mekanisme terpisah.</p></div>
+  {error&&<div className="error" role="alert">{error}</div>}
+  {notice&&<div className="notice-banner" role="status">{notice}</div>}
+  <form className="panel approval-form" style={{marginTop:18}} onSubmit={save}>
+   <h3>Input Saldo Awal</h3>
+   <div className="approval-fields">
+    <label>Tangki belum diinisialisasi *
+      <select required value={tankId} onChange={e=>{setTankId(e.target.value);setLiters('')}}><option value="">Pilih tangki</option>
+       {pending.map(t=><option key={t.id} value={t.id}>{t.name} ({t.code}) — Kapasitas {literText(Number(t.capacity_liters))}</option>)}
+      </select></label>
+    <label>Stok fisik awal (liter) *
+     <input type="number" min="0" max={chosen?.capacity_liters} step="0.01" required value={liters} onChange={e=>setLiters(e.target.value)}/>
+    </label>
+   </div>
+   <button className="btn primary" disabled={!tankId||liters===''||busy}><Fuel size={16}/> Simpan Saldo Awal</button>
+  </form>
+  <div className="panel" style={{marginTop:18}}><h3>Status Saldo Tangki</h3>
+   <div className="table-scroll"><table className="data-table"><thead><tr><th>Tangki</th><th>Kapasitas</th><th>Stok tersedia</th><th>Status</th></tr></thead><tbody>
+    {tanks.map(t=><tr key={t.id}><td>{t.name} ({t.code})</td><td>{literText(Number(t.capacity_liters))}</td>
+     <td>{t.initialized?literText(Number(t.available_liters)):'—'}</td><td>{t.initialized?'Sudah diinisialisasi':'Saldo belum ditetapkan'}</td></tr>)}
+    </tbody></table></div>
+  </div>
+ </div>
+}
