@@ -9,7 +9,7 @@ import { importable } from './masterImport'
 import type { User } from '@supabase/supabase-js'
 import {
   Activity, AlertCircle, ArrowRight, ArrowUpRight, Bell, Building2, CarFront, Check,
-  ChevronDown, ChevronRight, CircleHelp, ClipboardList, Database, FileClock, Fuel,
+  ChevronRight, CircleHelp, ClipboardList, Database, FileClock, Fuel,
   Gauge, Layers3, LockKeyhole, LogOut, MapPin, Menu, Plus, RefreshCw, Search,
   Settings2, ShieldCheck, SlidersHorizontal, Truck, Users, Warehouse, X
 } from 'lucide-react'
