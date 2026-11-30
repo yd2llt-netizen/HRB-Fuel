@@ -1,7 +1,7 @@
 {
   "app": "HRB FUEL",
-  "ui": "v0.7.3",
-  "feature": "Dashboard mutasi solar lengkap — pengisian unit (FILL), driver, nopol, liter, tangki dan saldo sebelum/sesudah",
-  "requires_sql": "database/HRB_FUEL_v0.7.3_stock_report.sql",
-  "note": "Jika deploy Cloudflare menampilkan v0.7.3, pastikan SQL hrb_v073_stock_report juga terpasang; belum ada angka simulasi."
+  "ui": "v0.7.4.1",
+  "feature": "Perbaikan tombol Setujui Reversal: formulir konfirmasi modal terlihat, tampilkan error database",
+  "sql_change": false,
+  "note": "Hotfix frontend saja, tidak mengubah fungsi atau saldo Supabase"
 }
