@@ -35,7 +35,7 @@ const errText=(e:unknown)=>{
 const literValid=(v:string)=>v.trim()!==''&&Number.isFinite(Number(v))&&Number(v)>0&&Number(v)===Math.round(Number(v)*100)/100
 const opnameValid=(v:string)=>v.trim()!==''&&Number.isFinite(Number(v))&&Number(v)>=0&&Number(v)===Math.round(Number(v)*100)/100
 
-export function FuelInventoryPage({onOpenStockOpening}:{onOpenStockOpening:()=>void}){
+export function FuelInventoryPage({onOpenStockOpening,canOpenStockOpening}:{onOpenStockOpening:()=>void;canOpenStockOpening:boolean}){
  const [records,setRecords]=useState<Inventory>(empty)
  const [loading,setLoading]=useState(true)
  const [saving,setSaving]=useState(false)
@@ -180,7 +180,7 @@ export function FuelInventoryPage({onOpenStockOpening}:{onOpenStockOpening:()=>v
    <section className="panel">
     <div style={{display:'flex',gap:12,justifyContent:'space-between',flexWrap:'wrap',alignItems:'center'}}>
      <h3>Saldo Tangki dan Rekonsiliasi</h3>
-     <button type="button" className="btn outline" onClick={onOpenStockOpening}>Saldo Awal Tangki</button>
+     {canOpenStockOpening&&<button type="button" className="btn outline" onClick={onOpenStockOpening}>Saldo Awal Tangki</button>}
     </div>
     <input aria-label="Cari site, stasiun atau tangki" style={{margin:'12px 0',width:'min(420px,100%)'}} placeholder="Cari site, stasiun, atau kode tangki..." value={search} onChange={e=>setSearch(e.target.value)}/>
     <div className="table-scroll"><table className="data-table"><thead><tr>
