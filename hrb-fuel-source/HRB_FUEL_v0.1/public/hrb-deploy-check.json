@@ -1,0 +1,7 @@
+{
+  "app": "HRB FUEL",
+  "ui": "v0.6",
+  "design": "HRB_FUEL_v0.6_Kendaraan_Mesin.html",
+  "production_source": "c50740feb22cdea4304fbcf8d27b5c6258228c4e",
+  "note": "Jika file ini bisa dibuka di pages.dev, Cloudflare sudah memuat source UI v0.6."
+}
