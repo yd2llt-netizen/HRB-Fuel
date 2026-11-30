@@ -814,14 +814,14 @@ function Application({session,onLogout}:{session:SessionData;onLogout:()=>Promis
     }
   }
   const allItems: {heading:string; entries:{id:string;label:string;icon:typeof Database}[]}[]=[
-    {heading:'WORKSPACE',entries:[{id:'overview',label:'Dashboard Pusat',icon:Layers3}]},
+    {heading:'WORKSPACE',entries:[{id:'overview',label:workspaceRole==='SITE_LOGISTICS_ADMIN'?'Dashboard Admin Site':workspaceRole==='HEAD_LOGISTICS'?'Dashboard Kepala Logistik':workspaceRole==='CENTRAL_LOGISTICS_ADMIN'?'Dashboard Logistik Pusat':'Dashboard Pusat',icon:Layers3}]},
     {heading:'AKUN & AKSES',entries:session.roles.includes('APP_ADMIN')?[{id:'accounts',label:'Manajemen Akun',icon:Users}]:[]},
     {heading:'PERSETUJUAN',entries:[...(session.roles.includes('APP_ADMIN')?[{id:'approval-map',label:'Pemetaan Atasan Site',icon:ShieldCheck}]:[]),...(session.roles.some(r=>signatureRoles.includes(r))?[{id:'my-signature',label:'Tanda Tangan Saya',icon:FileClock}]:[])]},
     {heading:'OPERASIONAL BBM',entries:[
        ...(session.roles.some(r=>['APP_ADMIN','CENTRAL_LOGISTICS_ADMIN','DRIVER_OPERATOR','DEPARTMENT_APPROVER','SITE_LOGISTICS_ADMIN','HEAD_LOGISTICS'].includes(r))?[{id:'fuel-requests',label:'Pengajuan & Approval',icon:ClipboardList}]:[]),
        ...(session.roles.some(r=>['FUEL_ATTENDANT','HEAD_LOGISTICS','APP_ADMIN'].includes(r))?[{id:'fuel-attendant',label:'Antrean Pengisian BBM',icon:Fuel}]:[]),
        ...(session.roles.includes('HEAD_LOGISTICS')?[{id:'fuel-opening',label:'Saldo Awal Tangki',icon:Warehouse}]:[]),
-       ...(session.roles.some(r=>['APP_ADMIN','HEAD_LOGISTICS','SITE_LOGISTICS_ADMIN','CENTRAL_LOGISTICS_ADMIN'].includes(r))?[{id:'fuel-inventory',label:'Manajemen Stok Solar',icon:Database}]:[])
+       ...(session.roles.some(r=>['APP_ADMIN','HEAD_LOGISTICS','SITE_LOGISTICS_ADMIN','CENTRAL_LOGISTICS_ADMIN'].includes(r))?[{id:'fuel-inventory',label:'Monitoring Stok Solar',icon:Database}]:[])
      ]},
     {heading:'MASTER DATA',entries:[{id:'sites',label:'Site Operasional',icon:MapPin},{id:'departments',label:'Departemen',icon:Building2},{id:'site_departments',label:'Relasi Site & Dept',icon:SlidersHorizontal},{id:'fuel_stations',label:'Stasiun BBM',icon:Fuel},{id:'fuel_tanks',label:'Tangki Solar',icon:Database},{id:'units',label:'Kendaraan & Mesin',icon:CarFront}]},
     {heading:'PENGEMBANGAN',entries:[{id:'roadmap',label:'Modul Berikutnya',icon:ClipboardList}]}
@@ -854,7 +854,7 @@ function Application({session,onLogout}:{session:SessionData;onLogout:()=>Promis
        </select>
       </div>}
       <nav className="sidebar-nav">{items.map(group=><div className="nav-section" key={group.heading}><div className="nav-heading">{group.heading}</div>{group.entries.map(e=><button key={e.id} className={'nav-link '+(active===e.id?'active':'')} onClick={()=>navigate(e.id)}><e.icon size={18}/><span>{e.label}</span>{active===e.id&&<ChevronRight size={15}/>}</button>)}</div>)}</nav>
-      <div className="sidebar-bottom"><div className="sidebar-help"><ShieldCheck size={19}/><div><strong>Protected Workspace</strong><small>Supabase Authentication + RLS</small></div></div><div className="sidebar-version">HRB FUEL v0.7.2.1 · PEMBATALAN & KM/HM</div></div>
+      <div className="sidebar-bottom"><div className="sidebar-help"><ShieldCheck size={19}/><div><strong>Protected Workspace</strong><small>Supabase Authentication + RLS</small></div></div><div className="sidebar-version">HRB FUEL v0.7.3 · MONITORING MUTASI SOLAR</div></div>
     </aside>
     <div className="main-layout"><header className="topbar"><div className="topbar-left"><button className="hamburger icon-button" onClick={()=>setMobileNav(true)} aria-label="Buka menu"><Menu size={20}/></button><span className="breadcrumb-start">Workspace</span><ChevronRight size={15}/><strong>{active==='overview'?workspaceHomeLabel:active==='roadmap'?'Pengembangan':active==='accounts'?'Manajemen Akun':active==='approval-map'?'Pemetaan Atasan Site':active==='my-signature'?'Tanda Tangan Saya':active==='fuel-requests'?'Pengajuan & Approval':active==='fuel-attendant'?'Antrean Pengisian BBM':active==='fuel-opening'?'Saldo Awal Tangki':active==='fuel-inventory'?'Manajemen Stok Solar':names[active as TableKey]}</strong></div><div className="topbar-actions">
       <button onClick={()=>void refresh()} className="icon-button" aria-label="Muat ulang data" title="Refresh" disabled={loading}><RefreshCw size={18} className={loading?'spin':''}/></button>

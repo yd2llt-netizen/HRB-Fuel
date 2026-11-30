@@ -1,5 +1,6 @@
 import { ArrowRight, BookUser, ClipboardCheck, ClipboardList, Database, Fuel, House, MapPin, ShieldCheck, Truck, Users, Warehouse } from 'lucide-react'
 import { roleLabels } from './lib'
+import { StockLedgerDashboard } from './StockLedgerDashboard'
 
 /**
  * Only presentation preferences. All mutations and reads are still authorized
@@ -91,6 +92,7 @@ export function RoleHome({
     <p>Menu disederhanakan sesuai tugas. Akun dengan beberapa role dapat memilih workspace melalui menu di samping.</p>
    </div><ShieldCheck size={36}/>
   </div>
+  {['SITE_LOGISTICS_ADMIN','HEAD_LOGISTICS','CENTRAL_LOGISTICS_ADMIN'].includes(role)&&<StockLedgerDashboard mode="home"/>}
   <h2 className="role-home-heading">Akses cepat</h2>
   <div className="role-home-grid">
    {links.map(id=>{

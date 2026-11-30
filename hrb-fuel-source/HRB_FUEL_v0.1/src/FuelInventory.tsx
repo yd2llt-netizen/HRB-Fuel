@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { AlertCircle, ArrowLeftRight, CheckCircle2, ClipboardCheck, Database, RefreshCw, Truck } from 'lucide-react'
 import { supabase } from './lib'
+import { StockLedgerDashboard } from './StockLedgerDashboard'
 
 type Tank={
  id:string;tank_code:string;tank_name:string;station_id:string;station_name:string;
@@ -22,7 +23,7 @@ type Opname={
  can_decide:boolean
 }
 type Inventory={tanks:Tank[];movements:Movement[];opnames:Opname[]}
-type Tab='overview'|'receive'|'transfer'|'opname'|'rules'
+type Tab='ledger'|'overview'|'receive'|'transfer'|'opname'|'rules'
 const empty:Inventory={tanks:[],movements:[],opnames:[]}
 const num=(v:number|null|undefined)=>Number(v??0).toLocaleString('id-ID',{maximumFractionDigits:2})
 const dt=(s:string|null)=>s?new Date(s).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short'}):'—'
@@ -42,7 +43,7 @@ export function FuelInventoryPage({onOpenStockOpening,canOpenStockOpening}:{onOp
  const [saving,setSaving]=useState(false)
  const [error,setError]=useState('')
  const [success,setSuccess]=useState('')
- const [tab,setTab]=useState<Tab>('overview')
+ const [tab,setTab]=useState<Tab>('ledger')
  const [search,setSearch]=useState('')
  const [tank,setTank]=useState('')
  const [destination,setDestination]=useState('')
@@ -186,7 +187,8 @@ export function FuelInventoryPage({onOpenStockOpening,canOpenStockOpening}:{onOp
   </div>
   <div style={{display:'flex',gap:8,flexWrap:'wrap',margin:'16px 0'}}>
    {([
-    ['overview','Monitoring Stok'],
+    ['ledger','Dashboard Mutasi Lengkap'],
+    ['overview','Saldo & Rekonsiliasi'], 
     ['receive','Penerimaan Solar'],
     ['transfer','Transfer Tangki'],
     ['opname','Stock Opname'],
@@ -194,6 +196,7 @@ export function FuelInventoryPage({onOpenStockOpening,canOpenStockOpening}:{onOp
    ] as const).map(([id,label])=><button type="button" className={'btn '+(tab===id?'primary':'outline')} key={id} onClick={()=>switchTab(id)}>{label}</button>)}
   </div>
   {loading&&<p role="status" className="approval-caption">Memuat data inventaris dari database...</p>}
+  {tab==='ledger'&&<StockLedgerDashboard/>}
   {tab==='overview'&&<>
    <section className="panel">
     <div style={{display:'flex',gap:12,justifyContent:'space-between',flexWrap:'wrap',alignItems:'center'}}>
@@ -218,7 +221,7 @@ export function FuelInventoryPage({onOpenStockOpening,canOpenStockOpening}:{onOp
     {!accessible.length&&!loading&&<p className="approval-caption">Belum ada tangki yang tersedia untuk hak akses ini.</p>}
    </section>
    <section className="panel" style={{marginTop:18}}>
-    <h3>Histori Mutasi Terbaru</h3><p className="approval-caption">Menampilkan 100 transaksi inventaris terakhir yang dapat Anda akses.</p>
+    <h3>Histori Inventaris v0.7</h3><p className="approval-caption">Hanya penerimaan, transfer, dan opname. Untuk pengisian kendaraan serta seluruh ledger, gunakan Dashboard Mutasi Lengkap.</p>
     <div className="table-scroll"><table className="data-table"><thead><tr><th>Waktu</th><th>Jenis</th><th>Dokumen</th><th>Tangki</th><th>Liter</th><th>Petugas</th></tr></thead><tbody>
      {records.movements.map(m=><tr key={m.id}><td>{dt(m.occurred_at)}</td><td>{m.kind}</td><td>{m.reference_no}<div className="approval-caption">{m.note}</div></td>
        <td>{m.source_tank_name?m.source_tank_name+' → ':''}{m.destination_tank_name}</td><td>{num(m.liters)} L</td><td>{m.actor_name}</td></tr>)}
