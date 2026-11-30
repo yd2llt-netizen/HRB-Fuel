@@ -6,6 +6,7 @@ type Tank={
  id:string;tank_code:string;tank_name:string;station_id:string;station_name:string;
  site_id:string;site_name:string;capacity_liters:number;minimum_stock_liters:number;
  available_liters:number|null;ledger_total:number;reconciliation_diff:number|null;
+ opname_interval_days:number|null;next_opname_due:string|null;
  initialized:boolean;can_post:boolean;can_propose:boolean
 }
 type Movement={
@@ -21,7 +22,7 @@ type Opname={
  can_decide:boolean
 }
 type Inventory={tanks:Tank[];movements:Movement[];opnames:Opname[]}
-type Tab='overview'|'receive'|'transfer'|'opname'
+type Tab='overview'|'receive'|'transfer'|'opname'|'rules'
 const empty:Inventory={tanks:[],movements:[],opnames:[]}
 const num=(v:number|null|undefined)=>Number(v??0).toLocaleString('id-ID',{maximumFractionDigits:2})
 const dt=(s:string|null)=>s?new Date(s).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short'}):'—'
@@ -50,6 +51,7 @@ export function FuelInventoryPage({onOpenStockOpening,canOpenStockOpening}:{onOp
  const [note,setNote]=useState('')
  const [physical,setPhysical]=useState('')
  const [reason,setReason]=useState('')
+ const [frequency,setFrequency]=useState('30')
  const [decisionNotes,setDecisionNotes]=useState<Record<string,string>>({})
  const pendingId=useRef<string|null>(null)
 
@@ -121,6 +123,21 @@ export function FuelInventoryPage({onOpenStockOpening,canOpenStockOpening}:{onOp
    await load()
   }finally{setSaving(false)}
  }
+ async function saveFrequency(e:FormEvent){
+  e.preventDefault()
+  if(saving||!canOpenStockOpening||!tank||!Number.isInteger(Number(frequency))||Number(frequency)<1||Number(frequency)>365)return
+  if(!window.confirm('Tetapkan frekuensi stock opname '+frequency+' hari untuk '+source?.tank_name+'? Setiap perubahan akan dicatat dalam audit.'))return
+  setSaving(true);setError('');setSuccess('')
+  try{
+   if(!supabase)throw new Error('Koneksi Supabase tidak tersedia')
+   const result=await supabase.rpc('hrb_v07_set_opname_interval',{p_tank:tank,p_days:Number(frequency)})
+   if(result.error)throw result.error
+   if(result.data!==true)throw new Error('Jadwal belum dikonfirmasi database')
+   setSuccess('Frekuensi stock opname disimpan dan dicatat dalam audit.')
+   await load()
+  }catch(e){setError('Gagal memperbarui frekuensi: '+errText(e))}
+  finally{setSaving(false)}
+ }
  async function decide(o:Opname,approve:boolean){
   if(saving||!o.can_decide)return
   const note=(decisionNotes[o.id]||'').trim()
@@ -172,7 +189,8 @@ export function FuelInventoryPage({onOpenStockOpening,canOpenStockOpening}:{onOp
     ['overview','Monitoring Stok'],
     ['receive','Penerimaan Solar'],
     ['transfer','Transfer Tangki'],
-    ['opname','Stock Opname']
+    ['opname','Stock Opname'],
+    ...(canOpenStockOpening?[['rules','Jadwal Opname'] as const]:[])
    ] as const).map(([id,label])=><button type="button" className={'btn '+(tab===id?'primary':'outline')} key={id} onClick={()=>switchTab(id)}>{label}</button>)}
   </div>
   {loading&&<p role="status" className="approval-caption">Memuat data inventaris dari database...</p>}
@@ -184,12 +202,15 @@ export function FuelInventoryPage({onOpenStockOpening,canOpenStockOpening}:{onOp
     </div>
     <input aria-label="Cari site, stasiun atau tangki" style={{margin:'12px 0',width:'min(420px,100%)'}} placeholder="Cari site, stasiun, atau kode tangki..." value={search} onChange={e=>setSearch(e.target.value)}/>
     <div className="table-scroll"><table className="data-table"><thead><tr>
-      <th>Site / Stasiun</th><th>Tangki</th><th>Kapasitas</th><th>Saldo</th><th>Minimum</th><th>Selisih Ledger</th><th>Status</th>
+      <th>Site / Stasiun</th><th>Tangki</th><th>Kapasitas</th><th>Saldo</th><th>Minimum</th><th>Jadwal Opname</th><th>Selisih Ledger</th><th>Status</th>
     </tr></thead><tbody>
     {accessible.map(t=><tr key={t.id}><td>{t.site_name}<div className="approval-caption">{t.station_name}</div></td>
      <td><strong>{t.tank_name}</strong><div className="approval-caption">{t.tank_code}</div></td>
      <td>{num(t.capacity_liters)} L</td><td>{t.initialized?num(t.available_liters)+' L':'—'}</td>
      <td>{num(t.minimum_stock_liters)} L</td>
+     <td>{t.opname_interval_days?t.opname_interval_days+' hari':'Belum ditetapkan'}
+       {t.next_opname_due&&<div className="approval-caption">Jatuh tempo: {dt(t.next_opname_due)}</div>}
+     </td>
      <td>{t.initialized?num(t.reconciliation_diff)+' L':'—'}</td>
      <td>{!t.initialized?'Belum ada saldo awal':Math.abs(Number(t.reconciliation_diff))>0.009?'Perlu investigasi':Number(t.available_liters)<=Number(t.minimum_stock_liters)?'Stok minimum':'Normal'}</td>
     </tr>)}
@@ -238,6 +259,18 @@ export function FuelInventoryPage({onOpenStockOpening,canOpenStockOpening}:{onOp
    </button>
    {tab==='opname'&&!proposable.length&&<p className="approval-caption">Hanya Admin Logistik Site aktif dengan tangki yang telah memiliki saldo awal dapat mengajukan opname.</p>}
   </form>}
+  {tab==='rules'&&canOpenStockOpening&&<form className="panel approval-form" onSubmit={e=>void saveFrequency(e)}>
+    <h3>Penetapan Frekuensi Stock Opname</h3>
+    <p className="approval-caption">Kepala Logistik mengatur interval dalam hari per tangki. Perubahan tercatat dalam audit dan tidak otomatis mengubah saldo.</p>
+    <div className="approval-fields">
+     {selectTank(records.tanks,'Tangki *',tank,v=>{setTank(v);resetToken()})}
+     <label>Interval Stock Opname (hari) *
+      <input required type="number" min="1" max="365" step="1" value={frequency} onChange={e=>setFrequency(e.target.value)}/>
+     </label>
+    </div>
+    {source&&<p className="approval-caption">Frekuensi saat ini: {source.opname_interval_days||'Belum diatur'} hari. {source.next_opname_due&&'Jatuh tempo: '+dt(source.next_opname_due)}</p>}
+    <button className="btn primary" disabled={!tank||saving||loading||!Number.isInteger(Number(frequency))||Number(frequency)<1||Number(frequency)>365}>Simpan Jadwal</button>
+   </form>}
   {tab==='opname'&&<section className="panel" style={{marginTop:18}}>
    <h3>Daftar Persetujuan Stock Opname</h3>
    <div className="table-scroll"><table className="data-table"><thead><tr><th>Site / Tangki</th><th>Hasil Fisik</th><th>Saldo Sistem</th><th>Pengusul</th><th>Status</th><th>Keputusan</th></tr></thead><tbody>
