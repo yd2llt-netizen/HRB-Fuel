@@ -67,14 +67,18 @@ export function FuelRequestPage({data,roles,userId}:{data:DataMap;roles:string[]
   const client=supabase
   if(!client)return
   setMeterChecking(true)
-  void client.rpc('hrb_v072_unit_state',{p_unit:unit}).then(result=>{
-   if(!live)return
-   if(result.error)throw result.error
-   if(!result.data||typeof result.data!=='object'||typeof result.data.blocked!=='boolean')
-     throw new Error('Status KM/HM unit belum tersedia')
-   setMeterState(result.data as UnitMeterState)
-  }).catch(e=>{if(live)setMeterStateError('Status meter unit tidak dapat diperiksa: '+fmt(e))})
-   .finally(()=>{if(live)setMeterChecking(false)})
+  void (async()=>{
+   try{
+    const result=await client.rpc('hrb_v072_unit_state',{p_unit:unit})
+    if(!live)return
+    if(result.error)throw result.error
+    if(!result.data||typeof result.data!=='object'||typeof result.data.blocked!=='boolean')
+      throw new Error('Status KM/HM unit belum tersedia')
+    setMeterState(result.data as UnitMeterState)
+   }catch(e){
+    if(live)setMeterStateError('Status meter unit tidak dapat diperiksa: '+fmt(e))
+   }finally{if(live)setMeterChecking(false)}
+  })()
   return()=>{live=false}
  },[isDriver,unit])
  const units=data.units.filter(u=>u.is_active===true&&(!site||u.site_id===site)&&(!dept||u.department_id===dept)&&(!location||u.current_location===location)&&[u.unit_code,u.registration_plate,u.unit_number].join(' ').toLowerCase().includes(unitSearch.toLowerCase()))
