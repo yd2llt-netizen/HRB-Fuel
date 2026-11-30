@@ -174,7 +174,7 @@ export function FuelInventoryPage({onOpenStockOpening,canOpenStockOpening}:{onOp
     <h1>Manajemen Stok Solar</h1>
     <p>Penerimaan, transfer tangki, stock opname dengan persetujuan, dan rekonsiliasi saldo seluruh site.</p>
   </div><button className="btn outline" disabled={loading||saving} onClick={()=>void load()}><RefreshCw size={16}/> Muat Ulang</button></div>
-  <div className="info-note"><Database size={18}/><p>Saldo hanya berubah melalui transaksi berwenang. Setiap penerimaan/transfer dicatat dalam ledger; stock opname wajib disetujui Kepala Logistik dan tidak boleh menimpa transaksi setelah pemeriksaan fisik.</p></div>
+  <div className="info-note"><Database size={18}/><p>Saldo hanya berubah melalui transaksi berwenang. Kepala Logistik dan Admin Logistik Site dapat melakukan reversal penerimaan/transfer lewat Dashboard Mutasi Lengkap dengan alasan dan audit. Pengisian kendaraan, saldo awal dan opname tidak dapat direversal di sini.</p></div>
   {error&&<div className="error" role="alert"><AlertCircle size={17}/>{error}</div>}
   {success&&<div className="notice-banner" role="status"><CheckCircle2 size={17}/>{success}</div>}
   <div className="grid" style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,210px),1fr))',gap:12,margin:'20px 0'}}>

@@ -44,3 +44,11 @@
 @media (max-width:1250px){.fuel-ledger-filters{grid-template-columns:repeat(3,minmax(145px,1fr))}.fuel-ledger-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:760px){.fuel-ledger-dashboard{padding:16px 12px;border-radius:14px;margin:12px 0 22px}.fuel-ledger-filters{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.fuel-ledger-filters label{font-size:11px}.fuel-ledger-filters select,.fuel-ledger-filters input{font-size:11px}.fuel-ledger-metrics{gap:8px}.fuel-ledger-metric{padding:13px;min-height:122px}.fuel-ledger-table-heading h3{font-size:15px}.fuel-ledger-table-heading>span{font-size:11px}.fuel-ledger-pagination{align-items:flex-start}}
 @media (max-width:420px){.fuel-ledger-filters{grid-template-columns:1fr}.fuel-ledger-metrics{grid-template-columns:1fr 1fr}.fuel-ledger-metric>strong{font-size:19px}.fuel-ledger-metric>span{font-size:11px}.fuel-ledger-pagination>div{width:100%;justify-content:space-between}}
+
+/* v0.7.3.1 — Action column and reversal indication. */
+.fuel-ledger-table td:last-child{min-width:122px}
+.fuel-reversal-action{padding:7px 11px!important;min-height:34px!important;font-weight:700!important;color:#a44935!important;border-color:#ddaa99!important;background:#fff9f7!important;white-space:nowrap}
+.fuel-reversal-action:hover:not(:disabled){background:#ffede5!important;border-color:#b96b52!important}
+.fuel-reversed-tag{display:inline-flex;margin-top:6px;padding:3px 7px;font-size:10px;font-weight:700;color:#7c4e21;background:#fff1d6;border-radius:7px}
+
+.fuel-ledger-reason{font-size:10px;line-height:1.6;margin-top:5px;color:#7b4c3c;white-space:normal;overflow-wrap:anywhere}
