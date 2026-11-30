@@ -98,7 +98,7 @@ export function ApprovalAssignmentPage({data}:{data:DataMap}){
     }catch(e){setError(msg(e))}finally{setBusy(false)}
   }
   return <div className="page-content">
-    <div className="page-title"><div className="eyebrow">APPROVAL CONTROL</div><h1>Pemetaan Atasan Site</h1><p>Satu atasan utama per site pengisian BBM. Berlaku untuk seluruh departemen dan semua stasiun BBM yang berada di site tersebut.</p><button className="btn outline" disabled={busy} onClick={()=>void reload()}><RefreshCw size={16}/> Muat ulang</button></div>
+    <div className="page-title"><div><div className="eyebrow">APPROVAL CONTROL</div><h1>Pemetaan Atasan Site</h1><p>Satu atasan utama per site pengisian BBM. Berlaku untuk seluruh departemen dan semua stasiun BBM yang berada di site tersebut.</p></div><button className="btn outline" disabled={busy} onClick={()=>void reload()}><RefreshCw size={16}/> Muat ulang</button></div>
     {error&&<div className="error" role="alert">{error}</div>}{notice&&<div className="notice-banner" role="status">{notice}</div>}
     <div className="info-note"><ShieldCheck size={18}/><p>Pemetaan lama per departemen tidak dihapus tetapi tidak digunakan oleh alur persetujuan baru. Sebelum mulai pengajuan BBM, Administrator perlu menetapkan atasan untuk setiap site pengisian yang aktif.</p></div>
     <form onSubmit={save} className="panel approval-form"><h3>Atasan per lokasi site pengisian</h3>
