@@ -4,8 +4,8 @@ import { supabase, type DataMap } from './lib'
 
 type EventRow={actor:string;stage:string;action:string;revision:number;liters:number;note:string;created_at:string}
 type RequestRow={id:string;version:number;revision:number;unit_label:string;station_label:string;requester_name:string;purpose:string;requested_liters:number;current_liters:number;status:string;created_at:string;expires_at:string|null;can_act:boolean;events:EventRow[]}
-const stages:Record<string,string>={REQUEST:'Pengajuan',DEPT:'Atasan Site Pengisian',SITE:'Admin Logistik Site',HEAD:'Kepala Logistik',APPROVED:'Disetujui final',REJECTED:'Ditolak'}
-const actions:Record<string,string>={SUBMIT:'Mengajukan',APPROVE:'Menyetujui',REJECT:'Menolak',CORRECT:'Koreksi liter'}
+const stages:Record<string,string>={REQUEST:'Pengajuan',DEPT:'Atasan Site Pengisian',SITE:'Admin Logistik Site',HEAD:'Kepala Logistik',APPROVED:'Disetujui final',REJECTED:'Ditolak',FILL:'Realisasi Pengisian BBM'}
+const actions:Record<string,string>={SUBMIT:'Mengajukan',APPROVE:'Menyetujui',REJECT:'Menolak',CORRECT:'Koreksi liter',COMPLETE:'Selesai pengisian'}
 const fmt=(e:unknown)=>e&&typeof e==='object'&&'message' in e?String(e.message):String(e)
 const explainSubmitError=(e:unknown)=>{
  const message=fmt(e)
