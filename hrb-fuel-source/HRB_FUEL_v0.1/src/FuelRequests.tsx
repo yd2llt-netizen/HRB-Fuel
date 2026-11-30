@@ -3,14 +3,14 @@ import { RefreshCw, ClipboardList } from 'lucide-react'
 import { supabase, type DataMap } from './lib'
 
 type EventRow={actor:string;stage:string;action:string;revision:number;liters:number;note:string;created_at:string}
-type RequestRow={id:string;version:number;revision:number;unit_label:string;station_label:string;requester_name:string;requester_profile_name?:string|null;requester_employee_code?:string|null;requester_id:string;purpose:string;requested_liters:number;current_liters:number;status:string;created_at:string;expires_at:string|null;can_act:boolean;events:EventRow[];workflow_version:number;meter_type:string|null;meter_start:number|null;meter_end:number|null;meter_ended_at:string|null}
+type RequestRow={id:string;version:number;revision:number;unit_label:string;station_label:string;requester_name:string;requester_profile_name?:string|null;requester_employee_code?:string|null;requester_id:string;purpose:string;requested_liters:number;current_liters:number;status:string;created_at:string;expires_at:string|null;can_act:boolean;can_cancel?:boolean;events:EventRow[];workflow_version:number;meter_type:string|null;meter_start:number|null;meter_end:number|null;meter_ended_at:string|null}
 type UnitMeterState={blocked:boolean;message:string;last_meter_end:number|null}
 type OpenMeterRow={request_id:string;unit_id:string;unit_label:string;station_label:string;meter_type:string;meter_start:number;completed_at:string;actual_liters:number}
-const stages:Record<string,string>={REQUEST:'Pengajuan',DEPT:'Atasan/Kepala Site',SITE:'Admin Logistik Site',HEAD:'Kepala Logistik',APPROVED:'Disetujui final',REJECTED:'Ditolak',FILL:'Realisasi Pengisian BBM'}
+const stages:Record<string,string>={REQUEST:'Pengajuan',DEPT:'Atasan/Kepala Site',SITE:'Admin Logistik Site',HEAD:'Kepala Logistik',APPROVED:'Disetujui final',REJECTED:'Ditolak',CANCELLED:'Dibatalkan',FILL:'Realisasi Pengisian BBM'}
 const stageLabel=(r:RequestRow)=>stages[r.status]||r.status
 const literValue=(v:number)=>Number(v).toLocaleString('id-ID',{maximumFractionDigits:2})
 const meterInputValid=(v:string)=>v.trim()!==''&&Number.isFinite(Number(v))&&Number(v)>=0&&Number(v)<1000000000000&&Number(v)===Math.round(Number(v)*100)/100
-const actions:Record<string,string>={SUBMIT:'Mengajukan',APPROVE:'Menyetujui',REJECT:'Menolak',CORRECT:'Koreksi liter',COMPLETE:'Selesai pengisian'}
+const actions:Record<string,string>={SUBMIT:'Mengajukan',APPROVE:'Menyetujui',REJECT:'Menolak',CORRECT:'Koreksi liter',COMPLETE:'Selesai pengisian',CANCEL:'Membatalkan pengajuan'}
 const fmt=(e:unknown)=>e&&typeof e==='object'&&'message' in e?String(e.message):String(e)
 const explainSubmitError=(e:unknown)=>{
  const message=fmt(e)
@@ -39,6 +39,7 @@ export function FuelRequestPage({data,roles,userId}:{data:DataMap;roles:string[]
  const [requestId,setRequestId]=useState(()=>crypto.randomUUID())
  const [detail,setDetail]=useState(''),[note,setNote]=useState(''),[correction,setCorrection]=useState('')
  const [working,setWorking]=useState(false)
+ const [cancelId,setCancelId]=useState(''),[cancelReason,setCancelReason]=useState('')
  const reload=useCallback(async()=>{
    const c=supabase;if(!c)return
    setBusy(true);setReady(false);setError('')
@@ -105,6 +106,27 @@ export function FuelRequestPage({data,roles,userId}:{data:DataMap;roles:string[]
   }catch(e){setError('KM/HM Akhir belum dapat dipastikan: '+fmt(e)+'. Periksa riwayat sebelum mengirim ulang.')}
   finally{setWorking(false)}
  }
+ async function cancelRequest(r:RequestRow){
+  const c=supabase,reason=cancelReason.trim()
+  if(!c||!ready||working||r.can_cancel!==true)return
+  if(reason.length<5||reason.length>500){setError('Alasan pembatalan wajib diisi (5–500 karakter).');return}
+  if(!window.confirm('Batalkan pengajuan '+r.unit_label+' ('+literValue(r.current_liters)+' L)? Voucher yang belum digunakan menjadi tidak berlaku. Data dan histori tetap disimpan.'))return
+  setWorking(true);setError('');setNotice('')
+  try{
+   const res=await c.rpc('hrb_v0721_cancel',{p_id:r.id,p_version:r.version,p_reason:reason})
+   if(res.error)throw res.error
+   if(res.data!==true)throw new Error('Database belum mengonfirmasi pembatalan')
+   setCancelId('');setCancelReason('');setDetail('')
+   setNotice('Pengajuan '+r.unit_label+' berhasil dibatalkan. Histori disimpan; stok tidak berubah.')
+   await reload()
+   if(unit&&r.unit_label&&selectedUnit&&r.unit_id===selectedUnit.id)setUnit('')
+  }catch(e){
+   const code=e&&typeof e==='object'&&'code' in e?String(e.code):''
+   setError(code==='PGRST202'
+    ?'SQL HRB_FUEL_v0.7.2.1_cancellation.sql belum terpasang di Supabase. Hubungi Administrator.'
+    :'Pembatalan gagal: '+fmt(e)+'. Muat ulang untuk melihat status terbaru.')
+  }finally{setWorking(false)}
+ }
  const filtered=rows.filter(r=>[r.id,r.unit_label,r.station_label,driverFullName(r),r.requester_employee_code,r.requester_name,stageLabel(r)].join(' ').toLowerCase().includes(search.toLowerCase()))
  const canDecideInWorkspace=(r:RequestRow)=>Boolean(r.can_act&&(
    (r.status==='DEPT'&&roles.includes('DEPARTMENT_APPROVER'))||
@@ -140,8 +162,8 @@ export function FuelRequestPage({data,roles,userId}:{data:DataMap;roles:string[]
    finally{setWorking(false)}
  }
  return <div className="page-content">
- <div className="page-title"><div><div className="eyebrow">FUEL WORKFLOW · V0.7.2</div><h1>Pengajuan & Approval BBM</h1><p>Pengajuan lintas site, validasi berjenjang, dan histori persetujuan.</p></div><button className="btn outline" disabled={busy||working} onClick={()=>void reload()}><RefreshCw size={16}/> Muat ulang</button></div>
- <div className="info-note"><ClipboardList size={18}/><p>Pengajuan baru: <strong>Admin Logistik Site → Atasan/Kepala Site → Kepala Logistik</strong>. Pengajuan lama tetap mengikuti urutan awalnya. KM/HM Awal wajib pada pengajuan baru; setelah pengisian direalisasikan, driver wajib menutup penggunaan unit dengan KM/HM Akhir.</p></div>
+ <div className="page-title"><div><div className="eyebrow">FUEL WORKFLOW · V0.7.2.1</div><h1>Pengajuan & Approval BBM</h1><p>Pengajuan lintas site, validasi berjenjang, dan histori persetujuan.</p></div><button className="btn outline" disabled={busy||working} onClick={()=>void reload()}><RefreshCw size={16}/> Muat ulang</button></div>
+ <div className="info-note"><ClipboardList size={18}/><p>Pengajuan baru: <strong>Admin Logistik Site → Atasan/Kepala Site → Kepala Logistik</strong>. Pengajuan lama tetap mengikuti urutan awalnya. Semua role dapat membatalkan pengajuan yang belum direalisasikan sesuai kewenangan, wajib alasan dan audit. Setelah pengisian direalisasikan, driver wajib mencatat KM/HM Akhir.</p></div>
  {error&&<div className="error" role="alert">{error}</div>}{notice&&<div className="notice-banner" role="status">{notice}</div>}
  {isDriver&&openMeters.length>0&&<section className="panel approval-form" style={{marginTop:18}}>
   <h3>Wajib Diisi — KM/HM Akhir Penggunaan Sebelumnya</h3>
@@ -184,7 +206,7 @@ export function FuelRequestPage({data,roles,userId}:{data:DataMap;roles:string[]
  <div className="table-scroll"><table className="data-table"><thead><tr><th>Driver / Pemohon</th><th>Unit / stasiun</th><th>Liter</th><th>Status</th><th>Aksi</th></tr></thead><tbody>{filtered.map(r=><tr key={r.id}><td className="primary-cell"><strong>{driverFullName(r)}</strong>
   <div>ID: {driverIdentity(r)} · {date(r.created_at)}</div>
   {genericDriverName(driverFullName(r))&&<div style={{color:'#ad6428'}}>Nama profil masih generik; Administrator perlu melengkapi nama karyawan.</div>}
- </td><td>{r.unit_label}<div>{r.station_label}</div></td><td>{r.current_liters} L</td><td>{r.status==='APPROVED'&&r.expires_at&&Date.parse(r.expires_at)<=Date.now()?'Persetujuan kedaluwarsa':stageLabel(r)}</td><td><button className="small-action" onClick={()=>{setDetail(r.id);setNote('');setCorrection('')}}>{canDecideInWorkspace(r)?'Proses':'Detail'}</button></td></tr>)}</tbody></table>{!filtered.length&&<p style={{padding:16}}>{busy?'Memuat...':'Belum ada pengajuan.'}</p>}</div>
+ </td><td>{r.unit_label}<div>{r.station_label}</div></td><td>{r.current_liters} L</td><td>{r.status==='APPROVED'&&r.expires_at&&Date.parse(r.expires_at)<=Date.now()?'Persetujuan kedaluwarsa':stageLabel(r)}</td><td><button className="small-action" onClick={()=>{setDetail(r.id);setNote('');setCorrection('')}} >{canDecideInWorkspace(r)?'Proses':'Detail'}</button>{r.can_cancel===true&&<button type="button" className="small-action" style={{marginLeft:8,color:'#ae433b',borderColor:'#e4aaa6'}} onClick={()=>{setCancelId(r.id);setCancelReason('');setError('')}}>Batalkan</button>}</td></tr>)}</tbody></table>{!filtered.length&&<p style={{padding:16}}>{busy?'Memuat...':'Belum ada pengajuan.'}</p>}</div>
  <div className="master-toolbar"><button className="btn outline" disabled={busy||working||page===0} onClick={()=>{setDetail('');setPage(p=>p-1)}}>Sebelumnya</button><span>Halaman {page+1}</span><button className="btn outline" disabled={busy||working||rows.length<50} onClick={()=>{setDetail('');setPage(p=>p+1)}}>Berikutnya</button></div></div>
  {rows.filter(r=>r.id===detail).map(r=><div className="panel approval-form" key={r.id} style={{marginTop:18}}><h3>Detail pengajuan {r.id.slice(0,8).toUpperCase()}</h3><div className="info-note" style={{margin:'8px 0 13px'}}><ClipboardList size={18}/><p>
  <strong>Nama Driver / Operator: {driverFullName(r)}</strong> · ID: {driverIdentity(r)}
@@ -200,5 +222,31 @@ export function FuelRequestPage({data,roles,userId}:{data:DataMap;roles:string[]
  {canDecideInWorkspace(r)&&<><label className="form-field"><span>Catatan (wajib untuk koreksi / penolakan)</span><input value={note} maxLength={500} onChange={e=>setNote(e.target.value)}/></label><div style={{display:'flex',gap:8,flexWrap:'wrap'}}><button className="btn primary" disabled={!ready||working} onClick={()=>void decide(r,'APPROVE')}>{r.status==='SITE'?'Validasi':'Setujui'}</button><button className="btn outline" disabled={!ready||working} onClick={()=>void decide(r,'REJECT')}>Tolak</button></div>
  {r.status==='SITE'&&<><label className="form-field"><span>Usulan koreksi liter</span><input type="number" min="0.01" max="100000" step="0.01" value={correction} onChange={e=>setCorrection(e.target.value)}/></label><button className="btn outline" disabled={!ready||working} onClick={()=>void decide(r,'CORRECT')}>{r.workflow_version===2?'Catat Koreksi Liter':'Koreksi & ajukan ulang ke atasan'}</button></>}</>}
  <button className="btn outline" disabled={working} onClick={()=>setDetail('')}>Tutup detail</button></div>)}
+
+ {rows.filter(r=>r.id===cancelId).map(r=><div className="modal-backdrop" key={r.id} role="presentation">
+  <div className="modal" role="dialog" aria-modal="true" aria-labelledby="hrb-cancel-title">
+   <div className="modal-header"><div><div className="eyebrow">HRB FUEL · AUDIT PEMBATALAN</div>
+    <h2 id="hrb-cancel-title">Batalkan Pengajuan BBM</h2></div>
+    <button type="button" className="btn outline" onClick={()=>{if(!working){setCancelId('');setCancelReason('');setError('')}}} disabled={working}>Tutup</button>
+   </div>
+   <form onSubmit={e=>{e.preventDefault();void cancelRequest(r)}}>
+    <div className="modal-body">
+     <p><strong>{r.unit_label}</strong> · {r.station_label}</p>
+     <p className="approval-caption">Pemohon: {driverFullName(r)} · {literValue(r.current_liters)} L · Status saat ini: {stageLabel(r)}</p>
+     <div className="info-note"><ClipboardList size={18}/><p>Hanya pengajuan yang belum direalisasikan bisa dibatalkan. Status dan voucher akan dinonaktifkan, namun dokumen, approval dan histori tetap tersimpan. Tidak ada perubahan saldo solar.</p></div>
+     <label className="form-field" style={{display:'grid',gap:8,marginTop:18}}>Alasan pembatalan (wajib, 5–500 karakter)
+      <textarea value={cancelReason} onChange={e=>setCancelReason(e.target.value)} minLength={5} maxLength={500}
+       required rows={4} disabled={working} placeholder="Tuliskan alasan pembatalan agar tercatat pada histori..."/>
+     </label>
+     {error&&<div className="error" role="alert" style={{marginTop:12}}>{error}</div>}
+    </div>
+    <div className="modal-footer">
+     <button type="button" className="btn outline" disabled={working} onClick={()=>{setCancelId('');setCancelReason('');setError('')}}>Kembali</button>
+     <button type="submit" className="btn primary" disabled={working||r.can_cancel!==true||cancelReason.trim().length<5||cancelReason.trim().length>500}
+      style={{background:'#af493e',borderColor:'#af493e'}}>{working?'Memproses...':'Konfirmasi Pembatalan'}</button>
+    </div>
+   </form>
+  </div>
+ </div>)}
  </div>
 }
