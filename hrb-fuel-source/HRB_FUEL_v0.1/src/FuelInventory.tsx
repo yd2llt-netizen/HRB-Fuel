@@ -113,8 +113,8 @@ export function FuelInventoryPage({onOpenStockOpening,canOpenStockOpening}:{onOp
     :await client.rpc('hrb_v07_opname_propose',{p_id:id,p_tank:tank,p_physical:Number(physical),p_reason:reason.trim()})
    if(result.error)throw result.error
    if(result.data!==id)throw new Error('Server belum mengonfirmasi ID transaksi')
-   setSuccess(tab==='opname'?'Usulan stock opname terkirim. Saldo belum berubah dan menunggu persetujuan Kepala Logistik.':'Mutasi stok berhasil dicatat secara atomik di database.')
-   resetForm();setTab('overview')
+   const message=tab==='opname'?'Usulan stock opname terkirim. Saldo belum berubah dan menunggu persetujuan Kepala Logistik.':'Mutasi stok berhasil dicatat secara atomik di database.'
+   resetForm();setTab('overview');setSuccess(message)
    await load()
   }catch(e){
    setError('Hasil transaksi belum dapat dipastikan: '+errText(e)+'. Periksa histori terlebih dahulu sebelum mengulang. ID transaksi dipertahankan untuk mencegah duplikasi jika Anda mengirim ulang dengan data yang sama.')
