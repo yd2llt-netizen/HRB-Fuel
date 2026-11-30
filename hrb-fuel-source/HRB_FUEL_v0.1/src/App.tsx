@@ -649,15 +649,37 @@ function AccountsPage({data, currentId}: {data:DataMap;currentId:string}) {
     } catch(err){setError(readableError(err))}
     finally{setWorking('')}
   }
+  async function deleteEmployeeAuth(row:AdminAccount){
+    const client=supabase
+    if(!client||working||busy||row.id===currentId||row.roles.some(x=>x.role_code==='APP_ADMIN'))return
+    const verify=window.prompt('PERINGATAN: penghapusan permanen tidak dapat dibatalkan. Akun Supabase Authentication akan dihapus dan email dapat didaftarkan lagi jika tidak memiliki histori.\n\nKetik alamat email secara lengkap untuk konfirmasi:\n'+row.email)
+    if(verify===null)return
+    if(verify.trim().toLowerCase()!==row.email.trim().toLowerCase()){
+      setError('Konfirmasi email tidak cocok. Tidak ada akun yang dihapus.');return
+    }
+    setWorking(row.id);setError('');setSuccess('')
+    try{
+      const {data:reply,error:apiError}=await client.functions.invoke('hrb-user-delete',{body:{
+        action:'delete',user_id:row.id,confirm_email:verify.trim().toLowerCase()
+      }})
+      if(apiError)throw new Error(await accountApiError(apiError))
+      const result=reply as {success?:boolean;error?:string;message?:string;warning?:string}
+      if(result.error||!result.success)throw new Error(result.error||'Backend belum mengonfirmasi penghapusan Supabase Auth.')
+      setSuccess((result.message||'Akun Supabase Auth berhasil dihapus secara permanen.')+(result.warning?' '+result.warning:''))
+      await loadAccounts()
+    }catch(err){
+      setError('Hapus permanen gagal: '+readableError(err)+'. Jika akun memiliki histori transaksi, gunakan Arsipkan dan pulihkan akun tersebut ketika diperlukan.')
+    }finally{setWorking('')}
+  }
   async function archiveEmployee(row:AdminAccount){
     const client=supabase
     if(!client||!accountArchiveReady||working||row.id===currentId||!row.profile||row.roles.some(x=>x.role_code==='APP_ADMIN'))return
-    if(!window.confirm('Hapus akun '+row.profile.full_name+' dari daftar? Akses HRB FUEL dinonaktifkan dan histori tetap tersimpan.'))return
+    if(!window.confirm('Arsipkan akun '+row.profile.full_name+'? Akses dinonaktifkan, tetapi email tetap terdaftar di Supabase Auth agar histori tidak hilang.'))return
     setWorking(row.id);setError('');setSuccess('')
     try{
       const {error}=await client.rpc('hrb_archive_record',{p_kind:'employee',p_id:row.id})
       if(error)throw error
-      setSuccess('Akun karyawan berhasil diarsipkan dan akses dicabut.')
+      setSuccess('Akun karyawan berhasil diarsipkan. Email tetap di Supabase Auth dan dapat dipulihkan melalui Tambah Karyawan.')
       await loadAccounts()
     }catch(e){setError('Gagal menghapus karyawan: '+readableError(e))}
     finally{setWorking('')}
@@ -681,7 +703,7 @@ function AccountsPage({data, currentId}: {data:DataMap;currentId:string}) {
   return <div className="page-content">
     <div className="page-title"><div><div className="eyebrow">ADMINISTRATOR PORTAL</div><h1>Manajemen Akun</h1><p>Kelola undangan akun dan status pengguna. Otorisasi diproses di server.</p></div>
       <button className="btn primary" onClick={()=>{setError('');setRepairTarget(null);setEditTarget(null);setForm({email:'',full_name:'',employee_code:'',role_code:'DRIVER_OPERATOR',site_id:'',department_id:'',station_id:''});setShowInvite(true)}}><Plus size={18}/>Tambah Karyawan</button></div>
-    <div className="info-note"><ShieldCheck size={18}/><p>Hanya Administrator dapat mengakses operasi akun ini. Password tidak disimpan di aplikasi. Role awal dipilih saat undangan dibuat, dan setiap perubahan status dicatat dalam audit.</p></div>
+    <div className="info-note"><ShieldCheck size={18}/><p>Hanya Administrator dapat mengakses operasi akun. Arsipkan mempertahankan Auth dan histori. Hapus Permanen akan mencoba menghapus Supabase Auth serta data terkait hanya jika tidak memiliki histori, dengan audit dan konfirmasi email.</p></div>
     {error&&<div className="error" style={{marginTop:15}}><AlertCircle size={17}/>{error}</div>}
     {success&&<div className="notice-banner" style={{borderRadius:9,marginTop:15}}><Check size={16}/>{success}</div>}
     <div className="panel master-panel" style={{marginTop:18}}>
@@ -690,7 +712,7 @@ function AccountsPage({data, currentId}: {data:DataMap;currentId:string}) {
         <tbody>{filtered.map(r=><tr key={r.id}><td className="primary-cell">{r.profile?.full_name||'Profil belum dibuat'}<div style={{fontSize:10,color:'#8ca1a0',marginTop:4}}>{r.profile?.employee_code||'—'}</div></td>
           <td>{r.email}</td><td>{r.roles.length?r.roles.map((x,i)=><div key={i} style={{lineHeight:1.8}}>{roleLabels[x.role_code]||x.role_code}<span style={{display:'block',fontSize:10,color:'#8ca1a0'}}>{x.role_code==='HEAD_LOGISTICS'?'Akses global · seluruh site & departemen':x.role_code==='DEPARTMENT_APPROVER'?'Atasan Site · '+(r.profile?.site_id?siteName(r.profile.site_id):'Site belum ditentukan'):x.site_id?siteName(x.site_id):x.station_id?stationName(x.station_id):r.profile?.department_id?deptName(r.profile.department_id):'Akses global'}</span></div>):'Belum ada role'}</td>
           <td><span className={'state-tag '+(r.profile?.is_active?'on':'off')}><span className="state-dot"/>{r.profile?.is_active?'Aktif':'Nonaktif'}</span></td>
-          <td className="right">{!r.profile&&r.roles.length===0&&r.id!==currentId?<button className="small-action" disabled={Boolean(working)||busy} onClick={()=>openOrphanRepair(r)}>Lengkapi Profil</button>:!r.profile?<span style={{fontSize:11,color:'#9e6750'}}>Perlu pemeriksaan</span>:r.id!==currentId && !r.roles.some(x=>x.role_code==='APP_ADMIN')?<><button className="small-action" disabled={Boolean(working)||busy||r.roles.filter(x=>x.is_active).length!==1} title={r.roles.filter(x=>x.is_active).length!==1?'Akun dengan lebih dari satu atau tanpa role aktif memerlukan pemeriksaan':'Edit profil dan role'} onClick={()=>openAccountEdit(r)}>Edit</button> <button className="small-action" disabled={Boolean(working)} onClick={()=>void setActive(r)}>{working===r.id?'Memproses...':r.profile.is_active?'Nonaktifkan':'Aktifkan'}</button><button className="small-action" style={{color:'#b43a32',marginLeft:5}} disabled={Boolean(working)||!accountArchiveReady||busy} title={accountArchiveReady?'Hapus dari daftar (arsip audit)':'Pasang SQL arsip terlebih dahulu'} onClick={()=>void archiveEmployee(r)}>Hapus</button></>:<span style={{color:'#a2b3af'}}>—</span>}</td></tr>)}</tbody></table></div>
+          <td className="right">{!r.profile&&r.roles.length===0&&r.id!==currentId?<><button className="small-action" disabled={Boolean(working)||busy} onClick={()=>openOrphanRepair(r)}>Lengkapi Profil</button> <button className="small-action" style={{color:'#b43a32'}} disabled={Boolean(working)||busy} onClick={()=>void deleteEmployeeAuth(r)}>Hapus Permanen</button></>:!r.profile?<span style={{fontSize:11,color:'#9e6750'}}>Perlu pemeriksaan</span>:r.id!==currentId && !r.roles.some(x=>x.role_code==='APP_ADMIN')?<><button className="small-action" disabled={Boolean(working)||busy||r.roles.filter(x=>x.is_active).length!==1} title={r.roles.filter(x=>x.is_active).length!==1?'Akun dengan lebih dari satu atau tanpa role aktif memerlukan pemeriksaan':'Edit profil dan role'} onClick={()=>openAccountEdit(r)}>Edit</button> <button className="small-action" disabled={Boolean(working)} onClick={()=>void setActive(r)}>{working===r.id?'Memproses...':r.profile.is_active?'Nonaktifkan':'Aktifkan'}</button><button className="small-action" style={{color:'#b43a32',marginLeft:5}} disabled={Boolean(working)||!accountArchiveReady||busy} title={accountArchiveReady?'Arsipkan akun, histori dan email Auth tetap disimpan':'Pasang SQL arsip terlebih dahulu'} onClick={()=>void archiveEmployee(r)}>Arsipkan</button> <button className="small-action" style={{color:'#b43a32'}} disabled={Boolean(working)||busy} title="Hapus permanen termasuk Supabase Authentication; hanya untuk akun tanpa histori" onClick={()=>void deleteEmployeeAuth(r)}>Hapus Permanen</button></>:<span style={{color:'#a2b3af'}}>—</span>}</td></tr>)}</tbody></table></div>
       :<EmptyText text={busy?'Sedang memuat pengguna...':'Belum ada akun atau tidak ada yang cocok pada halaman ini.'}/>}
       <div className="master-toolbar" style={{justifyContent:'flex-end'}}><button className="btn outline" disabled={page===1||busy} onClick={()=>setPage(p=>Math.max(1,p-1))}>Sebelumnya</button><span className="results-count">Halaman {page}</span><button className="btn outline" disabled={!hasMore||busy} onClick={()=>setPage(p=>p+1)}>Berikutnya</button></div>
     </div>
