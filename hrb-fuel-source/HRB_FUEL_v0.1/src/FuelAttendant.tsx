@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { CheckCircle2, ClipboardCheck, Fuel, RefreshCw, ShieldCheck, AlertTriangle } from 'lucide-react'
 import { supabase } from './lib'
 import { UnitQrScanner } from './UnitQrScanner'
+import { FuelReceiptPanel, type FuelReceiptRecord, formatFuelDate } from './FuelReceipt'
 
 type Approval = {
  id:string; station_id:string; station_label:string; unit_label:string;
@@ -15,7 +16,7 @@ type Stock = {
  capacity_liters:number;available_liters:number|null; initialized:boolean
 }
 const failText=(e:unknown)=>e&&typeof e==='object'&&'message' in e?String(e.message):String(e)
-const dateText=(value:string|null)=>value?new Date(value).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Makassar'})+' WITA':'—'
+const dateText=formatFuelDate
 const literText=(n:number)=>Number(n).toLocaleString('id-ID',{maximumFractionDigits:2})+' L'
 
 export function FuelAttendantPage({roles}:{roles:string[]}){
@@ -35,6 +36,8 @@ export function FuelAttendantPage({roles}:{roles:string[]}){
  const [sending,setSending]=useState(false)
  const [error,setError]=useState('')
  const [success,setSuccess]=useState('')
+ const [receipt,setReceipt]=useState<FuelReceiptRecord|null>(null)
+ const [receiptLoading,setReceiptLoading]=useState(false)
  const reload=useCallback(async()=>{
   if(!supabase)return
   setBusy(true);setError('')
@@ -83,6 +86,24 @@ export function FuelAttendantPage({roles}:{roles:string[]}){
     setError('Scan tidak diterima: '+failText(e))
   }finally{setQrPending(false)}
  }
+ async function openReceipt(requestId:string){
+  const client=supabase
+  if(!client)return
+  setReceiptLoading(true);setReceipt(null)
+  try{
+   const result=await client.rpc('hrb_v062_receipt',{p_request:requestId})
+   if(result.error){
+    if(result.error.code==='PGRST202')throw new Error('SQL bukti transaksi v0.6.2 belum dipasang di Supabase.')
+    throw result.error
+   }
+   if(!result.data || typeof result.data!=='object' || result.data.request_id!==requestId){
+    throw new Error('Bukti belum ditemukan di ledger stok. Periksa apakah transaksi benar-benar selesai.')
+   }
+   setReceipt(result.data as FuelReceiptRecord)
+  }catch(e){
+   setError('Tidak dapat memuat bukti realisasi: '+failText(e))
+  }finally{setReceiptLoading(false)}
+ }
  async function complete(e:FormEvent){
   e.preventDefault()
   if(!supabase||!canComplete||!selected||!qrVerified||!canSave||sending)return
@@ -95,14 +116,24 @@ export function FuelAttendantPage({roles}:{roles:string[]}){
    })
    if(res.error)throw res.error
    if(res.data!==true)throw new Error('Database belum mengonfirmasi realisasi pengisian')
+   const completedRequestId=selected.id
    setSelected(null);setActual('');setTankId('');setNote('');setQrVerified(false)
-   setSuccess('Realisasi pengisian berhasil dicatat. Stok berkurang sesuai liter aktual dan voucher ditandai selesai.')
+   setActiveFilter('COMPLETED')
+   setSuccess('Realisasi BBM sudah dikonfirmasi database. Stok dipotong satu kali sesuai liter aktual.')
    await reload()
-  }catch(e){setError(failText(e))}
+   await openReceipt(completedRequestId)
+  }catch(e){
+   // A network timeout may arrive after the server has already committed.
+   // Never auto-retry a potentially successful fulfillment.
+   setQrVerified(false);setScanCycle(v=>v+1)
+   setActiveFilter('COMPLETED')
+   await reload()
+   setError('Penyelesaian belum dapat dipastikan: '+failText(e)+'. Periksa tab Selesai dan ledger sebelum mencoba scan ulang. Jangan menggandakan transaksi.')
+  }
   finally{setSending(false)}
  }
  return <div className="page-content">
-  <div className="page-title"><div><div className="eyebrow">FUEL OPERATIONS · V0.6.1</div>
+  <div className="page-title"><div><div className="eyebrow">FUEL OPERATIONS · V0.6.2</div>
    <h1>Antrean Pengisian BBM</h1>
    <p>Hanya pengajuan yang sudah disetujui Kepala Logistik. Petugas melihat antrean sesuai stasiun tugasnya.</p>
    </div><button className="btn outline" disabled={busy||sending} onClick={()=>void reload()}><RefreshCw size={16}/> Muat ulang</button>
@@ -129,7 +160,12 @@ export function FuelAttendantPage({roles}:{roles:string[]}){
      <div className="approval-caption">Disetujui: {dateText(r.approved_at)}</div>
      <div className="approval-caption">Berlaku hingga: {dateText(r.expires_at)}</div>
      <div className="approval-caption">Keperluan: {r.purpose}</div>
-     {r.status==='COMPLETED'&&<p><strong>Realisasi:</strong> {literText(Number(r.actual_liters))} · {dateText(r.completed_at)}</p>}
+     {r.status==='COMPLETED'&&<>
+      <p><strong>Realisasi:</strong> {literText(Number(r.actual_liters))} · {dateText(r.completed_at)}</p>
+      <button type="button" className="btn outline" disabled={receiptLoading||busy} onClick={()=>void openReceipt(r.id)}>
+       <ClipboardCheck size={16}/> Lihat / Cetak Bukti
+      </button>
+     </>}
      {r.status==='READY'&&canComplete&&<button className="btn primary" style={{marginTop:12}}
        disabled={!r.can_fill||sending||busy} onClick={()=>{setSelected(r);setTankId('');setActual('');setNote('');setQrVerified(false);setScanCycle(v=>v+1);setError('');setSuccess('')}}>
       <Fuel size={16}/> Scan QR Unit
@@ -146,6 +182,8 @@ export function FuelAttendantPage({roles}:{roles:string[]}){
      <button className="btn outline" disabled={busy||sending||rows.length<50} onClick={()=>setPage(p=>p+1)}>Berikutnya</button>
    </div>
   </div>
+  {receiptLoading&&<p role="status" className="approval-caption">Mengambil bukti transaksi dari database...</p>}
+  {receipt&&<FuelReceiptPanel receipt={receipt} onClose={()=>setReceipt(null)}/>}
   {selected&&!qrVerified&&<div className="panel approval-form" style={{marginTop:18}}>
     <h3>Langkah 1 — Scan QR Code Unit</h3>
     <p>Unit voucher: <strong>{selected.unit_label}</strong> · Stasiun: <strong>{selected.station_label}</strong></p>
