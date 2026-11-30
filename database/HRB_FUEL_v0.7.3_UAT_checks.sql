@@ -63,6 +63,13 @@ LEFT JOIN hrb_fuel_v05.requests r ON r.id=l.request_id
 LEFT JOIN hrb_fuel_v06.fulfillments f ON f.request_id=l.request_id
 WHERE l.action='FILL' AND (r.id IS NULL OR f.request_id IS NULL)
 UNION ALL
+SELECT 'Realisasi pengisian tanpa ledger FILL',count(*)::bigint
+FROM hrb_fuel_v06.fulfillments f
+WHERE NOT EXISTS(
+ SELECT 1 FROM hrb_fuel_v06.stock_ledger l
+ WHERE l.request_id=f.request_id AND l.action='FILL'
+)
+UNION ALL
 SELECT 'Liter realisasi berbeda dari ledger',count(*)::bigint
 FROM hrb_fuel_v06.stock_ledger l
 JOIN hrb_fuel_v06.fulfillments f ON f.request_id=l.request_id
