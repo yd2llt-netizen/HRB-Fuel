@@ -22,7 +22,7 @@ export const workspacePaths:Record<string,readonly string[]>={
  ],
  SITE_LOGISTICS_ADMIN:['overview','fuel-requests','my-signature','fuel-inventory'],
  DEPARTMENT_APPROVER:['overview','fuel-requests','my-signature'],
- FUEL_ATTENDANT:['overview','fuel-attendant'],
+ FUEL_ATTENDANT:['overview','fuel-attendant','fuel-requests'],
  DRIVER_OPERATOR:['overview','fuel-requests'],
  CENTRAL_LOGISTICS_ADMIN:['overview','fuel-inventory','fuel-requests','units','fuel_tanks']
 }
@@ -32,7 +32,7 @@ export const homeShortcuts:Record<string,readonly string[]>={
  HEAD_LOGISTICS:['fuel-requests','fuel-inventory','fuel-opening','fuel-attendant'],
  SITE_LOGISTICS_ADMIN:['fuel-requests','fuel-inventory','my-signature'],
  DEPARTMENT_APPROVER:['fuel-requests','my-signature'],
- FUEL_ATTENDANT:['fuel-attendant'],
+ FUEL_ATTENDANT:['fuel-attendant','fuel-requests'],
  DRIVER_OPERATOR:['fuel-requests'],
  CENTRAL_LOGISTICS_ADMIN:['fuel-inventory','units','fuel-requests']
 }
@@ -42,7 +42,7 @@ export const mobileShortcutOrder:Record<string,readonly string[]>={
  HEAD_LOGISTICS:['fuel-requests','fuel-inventory'],
  SITE_LOGISTICS_ADMIN:['fuel-requests','fuel-inventory'],
  DEPARTMENT_APPROVER:['fuel-requests','my-signature'],
- FUEL_ATTENDANT:['fuel-attendant'],
+ FUEL_ATTENDANT:['fuel-attendant','fuel-requests'],
  DRIVER_OPERATOR:['fuel-requests'],
  CENTRAL_LOGISTICS_ADMIN:['fuel-inventory','units']
 }
