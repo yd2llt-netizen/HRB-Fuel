@@ -251,6 +251,10 @@ export function StockLedgerDashboard({mode='full'}:{mode?:'home'|'full'}){
         r.action==='FILL'&&r.request_id?'Voucher '+r.request_id.slice(0,8).toUpperCase()
         :r.description||'—'
        )}</div>
+       {r.action.startsWith('REVERSAL_')&&r.reversal_reason&&
+        <div className="fuel-ledger-reason"><strong>Alasan:</strong> {r.reversal_reason}</div>}
+       {r.is_reversed&&['RECEIPT','TRANSFER_IN','TRANSFER_OUT'].includes(r.action)&&r.reversed_at&&
+        <div className="approval-caption">Direversal: {dateWita(r.reversed_at)}</div>}
       </td>
       <td>
        {r.can_reverse===true&&r.movement_id
