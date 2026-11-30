@@ -18,20 +18,23 @@ type StockMovement = {
  recorded_by:string; actual_liters:number|null; approved_liters:number|null
  reference_no:string|null; movement_note:string|null
  counterparty_tank_name:string|null; description:string
+ inventory_id?:string|null; reversal_id?:string|null; reversal_status?:'PENDING'|'APPROVED'|'REJECTED'|null
+ reversal_reason?:string|null; reversal_evidence?:string|null; reversal_decision_note?:string|null
+ can_request_reversal?:boolean; can_decide_reversal?:boolean
 }
 type Summary = {
  transaction_count:number; fill_count:number; opening_liters:number
  receipt_liters:number; fill_liters:number; transfer_in_liters:number
- transfer_out_liters:number; opname_net_liters:number
+ transfer_out_liters:number; opname_net_liters:number; receipt_reversal_liters?:number
 }
 type Report = {
  tanks:TankChoice[]; transactions:StockMovement[]
  summary:Summary; current_balance_liters:number
 }
-type Action = ''|'OPENING'|'RECEIPT'|'FILL'|'TRANSFER_OUT'|'TRANSFER_IN'|'OPNAME'
+type Action = ''|'OPENING'|'RECEIPT'|'FILL'|'TRANSFER_OUT'|'TRANSFER_IN'|'OPNAME'|'RECEIPT_REVERSAL'
 const actionNames:Record<string,string>={
  OPENING:'Saldo awal',RECEIPT:'Penerimaan solar',FILL:'Pengisian ke unit',
- TRANSFER_OUT:'Transfer keluar',TRANSFER_IN:'Transfer masuk',OPNAME:'Penyesuaian opname'
+ TRANSFER_OUT:'Transfer keluar',TRANSFER_IN:'Transfer masuk',OPNAME:'Penyesuaian opname',RECEIPT_REVERSAL:'Reversal penerimaan'
 }
 const fmt=(n:number|null|undefined)=>Number(n??0).toLocaleString('id-ID',{maximumFractionDigits:2})
 const dateWita=(s:string)=>new Date(s).toLocaleString('id-ID',{
@@ -65,6 +68,13 @@ export function StockLedgerDashboard({mode='full'}:{mode?:'home'|'full'}){
  const [loading,setLoading]=useState(true)
  const [error,setError]=useState('')
  const [refreshToken,setRefreshToken]=useState(0)
+ const [reversal,setReversal]=useState<{row:StockMovement;kind:'request'|'approve'|'reject';id:string}|null>(null)
+ const [reason,setReason]=useState('')
+ const [evidence,setEvidence]=useState('')
+ const [saving,setSaving]=useState(false)
+ const busy=useRef(false)
+ const [reversalError,setReversalError]=useState('')
+ const [notice,setNotice]=useState('')
  const requestSeq=useRef(0)
  const pageSize=25
 
@@ -108,10 +118,34 @@ export function StockLedgerDashboard({mode='full'}:{mode?:'home'|'full'}){
  const updateFrom=(value:string)=>{setFrom(value);setPage(0)}
  const updateTo=(value:string)=>{setTo(value);setPage(0)}
  const updateAction=(value:Action)=>{setAction(value);setPage(0)}
+ function openReversal(row:StockMovement,kind:'request'|'approve'|'reject'){
+  setReason('');setEvidence('');setReversalError('');setNotice('');
+  setReversal({row,kind,id:crypto.randomUUID()})
+ }
+ async function submitReversal(){
+  const selected=reversal;const client=supabase
+  if(!selected||!client||busy.current)return
+  const {row,kind,id}=selected
+  if(kind==='request'&&(!row.can_request_reversal||!row.inventory_id||reason.trim().length<5||evidence.trim().length<3))return
+  if(kind!=='request'&&(!row.can_decide_reversal||!row.reversal_id||(kind==='reject'&&reason.trim().length<5)))return
+  if(!window.confirm(kind==='approve'?'Setujui reversal '+fmt(row.delta_liters)+' L? Saldo tangki akan berkurang.':kind==='request'?'Ajukan pembatalan penerimaan? Saldo tidak berubah sebelum disetujui.':'Tolak pembatalan penerimaan?'))return
+  busy.current=true;setSaving(true);setReversalError('');setNotice('')
+  try{
+   const result=kind==='request'
+    ?await client.rpc('hrb_v074_request_reversal',{p_id:id,p_movement:row.inventory_id,p_reason:reason.trim(),p_evidence:evidence.trim()})
+    :await client.rpc('hrb_v074_decide_reversal',{p_id:row.reversal_id,p_approve:kind==='approve',p_note:reason.trim()})
+   if(result.error)throw result.error
+   if(result.data!==(kind==='request'?id:true))throw new Error('Keputusan belum terkonfirmasi')
+   setReversal(null);setNotice(kind==='request'?'Pengajuan reversal dikirim. Stok belum berubah.':kind==='approve'?'Reversal disetujui. Ledger dan saldo telah diperbarui.':'Pengajuan reversal ditolak.')
+   setRefreshToken(n=>n+1)
+  }catch(e){setReversalError('Belum terkonfirmasi: '+errorMessage(e)+'. Periksa histori sebelum mencoba kembali.')}
+  finally{busy.current=false;setSaving(false)}
+ }
+ const supportsReversal=typeof summary?.receipt_reversal_liters==='number'
  return <section className={'fuel-ledger-dashboard '+(mode==='home'?'fuel-ledger-home':'')}>
   <div className="fuel-ledger-heading">
    <div>
-    <div className="eyebrow">HRB FUEL · MUTASI SOLAR · V0.7.3</div>
+    <div className="eyebrow">HRB FUEL · MUTASI SOLAR · V0.7.4</div>
     <h2>{mode==='home'?'Dashboard Keluar–Masuk Solar':'Laporan Detail Mutasi Solar'}</h2>
     <p>Data transaksi nyata dari ledger: pengisian kendaraan, penerimaan, transfer, saldo awal, dan stock opname.</p>
    </div>
@@ -119,6 +153,23 @@ export function StockLedgerDashboard({mode='full'}:{mode?:'home'|'full'}){
     onClick={()=>setRefreshToken(n=>n+1)}><RefreshCw size={16}/> Muat ulang</button>
   </div>
   {error&&<div className="error" role="alert"><AlertCircle size={17}/>{error}</div>}
+  {notice&&<div role="status" className="notice-banner">{notice}</div>}
+  {reversal&&<section className="panel" style={{margin:'12px 0'}}>
+   <h3>{reversal.kind==='request'?'Cancel / Ajukan Reversal':reversal.kind==='approve'?'Setujui Reversal':'Tolak Reversal'}</h3>
+   <p>{reversal.row.site_name} · {reversal.row.tank_name} · {reversal.row.reference_no} · {fmt(reversal.row.delta_liters)} L</p>
+   {reversal.kind!=='request'&&<p>Alasan: {reversal.row.reversal_reason} · Bukti: {reversal.row.reversal_evidence}</p>}
+   <label>{reversal.kind==='request'?'Alasan pembatalan (wajib)':reversal.kind==='reject'?'Alasan penolakan (wajib)':'Catatan keputusan (opsional)'}
+    <textarea value={reason} maxLength={500} disabled={saving} onChange={e=>setReason(e.target.value)}/>
+   </label>
+   {reversal.kind==='request'&&<label>Nomor dokumen / referensi bukti (wajib)
+    <input value={evidence} maxLength={500} disabled={saving} onChange={e=>setEvidence(e.target.value)}/>
+   </label>}
+   {reversalError&&<div role="alert" className="error">{reversalError}</div>}
+   <div style={{display:'flex',gap:8,flexWrap:'wrap',marginTop:12}}>
+    <button type="button" className="btn primary" disabled={saving||(reversal.kind!=='approve'&&reason.trim().length<5)||(reversal.kind==='request'&&evidence.trim().length<3)} onClick={()=>void submitReversal()}>{saving?'Memproses...':reversal.kind==='request'?'Kirim pengajuan':reversal.kind==='approve'?'Konfirmasi Reversal':'Konfirmasi Tolak'}</button>
+    <button type="button" className="btn outline" disabled={saving} onClick={()=>{setReversal(null);setRefreshToken(n=>n+1)}}>Tutup</button>
+   </div>
+  </section>}
   <div className="fuel-ledger-filters" aria-label="Filter laporan stok">
    <label>Site pengisian
     <select value={site} disabled={loading&&!report} onChange={e=>updateSite(e.target.value)}>
@@ -135,7 +186,7 @@ export function StockLedgerDashboard({mode='full'}:{mode?:'home'|'full'}){
    <label>Jenis transaksi
     <select value={action} onChange={e=>updateAction(e.target.value as Action)}>
      <option value="">Semua jenis</option>
-     {Object.entries(actionNames).map(([value,label])=><option key={value} value={value}>{label}</option>)}
+     {Object.entries(actionNames).filter(([value])=>value!=='RECEIPT_REVERSAL'||supportsReversal||action==='RECEIPT_REVERSAL').map(([value,label])=><option key={value} value={value}>{label}</option>)}
     </select>
    </label>
    <label>Dari tanggal (WITA)
@@ -156,8 +207,9 @@ export function StockLedgerDashboard({mode='full'}:{mode?:'home'|'full'}){
      <small>Saldo aktual semua tangki dalam cakupan site/tangki; tidak mengikuti filter tanggal</small>
     </article>
     <article className="fuel-ledger-metric">
-     <span><ArrowDownLeft size={15}/> Penerimaan supplier</span>
+     <span><ArrowDownLeft size={15}/> Penerimaan supplier (bruto)</span>
      <strong>{fmt(summary?.receipt_liters)} <small>L</small></strong><small>Sesuai filter transaksi</small>
+     {supportsReversal&&<small>Reversal: {fmt(summary?.receipt_reversal_liters)} L · bersih: {fmt(Number(summary?.receipt_liters||0)-Number(summary?.receipt_reversal_liters||0))} L</small>}
     </article>
     <article className="fuel-ledger-metric">
      <span><Truck size={15}/> Pengisian kendaraan/mesin</span>
@@ -186,7 +238,7 @@ export function StockLedgerDashboard({mode='full'}:{mode?:'home'|'full'}){
      <thead><tr>
       <th>Waktu</th><th>Jenis</th><th>Site / Tangki</th><th>Unit / Nomor Polisi</th>
       <th>Nama Driver</th><th>Masuk</th><th>Keluar</th>
-      <th>Saldo Sebelum</th><th>Saldo Sesudah</th><th>Petugas / Referensi</th>
+      <th>Saldo Sebelum</th><th>Saldo Sesudah</th><th>Petugas / Referensi</th>{supportsReversal&&<th>Cancel / Reversal</th>}
      </tr></thead>
      <tbody>{rows.map(r=><tr key={r.ledger_id}>
       <td>{dateWita(r.occurred_at)}</td>
@@ -210,6 +262,19 @@ export function StockLedgerDashboard({mode='full'}:{mode?:'home'|'full'}){
         :r.description||'—'
        )}</div>
       </td>
+      {supportsReversal&&<td>
+       {r.action==='RECEIPT'||r.action==='RECEIPT_REVERSAL'?<>
+        <div className="approval-caption">{r.reversal_status==='APPROVED'?'Dibatalkan / Reversed':r.reversal_status==='PENDING'?'Menunggu Kepala Logistik':r.reversal_status==='REJECTED'?'Ditolak':'Aktif'}</div>
+        {r.reversal_reason&&<div className="approval-caption">Alasan: {r.reversal_reason}</div>}
+        {r.reversal_evidence&&<div className="approval-caption">Bukti: {r.reversal_evidence}</div>}
+        {r.reversal_decision_note&&<div className="approval-caption">Keputusan: {r.reversal_decision_note}</div>}
+        {r.can_request_reversal&&<button type="button" className="btn outline" disabled={saving||!!reversal} onClick={()=>openReversal(r,'request')}>Cancel / Reversal</button>}
+        {r.can_decide_reversal&&<div style={{display:'flex',gap:6,flexWrap:'wrap'}}>
+         <button type="button" className="btn primary" disabled={saving||!!reversal} onClick={()=>openReversal(r,'approve')}>Setujui Reversal</button>
+         <button type="button" className="btn outline" disabled={saving||!!reversal} onClick={()=>openReversal(r,'reject')}>Tolak</button>
+        </div>}
+       </>:'—'}
+      </td>}
      </tr>)}</tbody>
     </table>
    </div>
@@ -222,7 +287,7 @@ export function StockLedgerDashboard({mode='full'}:{mode?:'home'|'full'}){
      <button type="button" className="btn outline" disabled={(page+1)*pageSize>=pageCount} onClick={()=>setPage(p=>p+1)}>Berikutnya</button>
     </div>
    </div>
-   <p className="fuel-ledger-disclaimer">Saldo sebelum/sesudah diambil dari setiap baris ledger tangki. Pemindahan solar antar dua tangki menghasilkan dua baris mutasi, bukan pengisian kendaraan. Semua angka berdasarkan transaksi aktual, tidak mengubah saldo.</p>
+   <p className="fuel-ledger-disclaimer">Saldo sebelum/sesudah diambil dari setiap baris ledger tangki. Pemindahan solar antar dua tangki menghasilkan dua baris mutasi, bukan pengisian kendaraan. Reversal adalah koreksi administratif, bukan pengeluaran solar fisik. Pengajuan tidak mengubah stok sebelum disetujui.</p>
   </>}
  </section>
 }
