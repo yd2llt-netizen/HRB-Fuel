@@ -43,7 +43,7 @@ ALTER TABLE hrb_fuel_v05.requests ADD CONSTRAINT v072_workflow_and_meter CHECK (
  (workflow_version=1 AND meter_type IS NULL AND meter_start IS NULL
   AND meter_end IS NULL AND meter_ended_at IS NULL AND meter_ended_by IS NULL)
  OR
- (workflow_version=2 AND meter_type IN ('KM','HM') AND meter_start>=0
+ (workflow_version=2 AND meter_type IN ('KM','HM') AND meter_start IS NOT NULL AND meter_start>=0
   AND (
    (meter_end IS NULL AND meter_ended_at IS NULL AND meter_ended_by IS NULL)
    OR
