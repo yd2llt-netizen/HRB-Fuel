@@ -4,7 +4,7 @@ import { supabase, type DataMap } from './lib'
 
 type EventRow={actor:string;stage:string;action:string;revision:number;liters:number;note:string;created_at:string}
 type RequestRow={id:string;version:number;revision:number;unit_label:string;station_label:string;requester_name:string;purpose:string;requested_liters:number;current_liters:number;status:string;created_at:string;expires_at:string|null;can_act:boolean;events:EventRow[]}
-const stages:Record<string,string>={REQUEST:'Pengajuan',DEPT:'Atasan Departemen',SITE:'Admin Logistik Site',HEAD:'Kepala Logistik',APPROVED:'Disetujui final',REJECTED:'Ditolak'}
+const stages:Record<string,string>={REQUEST:'Pengajuan',DEPT:'Atasan Site Pengisian',SITE:'Admin Logistik Site',HEAD:'Kepala Logistik',APPROVED:'Disetujui final',REJECTED:'Ditolak'}
 const actions:Record<string,string>={SUBMIT:'Mengajukan',APPROVE:'Menyetujui',REJECT:'Menolak',CORRECT:'Koreksi liter'}
 const fmt=(e:unknown)=>e&&typeof e==='object'&&'message' in e?String(e.message):String(e)
 const date=(s:string)=>new Date(s).toLocaleString('id-ID',{timeZone:'Asia/Makassar'})+' WITA'
@@ -30,7 +30,7 @@ export function FuelRequestPage({data,roles}:{data:DataMap;roles:string[]}){
  async function submit(e:FormEvent){
    e.preventDefault();const c=supabase;if(!c||!ready||working||!units.some(u=>u.id===unit))return
    setWorking(true);setError('');setNotice('')
-   try{const res=await c.rpc('hrb_v05_submit',{p_id:requestId,p_unit:unit,p_station:station,p_liters:Number(liters),p_purpose:purpose});if(res.error)throw res.error;setNotice('Pengajuan berhasil dikirim ke Atasan Departemen.');setPurpose('');setLiters('');setUnit('');setRequestId(crypto.randomUUID());if(page===0)await reload();else setPage(0)}
+   try{const res=await c.rpc('hrb_v05_submit',{p_id:requestId,p_unit:unit,p_station:station,p_liters:Number(liters),p_purpose:purpose});if(res.error)throw res.error;setNotice('Pengajuan berhasil dikirim ke Atasan Site Pengisian.');setPurpose('');setLiters('');setUnit('');setRequestId(crypto.randomUUID());if(page===0)await reload();else setPage(0)}
    catch(e){setError(fmt(e))}
    finally{setWorking(false)}
  }
@@ -38,7 +38,7 @@ export function FuelRequestPage({data,roles}:{data:DataMap;roles:string[]}){
    const c=supabase;if(!c||!ready||working||!r.can_act)return
    if(action!=='APPROVE'&&note.trim().length<3){setError('Isi alasan terlebih dahulu.');return}
    if(action==='CORRECT'&&(!correction||Number(correction)<=0||Number(correction)===Number(r.current_liters))){setError('Isi jumlah liter koreksi yang berbeda dan lebih besar dari nol.');return}
-   if(!window.confirm(action==='APPROVE'?'Setujui '+r.current_liters+' liter pada tahap '+stages[r.status]+' menggunakan tanda tangan tersimpan?':action==='CORRECT'?'Kirim koreksi ke Atasan Departemen untuk persetujuan ulang?':'Tolak pengajuan ini?'))return
+   if(!window.confirm(action==='APPROVE'?'Setujui '+r.current_liters+' liter pada tahap '+stages[r.status]+' menggunakan tanda tangan tersimpan?':action==='CORRECT'?'Kirim koreksi ke Atasan Site Pengisian untuk persetujuan ulang?':'Tolak pengajuan ini?'))return
    setWorking(true);setError('');setNotice('')
    try{const res=await c.rpc('hrb_v05_decide',{p_id:r.id,p_version:r.version,p_action:action,p_liters:action==='CORRECT'?Number(correction):null,p_note:note});if(res.error)throw res.error;setNotice('Keputusan berhasil disimpan.');setNote('');setCorrection('');await reload()}
    catch(e){setError(fmt(e))}
