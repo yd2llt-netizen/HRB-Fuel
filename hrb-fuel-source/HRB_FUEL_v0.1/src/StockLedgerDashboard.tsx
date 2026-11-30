@@ -1,3 +1,4 @@
+import './stock-ledger.css'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AlertCircle, ArrowDownLeft, ArrowUpRight, Database, RefreshCw, Truck } from 'lucide-react'
 import { supabase } from './lib'
