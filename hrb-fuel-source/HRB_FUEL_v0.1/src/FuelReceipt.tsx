@@ -6,7 +6,7 @@ export type FuelReceiptRecord={
  requester_name:string;purpose:string;approved_liters:number;actual_liters:number;
  approved_at:string;expires_at:string;completed_at:string;attendant_name:string;
  tank_name:string;tank_code:string;balance_after:number;stock_delta:number;
- ledger_id:number;note:string;approval_history:ApprovalEvent[]
+ ledger_id:number;scan_verified_at:string|null;note:string;approval_history:ApprovalEvent[]
 }
 export const formatFuelDate=(v:string|null|undefined)=>{
  if(!v)return '—'
@@ -30,6 +30,7 @@ const fieldRows=(r:FuelReceiptRecord):[string,string][]=>[
  ['Tanggal persetujuan final',formatFuelDate(r.approved_at)],
  ['Batas berlaku voucher',formatFuelDate(r.expires_at)],
  ['Tanggal realisasi',formatFuelDate(r.completed_at)],
+ ['QR unit diverifikasi',formatFuelDate(r.scan_verified_at)],
  ['Petugas pengisian',r.attendant_name],
  ['ID mutasi stok',String(r.ledger_id)],
  ['Catatan',r.note||'—']
