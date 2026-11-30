@@ -106,6 +106,19 @@ RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $post
  OR hrb_fuel_v05.has_role(p_actor,'SITE_LOGISTICS_ADMIN',p_site);
 $post_site$;
 
+-- Any mismatch between recorded balance and complete ledger blocks posting.
+-- Repairing ledger inconsistencies requires a separate audited incident workflow.
+CREATE OR REPLACE FUNCTION hrb_fuel_v07.reconciled(p_tank uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $reconciled$
+ SELECT EXISTS(
+  SELECT 1 FROM hrb_fuel_v06.tank_balances b
+  WHERE b.tank_id=p_tank AND b.available_liters=(
+    SELECT coalesce(sum(l.delta_liters),0)
+    FROM hrb_fuel_v06.stock_ledger l WHERE l.tank_id=p_tank
+  )
+ );
+$reconciled$;
+
 -- Read-only inventory snapshot, recent movement history, pending/completed opnames.
 CREATE OR REPLACE FUNCTION hrb_fuel_v07.dashboard()
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $dashboard$
@@ -206,6 +219,9 @@ BEGIN
  SELECT available_liters INTO balance
  FROM hrb_fuel_v06.tank_balances WHERE tank_id=p_tank FOR UPDATE;
  IF NOT FOUND THEN RAISE EXCEPTION 'Tetapkan saldo awal tangki terlebih dahulu'; END IF;
+ IF NOT hrb_fuel_v07.reconciled(p_tank) THEN
+  RAISE EXCEPTION 'Saldo tangki dan ledger tidak cocok. Transaksi diblokir sampai rekonsiliasi.';
+ END IF;
  SELECT * INTO old FROM hrb_fuel_v07.movements WHERE id=p_id;
  IF FOUND THEN
    IF old.kind='RECEIPT' AND old.destination_tank_id=p_tank
@@ -267,6 +283,9 @@ BEGIN
  IF original_source IS NULL OR original_destination IS NULL THEN
   RAISE EXCEPTION 'Saldo awal kedua tangki harus sudah diverifikasi';
  END IF;
+ IF NOT hrb_fuel_v07.reconciled(p_source) OR NOT hrb_fuel_v07.reconciled(p_destination) THEN
+   RAISE EXCEPTION 'Saldo salah satu tangki tidak cocok dengan ledger. Transfer diblokir.';
+ END IF;
  SELECT * INTO old FROM hrb_fuel_v07.movements WHERE id=p_id;
  IF FOUND THEN
   IF old.kind='TRANSFER' AND old.source_tank_id=p_source
@@ -317,6 +336,9 @@ BEGIN
  IF p_physical>t.capacity_liters THEN RAISE EXCEPTION 'Jumlah fisik melebihi kapasitas tangki'; END IF;
  SELECT available_liters INTO current_stock FROM hrb_fuel_v06.tank_balances WHERE tank_id=p_tank FOR UPDATE;
  IF NOT FOUND THEN RAISE EXCEPTION 'Saldo awal tangki belum tersedia'; END IF;
+ IF NOT hrb_fuel_v07.reconciled(p_tank) THEN
+  RAISE EXCEPTION 'Saldo tangki dan ledger tidak cocok. Opname baru diblokir sampai investigasi.';
+ END IF;
  SELECT * INTO old FROM hrb_fuel_v07.stock_opnames WHERE id=p_id;
  IF FOUND THEN
   IF old.tank_id=p_tank AND old.physical_liters=p_physical
@@ -363,6 +385,9 @@ BEGIN
  -- Lock balance, then compare to the precise ledger cursor at proposal time.
  SELECT available_liters INTO balance FROM hrb_fuel_v06.tank_balances WHERE tank_id=o.tank_id FOR UPDATE;
  IF NOT FOUND THEN RAISE EXCEPTION 'Saldo tangki sudah tidak tersedia'; END IF;
+ IF NOT hrb_fuel_v07.reconciled(o.tank_id) THEN
+  RAISE EXCEPTION 'Saldo tangki tidak cocok dengan ledger. Persetujuan diblokir.';
+ END IF;
  SELECT coalesce(max(id),0) INTO latest_id FROM hrb_fuel_v06.stock_ledger WHERE tank_id=o.tank_id;
  IF latest_id<>o.baseline_ledger_id OR balance<>o.recorded_liters THEN
   RAISE EXCEPTION 'Stok berubah setelah usulan opname. Tolak dan lakukan hitung ulang.';
