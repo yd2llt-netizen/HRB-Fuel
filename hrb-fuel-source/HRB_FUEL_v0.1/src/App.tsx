@@ -5,12 +5,15 @@ import { FuelAttendantPage, FuelStockOpeningPage } from './FuelAttendant'
 import { FuelInventoryPage } from './FuelInventory'
 import { RoleHome, workspaceOrder, workspacePaths, mobileShortcutOrder } from './RoleWorkspace'
 import { ImportDialog, QrDialog, GpsCapture } from './MasterTools'
+import { NotaAdminPage, NotaBbmPage, readNotaUnlock, useSecretTap, writeNotaUnlock } from './NotaBbm'
+import { FuelMobileHome } from './FuelMobileHome'
+import { InstallButton } from './pwa'
 import { importable } from './masterImport'
 import type { User } from '@supabase/supabase-js'
 import {
   Activity, AlertCircle, ArrowRight, ArrowUpRight, Bell, Building2, CarFront, Check,
   ChevronRight, CircleHelp, ClipboardList, Database, FileClock, Fuel,
-  Gauge, Layers3, LockKeyhole, LogOut, MapPin, Menu, Plus, RefreshCw, Search,
+  Gauge, Layers3, LockKeyhole, LogOut, Map as MapIcon, MapPin, Menu, Plus, Receipt, RefreshCw, Search,
   Settings2, ShieldCheck, SlidersHorizontal, Truck, Users, Warehouse, X
 } from 'lucide-react'
 import {
@@ -763,6 +766,16 @@ function Application({session,onLogout}:{session:SessionData;onLogout:()=>Promis
   const [loadError,setLoadError]=useState('')
   const [mobileNav,setMobileNav]=useState(false)
   const [notice,setNotice]=useState('')
+  const [notaUnlocked,setNotaUnlocked]=useState(readNotaUnlock)
+  const toggleNota=useCallback(()=>{
+    const next=!readNotaUnlock()
+    writeNotaUnlock(next)
+    setNotaUnlocked(next)
+    setNotice(next?'Fitur tersembunyi Nota BBM dibuka di perangkat ini.':'Fitur Nota BBM disembunyikan lagi.')
+    if(!next)setActive(a=>a.startsWith('nota-')?'overview':a)
+  },[])
+  const versionTap=useSecretTap(toggleNota)
+  const flMode=['DRIVER_OPERATOR','FUEL_ATTENDANT'].includes(workspaceRole)
   const refresh = useCallback(async()=>{
     // Keep a non-null client reference for use inside Promise callbacks.
     const client = supabase
@@ -802,7 +815,7 @@ function Application({session,onLogout}:{session:SessionData;onLogout:()=>Promis
   useEffect(()=>{void refresh()},[refresh])
   const allowedPaths=new Set(workspacePaths[workspaceRole]||['overview'])
   function navigate(p:string){
-    if(!allowedPaths.has(p)){setNotice('Menu tidak tersedia pada mode kerja ini.');return}
+    if(!allowedPaths.has(p)||(p.startsWith('nota-')&&!notaUnlocked)){setNotice('Menu tidak tersedia pada mode kerja ini.');return}
     setActive(p);setMobileNav(false);setNotice('')
   }
   async function performLogout(){
@@ -821,7 +834,9 @@ function Application({session,onLogout}:{session:SessionData;onLogout:()=>Promis
        ...(session.roles.some(r=>['APP_ADMIN','CENTRAL_LOGISTICS_ADMIN','DRIVER_OPERATOR','DEPARTMENT_APPROVER','SITE_LOGISTICS_ADMIN','HEAD_LOGISTICS'].includes(r))?[{id:'fuel-requests',label:'Pengajuan & Approval',icon:ClipboardList}]:[]),
        ...(session.roles.some(r=>['FUEL_ATTENDANT','HEAD_LOGISTICS','APP_ADMIN'].includes(r))?[{id:'fuel-attendant',label:'Antrean Pengisian BBM',icon:Fuel}]:[]),
        ...(session.roles.includes('HEAD_LOGISTICS')?[{id:'fuel-opening',label:'Saldo Awal Tangki',icon:Warehouse}]:[]),
-       ...(session.roles.some(r=>['APP_ADMIN','HEAD_LOGISTICS','SITE_LOGISTICS_ADMIN','CENTRAL_LOGISTICS_ADMIN'].includes(r))?[{id:'fuel-inventory',label:'Monitoring Stok Solar',icon:Database}]:[])
+       ...(session.roles.some(r=>['APP_ADMIN','HEAD_LOGISTICS','SITE_LOGISTICS_ADMIN','CENTRAL_LOGISTICS_ADMIN'].includes(r))?[{id:'fuel-inventory',label:'Monitoring Stok Solar',icon:Database}]:[]),
+       ...(notaUnlocked&&session.roles.some(r=>['DRIVER_OPERATOR','FUEL_ATTENDANT'].includes(r))?[{id:'nota-bbm',label:'Beli BBM (Nota)',icon:Receipt}]:[]),
+       ...(notaUnlocked&&session.roles.some(r=>['APP_ADMIN','HEAD_LOGISTICS','SITE_LOGISTICS_ADMIN','CENTRAL_LOGISTICS_ADMIN'].includes(r))?[{id:'nota-admin',label:'Nota BBM & Peta',icon:MapIcon}]:[])
      ]},
     {heading:'MASTER DATA',entries:[{id:'sites',label:'Site Operasional',icon:MapPin},{id:'departments',label:'Departemen',icon:Building2},{id:'site_departments',label:'Relasi Site & Dept',icon:SlidersHorizontal},{id:'fuel_stations',label:'Stasiun BBM',icon:Fuel},{id:'fuel_tanks',label:'Tangki Solar',icon:Database},{id:'units',label:'Kendaraan & Mesin',icon:CarFront}]},
     {heading:'PENGEMBANGAN',entries:[{id:'roadmap',label:'Modul Berikutnya',icon:ClipboardList}]}
@@ -841,7 +856,8 @@ function Application({session,onLogout}:{session:SessionData;onLogout:()=>Promis
     workspaceRole==='DEPARTMENT_APPROVER'?'Beranda Atasan Site':
     workspaceRole==='FUEL_ATTENDANT'?'Beranda Petugas Pengisian':
     workspaceRole==='CENTRAL_LOGISTICS_ADMIN'?'Beranda Logistik Pusat':'Beranda'
-  return <div className="app-shell">
+  const appVersion='HRB FUEL v0.8.0 · NOTA BBM & MOBILE DRIVER'
+  return <div className={'app-shell'+(flMode?' fl-mode':'')}>
     {mobileNav&&<div className="sidebar-shade" onClick={()=>setMobileNav(false)}/>}
     <aside className={'sidebar '+(mobileNav?'show':'')}><div className="sidebar-brand"><Brand light/><button className="sidebar-close" onClick={()=>setMobileNav(false)}><X size={18}/></button></div>
       <div className="sidebar-workspace"><span className="workspace-dot"/><div><strong>HRB FUEL</strong><small>{roleLabels[workspaceRole]||'Role belum ditetapkan'}</small></div></div>
@@ -854,9 +870,9 @@ function Application({session,onLogout}:{session:SessionData;onLogout:()=>Promis
        </select>
       </div>}
       <nav className="sidebar-nav">{items.map(group=><div className="nav-section" key={group.heading}><div className="nav-heading">{group.heading}</div>{group.entries.map(e=><button key={e.id} className={'nav-link '+(active===e.id?'active':'')} onClick={()=>navigate(e.id)}><e.icon size={18}/><span>{e.label}</span>{active===e.id&&<ChevronRight size={15}/>}</button>)}</div>)}</nav>
-      <div className="sidebar-bottom"><div className="sidebar-help"><ShieldCheck size={19}/><div><strong>Protected Workspace</strong><small>Supabase Authentication + RLS</small></div></div><div className="sidebar-version">HRB FUEL v0.7.4.1 · PERBAIKAN DIALOG REVERSAL</div></div>
+      <div className="sidebar-bottom"><div className="sidebar-help"><ShieldCheck size={19}/><div><strong>Protected Workspace</strong><small>Supabase Authentication + RLS</small></div></div><InstallButton/><div className="sidebar-version" onClick={versionTap} role="presentation">{appVersion}</div></div>
     </aside>
-    <div className="main-layout"><header className="topbar"><div className="topbar-left"><button className="hamburger icon-button" onClick={()=>setMobileNav(true)} aria-label="Buka menu"><Menu size={20}/></button><span className="breadcrumb-start">Workspace</span><ChevronRight size={15}/><strong>{active==='overview'?workspaceHomeLabel:active==='roadmap'?'Pengembangan':active==='accounts'?'Manajemen Akun':active==='approval-map'?'Pemetaan Atasan Site':active==='my-signature'?'Tanda Tangan Saya':active==='fuel-requests'?'Pengajuan & Approval':active==='fuel-attendant'?'Antrean Pengisian BBM':active==='fuel-opening'?'Saldo Awal Tangki':active==='fuel-inventory'?'Manajemen Stok Solar':names[active as TableKey]}</strong></div><div className="topbar-actions">
+    <div className="main-layout"><header className="topbar"><div className="topbar-left"><button className="hamburger icon-button" onClick={()=>setMobileNav(true)} aria-label="Buka menu"><Menu size={20}/></button><span className="breadcrumb-start">Workspace</span><ChevronRight size={15}/><strong>{active==='overview'?workspaceHomeLabel:active==='roadmap'?'Pengembangan':active==='accounts'?'Manajemen Akun':active==='approval-map'?'Pemetaan Atasan Site':active==='my-signature'?'Tanda Tangan Saya':active==='fuel-requests'?'Pengajuan & Approval':active==='fuel-attendant'?'Antrean Pengisian BBM':active==='fuel-opening'?'Saldo Awal Tangki':active==='fuel-inventory'?'Manajemen Stok Solar':active==='nota-bbm'?'Beli BBM (Nota)':active==='nota-admin'?'Nota BBM & Peta':names[active as TableKey]}</strong></div><div className="topbar-actions">
       <button onClick={()=>void refresh()} className="icon-button" aria-label="Muat ulang data" title="Refresh" disabled={loading}><RefreshCw size={18} className={loading?'spin':''}/></button>
       <button onClick={()=>setNotice(notice?'':'Notifikasi transaksi akan tersedia pada fase berikutnya.')} className="icon-button" aria-label="Notifikasi"><Bell size={19}/></button>
       <div className="topbar-divider"/><div className="user-avatar">{textValue(session.profile||{},'full_name').slice(0,1)||'A'}</div><div className="user-desc"><strong>{textValue(session.profile||{},'full_name')||'Pengguna'}</strong><small>{roleLabels[session.roles[0]]||'User'}</small></div>
@@ -867,14 +883,17 @@ function Application({session,onLogout}:{session:SessionData;onLogout:()=>Promis
     {!allowedPaths.has(active)?<RoleHome role={workspaceRole} fullName={textValue(session.profile||{},'full_name')} onNavigate={navigate}/>
       : active==='overview'?workspaceRole==='APP_ADMIN'
         ?<Dashboard data={data} roles={[workspaceRole]} onNavigate={navigate} error={loadError}/>
+        :flMode?<FuelMobileHome role={workspaceRole} fullName={textValue(session.profile||{},'full_name')} notaUnlocked={notaUnlocked} version={appVersion} onNavigate={navigate} onVersionTap={versionTap}/>
         :<RoleHome role={workspaceRole} fullName={textValue(session.profile||{},'full_name')} onNavigate={navigate}/>
+      : active==='nota-bbm'&&notaUnlocked&&['DRIVER_OPERATOR','FUEL_ATTENDANT'].includes(workspaceRole)?<NotaBbmPage data={data} userId={session.user.id}/>
+      : active==='nota-admin'&&notaUnlocked&&['APP_ADMIN','HEAD_LOGISTICS','SITE_LOGISTICS_ADMIN','CENTRAL_LOGISTICS_ADMIN'].includes(workspaceRole)?<NotaAdminPage data={data}/>
       : active==='roadmap'?<Roadmap roles={session.roles}/> : active==='accounts' && workspaceRole==='APP_ADMIN'?<AccountsPage data={data} currentId={session.user.id}/> : active==='approval-map' && workspaceRole==='APP_ADMIN'?<ApprovalAssignmentPage data={data}/> : active==='my-signature' && signatureRoles.includes(workspaceRole)?<SignaturePage key={session.user.id} userId={session.user.id}/> : active==='fuel-requests'?<FuelRequestPage data={data} roles={[workspaceRole]} userId={session.user.id}/> : active==='fuel-attendant' && ['FUEL_ATTENDANT','HEAD_LOGISTICS','APP_ADMIN'].includes(workspaceRole)?<FuelAttendantPage roles={[workspaceRole]}/> : active==='fuel-opening' && workspaceRole==='HEAD_LOGISTICS'?<FuelStockOpeningPage/> : active==='fuel-inventory' && ['APP_ADMIN','HEAD_LOGISTICS','SITE_LOGISTICS_ADMIN','CENTRAL_LOGISTICS_ADMIN'].includes(workspaceRole)?<FuelInventoryPage onOpenStockOpening={()=>navigate('fuel-opening')} canOpenStockOpening={workspaceRole==='HEAD_LOGISTICS'}/> : allowedPaths.has(active)&&tableKeys.includes(active as TableKey)
         ?<MasterPage key={active} table={active as TableKey} data={data} roles={[workspaceRole]} onReload={refresh} loadError={loadError} loading={loading} archiveReady={archiveReady}/>
         :<RoleHome role={workspaceRole} fullName={textValue(session.profile||{},'full_name')} onNavigate={navigate}/>}
     <nav className="v06-mobile-bottom-nav role-mobile-nav" aria-label="Navigasi cepat berdasarkan role">
       <button type="button" className={active==='overview'?'active':''} onClick={()=>navigate('overview')}><Layers3 size={20}/>Beranda</button>
       {mobileShortcuts.map(entry=><button type="button" key={entry.id} className={active===entry.id?'active':''}
-        onClick={()=>navigate(entry.id)}><entry.icon size={20}/>{entry.label==='Pengajuan & Approval'?'Pengajuan':entry.label==='Antrean Pengisian BBM'?'Pengisian':entry.label==='Manajemen Stok Solar'?'Stok':entry.label==='Manajemen Akun'?'Akun':entry.label==='Pemetaan Atasan Site'?'Approval':entry.label==='Tanda Tangan Saya'?'TTD':entry.label}</button>)}
+        onClick={()=>navigate(entry.id)}><entry.icon size={20}/>{entry.label==='Pengajuan & Approval'?'Pengajuan':entry.label==='Antrean Pengisian BBM'?'Pengisian':entry.label==='Manajemen Stok Solar'?'Stok':entry.label==='Manajemen Akun'?'Akun':entry.label==='Pemetaan Atasan Site'?'Approval':entry.label==='Tanda Tangan Saya'?'TTD':entry.label==='Beli BBM (Nota)'?'Nota':entry.label}</button>)}
       <button type="button" onClick={()=>setMobileNav(true)} aria-label="Buka menu lainnya"><Menu size={20}/>Menu</button>
       <button type="button" className="mobile-logout-action" disabled={logoutBusy} onClick={()=>void performLogout()} aria-label="Logout dari HRB FUEL"><LogOut size={20}/>Logout</button>
     </nav>

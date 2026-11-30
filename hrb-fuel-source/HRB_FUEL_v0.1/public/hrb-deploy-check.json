@@ -1,7 +1,8 @@
 {
   "app": "HRB FUEL",
-  "ui": "v0.7.4.1",
-  "feature": "Perbaikan tombol Setujui Reversal: formulir konfirmasi modal terlihat, tampilkan error database",
-  "sql_change": false,
-  "note": "Hotfix frontend saja, tidak mengubah fungsi atau saldo Supabase"
-}
+  "ui": "v0.8.0",
+  "feature": "Nota BBM tersembunyi (beli BBM di SPBU/Pertamini + foto nota + GPS), peta isi BBM admin, beranda mobile driver/petugas gaya FuelLog; PWA lengkap (service worker, ikon PNG, tombol Pasang aplikasi)",
+  "requires_sql": "database/HRB_FUEL_v0.8_nota_bbm.sql",
+  "sql_change": true,
+  "note": "Jalankan SQL v0.8 sebelum merge ke main. Fitur Nota dibuka: ketuk tulisan versi 5x cepat."
+}
