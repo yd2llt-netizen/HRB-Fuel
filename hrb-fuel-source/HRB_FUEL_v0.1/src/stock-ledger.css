@@ -44,3 +44,28 @@
 @media (max-width:1250px){.fuel-ledger-filters{grid-template-columns:repeat(3,minmax(145px,1fr))}.fuel-ledger-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:760px){.fuel-ledger-dashboard{padding:16px 12px;border-radius:14px;margin:12px 0 22px}.fuel-ledger-filters{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.fuel-ledger-filters label{font-size:11px}.fuel-ledger-filters select,.fuel-ledger-filters input{font-size:11px}.fuel-ledger-metrics{gap:8px}.fuel-ledger-metric{padding:13px;min-height:122px}.fuel-ledger-table-heading h3{font-size:15px}.fuel-ledger-table-heading>span{font-size:11px}.fuel-ledger-pagination{align-items:flex-start}}
 @media (max-width:420px){.fuel-ledger-filters{grid-template-columns:1fr}.fuel-ledger-metrics{grid-template-columns:1fr 1fr}.fuel-ledger-metric>strong{font-size:19px}.fuel-ledger-metric>span{font-size:11px}.fuel-ledger-pagination>div{width:100%;justify-content:space-between}}
+
+/* v0.7.4.1 — Always-visible reversal approval dialog (desktop and mobile). */
+.fuel-reversal-modal{width:min(670px,100%);max-height:calc(100dvh - 32px)}
+.fuel-reversal-modal form{display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden}
+.fuel-reversal-modal .modal-body{overflow-y:auto;min-height:0}
+.fuel-reversal-modal .modal-footer{flex-wrap:wrap}
+.fuel-reversal-overview{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.fuel-reversal-overview>div{display:flex;flex-direction:column;gap:5px;background:#f4f9f7;padding:12px;border-radius:10px;min-width:0}
+.fuel-reversal-overview small{font-size:11px;color:#6b8781}
+.fuel-reversal-overview strong{font-size:13px;color:#214741;overflow-wrap:anywhere}
+.fuel-reversal-evidence{background:#fff9ed;border:1px solid #f2e5c6;border-radius:11px;padding:14px;margin-bottom:15px}
+.fuel-reversal-evidence p{font-size:12px;line-height:1.65;color:#795d36;overflow-wrap:anywhere}
+.fuel-reversal-evidence p+p{margin-top:7px}
+.fuel-reversal-field{margin-top:16px}
+.fuel-reversal-field input,.fuel-reversal-field textarea{display:block;width:100%;min-height:44px;resize:vertical;border:1px solid #d5e4df;border-radius:10px;padding:11px 13px;color:#173f37;font:inherit;font-size:13px;outline:none}
+.fuel-reversal-field textarea:focus,.fuel-reversal-field input:focus{border-color:#208b79;box-shadow:0 0 0 3px #1c9d8418}
+.fuel-reversal-field input:disabled,.fuel-reversal-field textarea:disabled{background:#f6f8f7;opacity:.7}
+.fuel-reversal-alert{margin-top:13px!important;white-space:normal}
+@media(max-width:540px){
+ .fuel-reversal-modal{max-height:calc(100dvh - 18px)}
+ .fuel-reversal-overview{grid-template-columns:1fr 1fr;gap:7px}
+ .fuel-reversal-overview>div{padding:9px}
+ .fuel-reversal-modal .modal-footer{justify-content:stretch}
+ .fuel-reversal-modal .modal-footer .btn{flex:1}
+}
