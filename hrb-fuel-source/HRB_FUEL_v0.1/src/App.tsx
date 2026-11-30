@@ -484,6 +484,7 @@ function AccountsPage({data, currentId}: {data:DataMap;currentId:string}) {
   const [query,setQuery]=useState('')
   const [showInvite,setShowInvite]=useState(false)
   const [repairTarget,setRepairTarget]=useState<AdminAccount|null>(null)
+  const [editTarget,setEditTarget]=useState<AdminAccount|null>(null)
   const [form,setForm]=useState({email:'',full_name:'',employee_code:'',role_code:'DRIVER_OPERATOR',site_id:'',department_id:'',station_id:''})
   const canSite = form.role_code==='SITE_LOGISTICS_ADMIN'
   const canStation = form.role_code==='FUEL_ATTENDANT'
@@ -522,14 +523,48 @@ function AccountsPage({data, currentId}: {data:DataMap;currentId:string}) {
     setForm({email:row.email,full_name:'',employee_code:'',role_code:'DRIVER_OPERATOR',site_id:'',department_id:'',station_id:''})
     setShowInvite(true)
   }
+  function openAccountEdit(row:AdminAccount){
+    if(!row.profile||row.id===currentId||row.roles.some(x=>x.role_code==='APP_ADMIN'))return
+    const activeRoles=row.roles.filter(x=>x.is_active)
+    if(activeRoles.length!==1){setError('Akun ini memiliki jumlah role aktif tidak standar. Periksa hak akses sebelum mengedit.');return}
+    const role=activeRoles[0]
+    setError('');setSuccess('');setRepairTarget(null);setEditTarget(row)
+    setForm({email:row.email,full_name:row.profile.full_name,employee_code:row.profile.employee_code||'',
+      role_code:role.role_code,site_id:row.profile.site_id||role.site_id||'',
+      department_id:row.profile.department_id||'',station_id:role.station_id||''})
+    setShowInvite(true)
+  }
   function closeAccountForm(){
     if(working)return
-    setShowInvite(false);setRepairTarget(null)
+    setShowInvite(false);setRepairTarget(null);setEditTarget(null)
   }
   async function submitInvite(e:FormEvent){
     e.preventDefault(); const client=supabase;if(!client||working)return
     setWorking('invite');setError('');setSuccess('')
     try {
+      if(editTarget){
+        if(editTarget.id===currentId||!editTarget.profile||editTarget.roles.some(x=>x.role_code==='APP_ADMIN'))throw new Error('Akun Administrator tidak dapat diedit.')
+        const oldRole=editTarget.roles.find(x=>x.is_active)?.role_code
+        const newRole=form.role_code
+        const changingRole=oldRole!==newRole
+        if(!window.confirm('Simpan perubahan akun '+editTarget.profile.full_name+'?'+(changingRole?'\n\nHak akses lama akan dinonaktifkan dan diganti. Pemetaan atasan lama juga dinonaktifkan jika perlu.':'')))return
+        const {data:saved,error:editError}=await client.rpc('hrb_edit_employee_account',{
+          p_user_id:editTarget.id,p_full_name:form.full_name.trim(),
+          p_employee_code:form.employee_code.trim()||null,p_role:newRole,
+          p_site:form.site_id||null,p_department:form.department_id||null,
+          p_station:form.station_id||null
+        })
+        if(editError){
+          if(editError.code==='PGRST202')throw new Error('Fitur Edit Akun belum diaktifkan di Supabase. Jalankan SQL edit employee terlebih dahulu.')
+          throw editError
+        }
+        if(saved!==true)throw new Error('Database belum mengonfirmasi perubahan akun.')
+        setSuccess('Data profil, role, dan penugasan karyawan berhasil diperbarui. Periksa ulang pemetaan atasan jika ada perubahan kewenangan.')
+        setShowInvite(false);setEditTarget(null)
+        setForm({email:'',full_name:'',employee_code:'',role_code:'DRIVER_OPERATOR',site_id:'',department_id:'',station_id:''})
+        if(page===1)await loadAccounts();else setPage(1)
+        return
+      }
       if(repairTarget){
         if(repairTarget.profile||repairTarget.roles.length)throw new Error('Akun sudah memiliki profil atau role. Periksa data ulang.')
         if(!window.confirm('Lengkapi profil untuk akun '+repairTarget.email+'? Pastikan identitas dan role karyawan sudah diverifikasi.'))return
@@ -610,7 +645,7 @@ function AccountsPage({data, currentId}: {data:DataMap;currentId:string}) {
   }
   return <div className="page-content">
     <div className="page-title"><div><div className="eyebrow">ADMINISTRATOR PORTAL</div><h1>Manajemen Akun</h1><p>Kelola undangan akun dan status pengguna. Otorisasi diproses di server.</p></div>
-      <button className="btn primary" onClick={()=>{setError('');setRepairTarget(null);setForm({email:'',full_name:'',employee_code:'',role_code:'DRIVER_OPERATOR',site_id:'',department_id:'',station_id:''});setShowInvite(true)}}><Plus size={18}/>Tambah Karyawan</button></div>
+      <button className="btn primary" onClick={()=>{setError('');setRepairTarget(null);setEditTarget(null);setForm({email:'',full_name:'',employee_code:'',role_code:'DRIVER_OPERATOR',site_id:'',department_id:'',station_id:''});setShowInvite(true)}}><Plus size={18}/>Tambah Karyawan</button></div>
     <div className="info-note"><ShieldCheck size={18}/><p>Hanya Administrator dapat mengakses operasi akun ini. Password tidak disimpan di aplikasi. Role awal dipilih saat undangan dibuat, dan setiap perubahan status dicatat dalam audit.</p></div>
     {error&&<div className="error" style={{marginTop:15}}><AlertCircle size={17}/>{error}</div>}
     {success&&<div className="notice-banner" style={{borderRadius:9,marginTop:15}}><Check size={16}/>{success}</div>}
@@ -620,22 +655,23 @@ function AccountsPage({data, currentId}: {data:DataMap;currentId:string}) {
         <tbody>{filtered.map(r=><tr key={r.id}><td className="primary-cell">{r.profile?.full_name||'Profil belum dibuat'}<div style={{fontSize:10,color:'#8ca1a0',marginTop:4}}>{r.profile?.employee_code||'—'}</div></td>
           <td>{r.email}</td><td>{r.roles.length?r.roles.map((x,i)=><div key={i} style={{lineHeight:1.8}}>{roleLabels[x.role_code]||x.role_code}<span style={{display:'block',fontSize:10,color:'#8ca1a0'}}>{x.site_id?siteName(x.site_id):x.station_id?stationName(x.station_id):r.profile?.department_id?deptName(r.profile.department_id):'Akses global'}</span></div>):'Belum ada role'}</td>
           <td><span className={'state-tag '+(r.profile?.is_active?'on':'off')}><span className="state-dot"/>{r.profile?.is_active?'Aktif':'Nonaktif'}</span></td>
-          <td className="right">{!r.profile&&r.roles.length===0&&r.id!==currentId?<button className="small-action" disabled={Boolean(working)||busy} onClick={()=>openOrphanRepair(r)}>Lengkapi Profil</button>:!r.profile?<span style={{fontSize:11,color:'#9e6750'}}>Perlu pemeriksaan</span>:r.id!==currentId && !r.roles.some(x=>x.role_code==='APP_ADMIN')?<><button className="small-action" disabled={Boolean(working)} onClick={()=>void setActive(r)}>{working===r.id?'Memproses...':r.profile.is_active?'Nonaktifkan':'Aktifkan'}</button><button className="small-action" style={{color:'#b43a32',marginLeft:5}} disabled={Boolean(working)||!accountArchiveReady||busy} title={accountArchiveReady?'Hapus dari daftar (arsip audit)':'Pasang SQL arsip terlebih dahulu'} onClick={()=>void archiveEmployee(r)}>Hapus</button></>:<span style={{color:'#a2b3af'}}>—</span>}</td></tr>)}</tbody></table></div>
+          <td className="right">{!r.profile&&r.roles.length===0&&r.id!==currentId?<button className="small-action" disabled={Boolean(working)||busy} onClick={()=>openOrphanRepair(r)}>Lengkapi Profil</button>:!r.profile?<span style={{fontSize:11,color:'#9e6750'}}>Perlu pemeriksaan</span>:r.id!==currentId && !r.roles.some(x=>x.role_code==='APP_ADMIN')?<><button className="small-action" disabled={Boolean(working)||busy||r.roles.filter(x=>x.is_active).length!==1} title={r.roles.filter(x=>x.is_active).length!==1?'Akun dengan lebih dari satu atau tanpa role aktif memerlukan pemeriksaan':'Edit profil dan role'} onClick={()=>openAccountEdit(r)}>Edit</button> <button className="small-action" disabled={Boolean(working)} onClick={()=>void setActive(r)}>{working===r.id?'Memproses...':r.profile.is_active?'Nonaktifkan':'Aktifkan'}</button><button className="small-action" style={{color:'#b43a32',marginLeft:5}} disabled={Boolean(working)||!accountArchiveReady||busy} title={accountArchiveReady?'Hapus dari daftar (arsip audit)':'Pasang SQL arsip terlebih dahulu'} onClick={()=>void archiveEmployee(r)}>Hapus</button></>:<span style={{color:'#a2b3af'}}>—</span>}</td></tr>)}</tbody></table></div>
       :<EmptyText text={busy?'Sedang memuat pengguna...':'Belum ada akun atau tidak ada yang cocok pada halaman ini.'}/>}
       <div className="master-toolbar" style={{justifyContent:'flex-end'}}><button className="btn outline" disabled={page===1||busy} onClick={()=>setPage(p=>Math.max(1,p-1))}>Sebelumnya</button><span className="results-count">Halaman {page}</span><button className="btn outline" disabled={!hasMore||busy} onClick={()=>setPage(p=>p+1)}>Berikutnya</button></div>
     </div>
-    {showInvite&&<div className="modal-backdrop"><div className="modal" role="dialog" aria-modal="true" aria-label={repairTarget?'Lengkapi Profil Karyawan':'Tambah Karyawan'}>
-      <div className="modal-header"><div><div className="eyebrow">{repairTarget?'PERBAIKAN AKUN':'AKSES BARU'}</div><h2>{repairTarget?'Lengkapi Profil Karyawan':'Tambah Karyawan'}</h2></div><button className="icon-button" onClick={closeAccountForm} disabled={Boolean(working)} aria-label="Tutup"><X size={19}/></button></div>
+    {showInvite&&<div className="modal-backdrop"><div className="modal" role="dialog" aria-modal="true" aria-label={editTarget?'Edit Akun Karyawan':repairTarget?'Lengkapi Profil Karyawan':'Tambah Karyawan'}>
+      <div className="modal-header"><div><div className="eyebrow">{editTarget?'PERBARUI AKUN':repairTarget?'PERBAIKAN AKUN':'AKSES BARU'}</div><h2>{editTarget?'Edit Akun Karyawan':repairTarget?'Lengkapi Profil Karyawan':'Tambah Karyawan'}</h2></div><button className="icon-button" onClick={closeAccountForm} disabled={Boolean(working)} aria-label="Tutup"><X size={19}/></button></div>
       <form onSubmit={submitInvite}><div className="modal-body"><div className="form-grid">
         <label className="form-field"><span>Nama Lengkap *</span><input required value={form.full_name} onChange={e=>setForm(f=>({...f,full_name:e.target.value}))}/></label>
-        <label className="form-field"><span>Email {repairTarget?'(akun yang ada)':'*'}</span><input type="email" required disabled={Boolean(repairTarget)} value={form.email} onChange={e=>setForm(f=>({...f,email:e.target.value}))}/></label>
+        <label className="form-field"><span>Email {editTarget||repairTarget?'(tidak dapat diubah)':'*'}</span><input type="email" required disabled={Boolean(repairTarget||editTarget)} value={form.email} onChange={e=>setForm(f=>({...f,email:e.target.value}))}/></label>
         <label className="form-field"><span>Kode Karyawan</span><input value={form.employee_code} onChange={e=>setForm(f=>({...f,employee_code:e.target.value}))}/></label>
         <label className="form-field"><span>Role Awal *</span><select value={form.role_code} onChange={e=>setForm(f=>({...f,role_code:e.target.value,station_id:'',site_id:''}))}>{Object.entries(roleLabels).filter(([key])=>key!=='APP_ADMIN').map(([key,value])=><option key={key} value={key}>{value}</option>)}</select></label>
         <label className="form-field"><span>Site Karyawan {canSite?'*':''}</span><select value={form.site_id} required={canSite} onChange={e=>setForm(f=>({...f,site_id:e.target.value}))} disabled={canStation}><option value="">— Pilih Site —</option>{data.sites.filter(x=>x.is_active).map(s=><option key={String(s.id)} value={String(s.id)}>{String(s.name)}</option>)}</select></label>
         <label className="form-field"><span>Departemen</span><select value={form.department_id} onChange={e=>setForm(f=>({...f,department_id:e.target.value}))}><option value="">— Pilih Departemen —</option>{data.departments.filter(x=>x.is_active).map(d=><option key={String(d.id)} value={String(d.id)}>{String(d.name)}</option>)}</select></label>
         {canStation&&<label className="form-field wide"><span>Stasiun BBM Tugas *</span><select required value={form.station_id} onChange={e=>setForm(f=>({...f,station_id:e.target.value}))}><option value="">— Pilih Stasiun —</option>{data.fuel_stations.filter(x=>x.is_active).map(s=><option key={String(s.id)} value={String(s.id)}>{String(s.name)}</option>)}</select></label>}
-      </div><div className="info-note"><CircleHelp size={18}/><p>{repairTarget?'Akun Auth sudah ada. Form ini hanya melengkapi profil dan role pada akun yang sama, tanpa membuat email/akun baru. Pastikan data identitas benar.':'Email baru akan menerima undangan.  Email yang pernah diarsipkan dapat diaktifkan kembali untuk orang yang sama setelah konfirmasi. Gunakan nama dan kode karyawan lama; role dan lingkup dapat dipilih ulang. Atasan wajib dipetakan kembali. Password tidak disimpan oleh Administrator.'}</p></div></div>
-      <div className="modal-footer"><button type="button" className="btn outline" disabled={Boolean(working)} onClick={closeAccountForm}>Batal</button><button type="submit" className="btn primary" disabled={Boolean(working)}>{working?'Memproses...':repairTarget?'Simpan Profil & Role':'Simpan / Daftarkan'}<ArrowRight size={17}/></button></div></form>
+      </div><div className="info-note"><CircleHelp size={18}/><p>{editTarget?'Perubahan disimpan ke profil dan role akun yang sama. Email dan password tidak berubah. Jika role atau penempatan atasan berubah, pemetaan approval lama akan dinonaktifkan untuk ditinjau ulang.':repairTarget?'Akun Auth sudah ada. Form ini hanya melengkapi profil dan role pada akun yang sama, tanpa membuat email/akun baru. Pastikan data identitas benar.':'Email baru akan menerima undangan.  Email yang pernah diarsipkan dapat diaktifkan kembali untuk orang yang sama setelah konfirmasi. Gunakan nama dan kode karyawan lama; role dan lingkup dapat dipilih ulang. Atasan wajib dipetakan kembali. Password tidak disimpan oleh Administrator.'}</p></div></div>
+      {error&&<div className="error" role="alert" style={{margin:'0 20px 12px'}}><AlertCircle size={16}/>{error}</div>}
+      <div className="modal-footer"><button type="button" className="btn outline" disabled={Boolean(working)} onClick={closeAccountForm}>Batal</button><button type="submit" className="btn primary" disabled={Boolean(working)}>{working?'Memproses...':editTarget?'Simpan Perubahan':repairTarget?'Simpan Profil & Role':'Simpan / Daftarkan'}<ArrowRight size={17}/></button></div></form>
     </div></div>}
   </div>
 }
