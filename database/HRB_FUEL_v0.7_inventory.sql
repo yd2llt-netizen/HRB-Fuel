@@ -74,6 +74,10 @@ ALTER TABLE hrb_fuel_v06.stock_ledger
  DROP CONSTRAINT IF EXISTS stock_ledger_action_check;
 ALTER TABLE hrb_fuel_v06.stock_ledger
  DROP CONSTRAINT IF EXISTS ledger_action_delta;
+ALTER TABLE hrb_fuel_v06.stock_ledger
+ DROP CONSTRAINT IF EXISTS v07_ledger_action_allowed;
+ALTER TABLE hrb_fuel_v06.stock_ledger
+ DROP CONSTRAINT IF EXISTS v07_ledger_delta_valid;
 ALTER TABLE hrb_fuel_v06.stock_ledger ADD CONSTRAINT v07_ledger_action_allowed
  CHECK (action IN ('OPENING','FILL','RECEIPT','TRANSFER_OUT','TRANSFER_IN','OPNAME'));
 ALTER TABLE hrb_fuel_v06.stock_ledger ADD CONSTRAINT v07_ledger_delta_valid
@@ -374,7 +378,7 @@ BEGIN
  INSERT INTO hrb_fuel_v07.movements(
  id,kind,source_tank_id,destination_tank_id,liters,reference_no,note,actor_id
  ) VALUES(p_id,'OPNAME',NULL,o.tank_id,abs(adjustment),
-  'OPNAME-'||upper(left(replace(p_id::text,'-',''),20)),o.reason||' | Keputusan: '||clean_note,a);
+  'OPNAME-'||upper(left(replace(p_id::text,'-',''),20)),left(o.reason||' | Keputusan: '||clean_note,500),a);
  IF adjustment<>0 THEN
   UPDATE hrb_fuel_v06.tank_balances SET available_liters=o.physical_liters,updated_at=now()
   WHERE tank_id=o.tank_id;
