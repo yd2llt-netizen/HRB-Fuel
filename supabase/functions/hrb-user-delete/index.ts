@@ -9,7 +9,7 @@ const guid=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]
 
 Deno.serve(async req=>{
  const origin=req.headers.get('origin')||''
- const cors=allowedOrigin(origin)?{
+ const cors: Record<string,string>=allowedOrigin(origin)?{
   'Access-Control-Allow-Origin':origin,'Vary':'Origin',
   'Access-Control-Allow-Headers':'authorization,apikey,content-type,x-client-info',
   'Access-Control-Allow-Methods':'POST,OPTIONS',
