@@ -50,3 +50,5 @@
 .fuel-reversal-action{padding:7px 11px!important;min-height:34px!important;font-weight:700!important;color:#a44935!important;border-color:#ddaa99!important;background:#fff9f7!important;white-space:nowrap}
 .fuel-reversal-action:hover:not(:disabled){background:#ffede5!important;border-color:#b96b52!important}
 .fuel-reversed-tag{display:inline-flex;margin-top:6px;padding:3px 7px;font-size:10px;font-weight:700;color:#7c4e21;background:#fff1d6;border-radius:7px}
+
+.fuel-ledger-reason{font-size:10px;line-height:1.6;margin-top:5px;color:#7b4c3c;white-space:normal;overflow-wrap:anywhere}
