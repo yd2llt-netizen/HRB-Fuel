@@ -5,7 +5,7 @@ import { supabase, textValue, type DataMap } from './lib'
 export const signatureRoles=['DEPARTMENT_APPROVER','SITE_LOGISTICS_ADMIN','HEAD_LOGISTICS']
 type Signature={id:string;png_base64:string;created_at:string}
 type Assignment={site_id:string;approver_id:string;is_active:boolean;updated_at:string}
-type Candidate={id:string;profile:{full_name:string;employee_code:string|null;is_active:boolean;site_id:string|null}|null;roles:{role_code:string;is_active:boolean}[]}
+type Candidate={id:string;profile:{full_name:string;employee_code:string|null;is_active:boolean;site_id:string|null;archived_at?:string|null}|null;roles:{role_code:string;is_active:boolean;site_id?:string|null}[]}
 const msg=(e:unknown)=>e instanceof Error?e.message:typeof e==='object'&&e!==null&&'message' in e?String(e.message):String(e)
 
 async function normalizeImage(file:File):Promise<string>{
@@ -71,6 +71,25 @@ export function ApprovalAssignmentPage({data}:{data:DataMap}){
 
   const activeSites=data.sites.filter(s=>s.is_active===true)
   const candidates=people.filter(p=>p.profile?.is_active&&p.profile.site_id===site&&p.roles.some(r=>r.is_active&&r.role_code==='DEPARTMENT_APPROVER'))
+  const readiness=activeSites.map(s=>{
+    const siteId=String(s.id)
+    const mapping=rows.find(r=>r.site_id===siteId)
+    const target=people.find(p=>p.id===mapping?.approver_id)
+    const validApprover=Boolean(mapping?.is_active&&target?.profile?.is_active&&target.profile.site_id===siteId&&
+      target.roles.some(r=>r.is_active&&r.role_code==='DEPARTMENT_APPROVER'))
+    const candidates=people.filter(p=>p.profile?.is_active&&p.profile.site_id===siteId&&
+      p.roles.some(r=>r.is_active&&r.role_code==='DEPARTMENT_APPROVER'))
+    const siteAdmin=people.some(p=>p.profile?.is_active&&
+      p.roles.some(r=>r.is_active&&r.role_code==='SITE_LOGISTICS_ADMIN'&&r.site_id===siteId))
+    const head=people.some(p=>p.profile?.is_active&&p.roles.some(r=>r.is_active&&r.role_code==='HEAD_LOGISTICS'))
+    const stations=data.fuel_stations.filter(st=>st.is_active&&st.site_id===siteId).length
+    const detail=stations===0?'Belum ada stasiun aktif':
+      !mapping?.is_active?'Atasan Site belum dipetakan':
+      !validApprover?'Atasan dipetakan, tetapi akun/role/site perlu diperiksa':
+      !siteAdmin?'Admin Logistik Site belum aktif':
+      !head?'Kepala Logistik belum aktif':'Kandidat approval tersedia'
+    return {siteId,label:String(s.name),stations,validApprover,candidates:candidates.length,siteAdmin,head,detail,ready:stations>0&&validApprover&&siteAdmin&&head}
+  })
   const name=(list:DataMap['sites'],id:string)=>textValue(list.find(s=>s.id===id)||{},'name')||id
   async function save(e:FormEvent){
     e.preventDefault();const client=supabase
@@ -100,7 +119,23 @@ export function ApprovalAssignmentPage({data}:{data:DataMap}){
   return <div className="page-content">
     <div className="page-title"><div><div className="eyebrow">APPROVAL CONTROL</div><h1>Pemetaan Atasan Site</h1><p>Satu atasan utama per site pengisian BBM. Berlaku untuk seluruh departemen dan semua stasiun BBM yang berada di site tersebut.</p></div><button className="btn outline" disabled={busy} onClick={()=>void reload()}><RefreshCw size={16}/> Muat ulang</button></div>
     {error&&<div className="error" role="alert">{error}</div>}{notice&&<div className="notice-banner" role="status">{notice}</div>}
-    <div className="info-note"><ShieldCheck size={18}/><p>Pemetaan lama per departemen tidak dihapus tetapi tidak digunakan oleh alur persetujuan baru. Sebelum mulai pengajuan BBM, Administrator perlu menetapkan atasan untuk setiap site pengisian yang aktif.</p></div>
+    <div className="info-note"><ShieldCheck size={18}/><p>Pemetaan lama per departemen tidak digunakan untuk pengajuan baru. Pilih satu Atasan Site bagi tiap site pengisian. Tampilan kesiapan di bawah adalah pemeriksaan awal; validasi final tetap dilakukan di database saat Operator mengirim pengajuan.</p></div>
+    <div className="panel" style={{marginBottom:18}}>
+      <h3>Kesiapan Pengajuan per Site</h3>
+      <p className="approval-caption">Cek pemetaan Atasan Site, Admin Logistik Site, Kepala Logistik dan stasiun aktif sebelum Operator mengajukan BBM.</p>
+      <div className="approval-table"><table><thead><tr><th>Site pengisian</th><th>Stasiun</th><th>Atasan</th><th>Admin Site</th><th>Kepala Logistik</th><th>Status / Aksi</th></tr></thead><tbody>
+      {readiness.map(r=><tr key={r.siteId}>
+        <td>{r.label}</td>
+        <td>{r.stations} aktif</td>
+        <td>{r.validApprover?'Terpetakan':r.candidates?'Belum terpetakan ('+r.candidates+' kandidat)':'Belum ada kandidat'}</td>
+        <td>{r.siteAdmin?'Ada':'Belum ada'}</td>
+        <td>{r.head?'Ada':'Belum ada'}</td>
+        <td><span style={{fontSize:12,color:r.ready?'#0d7a6c':'#ad6428'}}>{loaded?r.detail:'Memuat...'}</span>{!r.validApprover&&
+          <button type="button" className="small-action" style={{marginLeft:8}} onClick={()=>{setSite(r.siteId);setPerson('')}}>Atur</button>}</td>
+      </tr>)}
+      </tbody></table></div>
+      <p className="approval-caption">Jika semua indikator tampak siap tetapi pengajuan tetap gagal, jalankan pemeriksaan SQL stasiun (lihat HRB_FUEL_v051_diagnosis_pengajuan.sql) untuk memastikan status arsip dan kesesuaian ID site.</p>
+    </div>
     <form onSubmit={save} className="panel approval-form"><h3>Atasan per lokasi site pengisian</h3>
       <div className="approval-fields">
         <label>Site pengisian BBM<select required value={site} onChange={e=>{setSite(e.target.value);setPerson('')}}><option value="">Pilih site pengisian</option>{activeSites.map(s=><option key={String(s.id)} value={String(s.id)}>{String(s.name)}</option>)}</select></label>
