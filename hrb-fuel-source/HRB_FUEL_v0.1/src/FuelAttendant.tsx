@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { CheckCircle2, ClipboardCheck, Fuel, RefreshCw, ShieldCheck, AlertTriangle } from 'lucide-react'
 import { supabase } from './lib'
+import { UnitQrScanner } from './UnitQrScanner'
 
 type Approval = {
  id:string; station_id:string; station_label:string; unit_label:string;
@@ -24,6 +25,9 @@ export function FuelAttendantPage({roles}:{roles:string[]}){
  const [page,setPage]=useState(0)
  const [activeFilter,setActiveFilter]=useState<'READY'|'EXPIRED'|'COMPLETED'>('READY')
  const [selected,setSelected]=useState<Approval|null>(null)
+ const [qrVerified,setQrVerified]=useState(false)
+ const [qrPending,setQrPending]=useState(false)
+ const [scanCycle,setScanCycle]=useState(0)
  const [tankId,setTankId]=useState('')
  const [actual,setActual]=useState('')
  const [note,setNote]=useState('')
@@ -55,13 +59,33 @@ export function FuelAttendantPage({roles}:{roles:string[]}){
  const shown=rows.filter(r=>r.status===activeFilter)
  const availableTanks=tanks.filter(t=>t.station_id===selected?.station_id&&t.initialized)
  const selectedTank=tanks.find(t=>t.id===tankId)
- const canSave=selected?.can_fill&&tankId&&selectedTank?.initialized&&
+ const canSave=qrVerified&&selected?.can_fill&&tankId&&selectedTank?.initialized&&
      Number(actual)>0&&Number(actual)<=Number(selected.approved_liters)&&
      Number(actual)<=Number(selectedTank?.available_liters??0)&&
      Number(actual)===Math.round(Number(actual)*100)/100
+ async function verifyQr(payload:string){
+  if(!supabase||!selected||qrPending)return
+  setQrPending(true);setError('');setSuccess('')
+  try{
+    const result=await supabase.rpc('hrb_v061_verify_unit',{
+      p_request:selected.id,p_version:selected.version,p_payload:payload.trim()
+    })
+    if(result.error){
+      if(result.error.code==='PGRST202')throw new Error('SQL verifikasi QR v0.6.1 belum terpasang. Administrator harus memasang HRB_FUEL_v0.6.1_QR_required.sql.')
+      throw result.error
+    }
+    if(result.data!==true)throw new Error('Verifikasi QR belum dikonfirmasi database.')
+    setQrVerified(true)
+    setSuccess('QR unit telah cocok dengan voucher dan stasiun pengisian. Verifikasi berlaku selama 15 menit untuk transaksi ini.')
+  }catch(e){
+    setQrVerified(false)
+    setScanCycle(i=>i+1)
+    setError('Scan tidak diterima: '+failText(e))
+  }finally{setQrPending(false)}
+ }
  async function complete(e:FormEvent){
   e.preventDefault()
-  if(!supabase||!canComplete||!selected||!canSave||sending)return
+  if(!supabase||!canComplete||!selected||!qrVerified||!canSave||sending)return
   if(!window.confirm('Konfirmasi solar aktual '+literText(Number(actual))+' dari tangki '+(selectedTank?.name||'')+' untuk '+selected.unit_label+'? Stok akan berkurang dan transaksi tidak dapat diulang.'))return
   setSending(true);setError('');setSuccess('')
   try{
@@ -71,19 +95,19 @@ export function FuelAttendantPage({roles}:{roles:string[]}){
    })
    if(res.error)throw res.error
    if(res.data!==true)throw new Error('Database belum mengonfirmasi realisasi pengisian')
-   setSelected(null);setActual('');setTankId('');setNote('')
+   setSelected(null);setActual('');setTankId('');setNote('');setQrVerified(false)
    setSuccess('Realisasi pengisian berhasil dicatat. Stok berkurang sesuai liter aktual dan voucher ditandai selesai.')
    await reload()
   }catch(e){setError(failText(e))}
   finally{setSending(false)}
  }
  return <div className="page-content">
-  <div className="page-title"><div><div className="eyebrow">FUEL OPERATIONS · V0.6</div>
+  <div className="page-title"><div><div className="eyebrow">FUEL OPERATIONS · V0.6.1</div>
    <h1>Antrean Pengisian BBM</h1>
    <p>Hanya pengajuan yang sudah disetujui Kepala Logistik. Petugas melihat antrean sesuai stasiun tugasnya.</p>
    </div><button className="btn outline" disabled={busy||sending} onClick={()=>void reload()}><RefreshCw size={16}/> Muat ulang</button>
   </div>
-  <div className="info-note"><ShieldCheck size={18}/><p>Persetujuan final berlaku 24 jam. Realisasi tidak boleh melebihi liter disetujui atau stok tersedia; setiap pengajuan hanya dapat diselesaikan satu kali. Saldo awal tangki harus diotorisasi Kepala Logistik.</p></div>
+  <div className="info-note"><ShieldCheck size={18}/><p>Scan QR Code unit yang terpasang pada kendaraan/mesin wajib dilakukan sebelum realisasi. Hasil scan diverifikasi di database dan berlaku 15 menit. Voucher harus Full Approve dan masih berlaku 24 jam, serta stok cukup.</p></div>
   {error&&<div className="error" role="alert"><AlertTriangle size={17}/>{error}</div>}
   {success&&<div className="notice-banner" role="status"><CheckCircle2 size={17}/>{success}</div>}
   <div className="panel" style={{marginTop:18}}>
@@ -107,8 +131,8 @@ export function FuelAttendantPage({roles}:{roles:string[]}){
      <div className="approval-caption">Keperluan: {r.purpose}</div>
      {r.status==='COMPLETED'&&<p><strong>Realisasi:</strong> {literText(Number(r.actual_liters))} · {dateText(r.completed_at)}</p>}
      {r.status==='READY'&&canComplete&&<button className="btn primary" style={{marginTop:12}}
-       disabled={!r.can_fill||sending||busy} onClick={()=>{setSelected(r);setTankId('');setActual('');setNote('');setError('')}}>
-      <Fuel size={16}/> Proses Pengisian
+       disabled={!r.can_fill||sending||busy} onClick={()=>{setSelected(r);setTankId('');setActual('');setNote('');setQrVerified(false);setScanCycle(v=>v+1);setError('');setSuccess('')}}>
+      <Fuel size={16}/> Scan QR Unit
      </button>}
     </div>)}
    </div>
@@ -122,8 +146,18 @@ export function FuelAttendantPage({roles}:{roles:string[]}){
      <button className="btn outline" disabled={busy||sending||rows.length<50} onClick={()=>setPage(p=>p+1)}>Berikutnya</button>
    </div>
   </div>
-  {selected&&<form className="panel approval-form" style={{marginTop:18}} onSubmit={complete}>
-    <h3>Realisasi Solar — {selected.unit_label}</h3>
+  {selected&&!qrVerified&&<div className="panel approval-form" style={{marginTop:18}}>
+    <h3>Langkah 1 — Scan QR Code Unit</h3>
+    <p>Unit voucher: <strong>{selected.unit_label}</strong> · Stasiun: <strong>{selected.station_label}</strong></p>
+    {qrPending?<p className="approval-caption">Memverifikasi QR pada database...</p>:
+     <UnitQrScanner key={selected.id+'-'+scanCycle} onDecoded={payload=>void verifyQr(payload)}/>}
+    <div style={{display:'flex',gap:9,marginTop:12}}>
+      <button type="button" className="btn outline" disabled={qrPending} onClick={()=>setSelected(null)}>Batal</button>
+    </div>
+   </div>}
+  {selected&&qrVerified&&<form className="panel approval-form" style={{marginTop:18}} onSubmit={complete}>
+    <h3>Langkah 2 — Realisasi Solar — {selected.unit_label}</h3>
+    <div className="info-note" style={{marginBottom:12}}><CheckCircle2 size={18}/><p>QR Code unit sudah diverifikasi. Jika lewat 15 menit, proses akan ditolak dan petugas harus scan ulang.</p></div>
     <p>Stasiun: <strong>{selected.station_label}</strong> · Persetujuan: <strong>{literText(Number(selected.approved_liters))}</strong></p>
     <div className="approval-fields">
       <label>Tangki Pengisian *
@@ -142,7 +176,7 @@ export function FuelAttendantPage({roles}:{roles:string[]}){
     {!availableTanks.length&&<div className="error">Tidak ada tangki yang telah memiliki saldo awal pada stasiun ini. Kepala Logistik harus menetapkan saldo awal tangki sebelum realisasi dapat dilakukan.</div>}
     <div style={{display:'flex',gap:9,flexWrap:'wrap',marginTop:12}}>
      <button className="btn primary" disabled={!canSave||sending||busy}><ClipboardCheck size={17}/>{sending?'Menyimpan...':'Selesaikan Pengisian'}</button>
-     <button type="button" className="btn outline" disabled={sending} onClick={()=>setSelected(null)}>Batal</button>
+     <button type="button" className="btn outline" disabled={sending} onClick={()=>{setSelected(null);setQrVerified(false)}}>Batal</button>
     </div>
    </form>}
  </div>
