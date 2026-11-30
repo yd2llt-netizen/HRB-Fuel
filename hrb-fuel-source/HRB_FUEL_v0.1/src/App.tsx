@@ -475,6 +475,8 @@ type AdminAccount = {
 function AccountsPage({data, currentId}: {data:DataMap;currentId:string}) {
   const [records,setRecords]=useState<AdminAccount[]>([])
   const [accountArchiveReady,setAccountArchiveReady]=useState(false)
+  const [archivedIds,setArchivedIds]=useState<string[]>([])
+  const [showArchived,setShowArchived]=useState(false)
   const [page,setPage]=useState(1)
   const [hasMore,setHasMore]=useState(false)
   const [busy,setBusy]=useState(false)
@@ -504,13 +506,15 @@ function AccountsPage({data, currentId}: {data:DataMap;currentId:string}) {
       if(result.error)throw new Error(result.error)
       const users=Array.isArray(result.users)?result.users:[]
       setAccountArchiveReady(false)
+      setArchivedIds([])
       const archived=await client.rpc('hrb_archived_employee_ids',{p_ids:users.map(x=>x.id)})
       if(archived.error){
         if(archived.error.code!=='PGRST202')throw archived.error
         setRecords(users)
       }else{
-        const ids=new Set(Array.isArray(archived.data)?archived.data:[])
-        setRecords(users.filter(x=>!ids.has(x.id)))
+        const ids=Array.isArray(archived.data)?archived.data.filter((x:unknown):x is string=>typeof x==='string'):[]
+        setArchivedIds(ids)
+        setRecords(users)
         setAccountArchiveReady(true)
       }
       setHasMore(Boolean(result.hasMore))
@@ -518,7 +522,8 @@ function AccountsPage({data, currentId}: {data:DataMap;currentId:string}) {
     finally{setBusy(false)}
   },[page])
   useEffect(()=>{void loadAccounts()},[loadAccounts])
-  const filtered=records.filter(r=>[r.email,r.profile?.full_name,r.profile?.employee_code,...r.roles.map(x=>x.role_code)].join(' ').toLowerCase().includes(query.toLowerCase()))
+  const archivedSet=new Set(archivedIds)
+  const filtered=records.filter(r=>(showArchived?archivedSet.has(r.id):!archivedSet.has(r.id)) && [r.email,r.profile?.full_name,r.profile?.employee_code,...r.roles.map(x=>x.role_code)].join(' ').toLowerCase().includes(query.toLowerCase()))
   function openOrphanRepair(row:AdminAccount){
     if(row.profile||row.roles.length||row.id===currentId)return
     setError('');setSuccess('');setRepairTarget(row)
@@ -703,16 +708,16 @@ function AccountsPage({data, currentId}: {data:DataMap;currentId:string}) {
   return <div className="page-content">
     <div className="page-title"><div><div className="eyebrow">ADMINISTRATOR PORTAL</div><h1>Manajemen Akun</h1><p>Kelola undangan akun dan status pengguna. Otorisasi diproses di server.</p></div>
       <button className="btn primary" onClick={()=>{setError('');setRepairTarget(null);setEditTarget(null);setForm({email:'',full_name:'',employee_code:'',role_code:'DRIVER_OPERATOR',site_id:'',department_id:'',station_id:''});setShowInvite(true)}}><Plus size={18}/>Tambah Karyawan</button></div>
-    <div className="info-note"><ShieldCheck size={18}/><p>Hanya Administrator dapat mengakses operasi akun. Arsipkan mempertahankan Auth dan histori. Hapus Permanen akan mencoba menghapus Supabase Auth serta data terkait hanya jika tidak memiliki histori, dengan audit dan konfirmasi email.</p></div>
+    <div className="info-note"><ShieldCheck size={18}/><p>Hanya Administrator dapat mengakses operasi akun. Gunakan <strong>Tampilkan Arsip</strong> untuk menemukan email yang belum hilang dari Supabase Auth. Hapus Permanen hanya boleh untuk akun tanpa histori dan memerlukan backend hrb-user-delete; jika masih ada relasi database, operasi akan ditolak.</p></div>
     {error&&<div className="error" style={{marginTop:15}}><AlertCircle size={17}/>{error}</div>}
     {success&&<div className="notice-banner" style={{borderRadius:9,marginTop:15}}><Check size={16}/>{success}</div>}
     <div className="panel master-panel" style={{marginTop:18}}>
-      <div className="master-toolbar"><div className="search-field"><Search size={18}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Cari akun pada halaman ini..."/></div><button className="btn outline" onClick={()=>void loadAccounts()} disabled={busy}><RefreshCw size={15}/>Muat Ulang</button><span className="results-count">{busy?'Memuat...':`${filtered.length} akun (hal. ${page})`}</span></div>
+      <div className="master-toolbar"><div className="search-field"><Search size={18}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Cari akun pada halaman ini..."/></div><button className="btn outline" onClick={()=>void loadAccounts()} disabled={busy}><RefreshCw size={15}/>Muat Ulang</button><button type="button" className="btn outline" disabled={busy||!accountArchiveReady} onClick={()=>{setShowArchived(v=>!v);setQuery('')}} title={accountArchiveReady?'Tampilkan akun yang sudah diarsipkan':'Fitur arsip belum siap'}>{showArchived?'Kembali ke Akun Aktif':'Tampilkan Arsip ('+archivedIds.length+')'}</button><span className="results-count">{busy?'Memuat...':`${filtered.length} akun (hal. ${page})`}</span></div>
       {filtered.length?<div className="table-scroll"><table className="data-table"><thead><tr><th>Karyawan</th><th>Email</th><th>Role & Lingkup</th><th>Status</th><th className="right">Aksi</th></tr></thead>
         <tbody>{filtered.map(r=><tr key={r.id}><td className="primary-cell">{r.profile?.full_name||'Profil belum dibuat'}<div style={{fontSize:10,color:'#8ca1a0',marginTop:4}}>{r.profile?.employee_code||'—'}</div></td>
           <td>{r.email}</td><td>{r.roles.length?r.roles.map((x,i)=><div key={i} style={{lineHeight:1.8}}>{roleLabels[x.role_code]||x.role_code}<span style={{display:'block',fontSize:10,color:'#8ca1a0'}}>{x.role_code==='HEAD_LOGISTICS'?'Akses global · seluruh site & departemen':x.role_code==='DEPARTMENT_APPROVER'?'Atasan Site · '+(r.profile?.site_id?siteName(r.profile.site_id):'Site belum ditentukan'):x.site_id?siteName(x.site_id):x.station_id?stationName(x.station_id):r.profile?.department_id?deptName(r.profile.department_id):'Akses global'}</span></div>):'Belum ada role'}</td>
-          <td><span className={'state-tag '+(r.profile?.is_active?'on':'off')}><span className="state-dot"/>{r.profile?.is_active?'Aktif':'Nonaktif'}</span></td>
-          <td className="right">{!r.profile&&r.roles.length===0&&r.id!==currentId?<><button className="small-action" disabled={Boolean(working)||busy} onClick={()=>openOrphanRepair(r)}>Lengkapi Profil</button> <button className="small-action" style={{color:'#b43a32'}} disabled={Boolean(working)||busy} onClick={()=>void deleteEmployeeAuth(r)}>Hapus Permanen</button></>:!r.profile?<span style={{fontSize:11,color:'#9e6750'}}>Perlu pemeriksaan</span>:r.id!==currentId && !r.roles.some(x=>x.role_code==='APP_ADMIN')?<><button className="small-action" disabled={Boolean(working)||busy||r.roles.filter(x=>x.is_active).length!==1} title={r.roles.filter(x=>x.is_active).length!==1?'Akun dengan lebih dari satu atau tanpa role aktif memerlukan pemeriksaan':'Edit profil dan role'} onClick={()=>openAccountEdit(r)}>Edit</button> <button className="small-action" disabled={Boolean(working)} onClick={()=>void setActive(r)}>{working===r.id?'Memproses...':r.profile.is_active?'Nonaktifkan':'Aktifkan'}</button><button className="small-action" style={{color:'#b43a32',marginLeft:5}} disabled={Boolean(working)||!accountArchiveReady||busy} title={accountArchiveReady?'Arsipkan akun, histori dan email Auth tetap disimpan':'Pasang SQL arsip terlebih dahulu'} onClick={()=>void archiveEmployee(r)}>Arsipkan</button> <button className="small-action" style={{color:'#b43a32'}} disabled={Boolean(working)||busy} title="Hapus permanen termasuk Supabase Authentication; hanya untuk akun tanpa histori" onClick={()=>void deleteEmployeeAuth(r)}>Hapus Permanen</button></>:<span style={{color:'#a2b3af'}}>—</span>}</td></tr>)}</tbody></table></div>
+          <td><span className={'state-tag '+(!archivedSet.has(r.id)&&r.profile?.is_active?'on':'off')}><span className="state-dot"/>{archivedSet.has(r.id)?'Terarsip':r.profile?.is_active?'Aktif':'Nonaktif'}</span></td>
+          <td className="right">{archivedSet.has(r.id)?<button className="small-action" style={{color:'#b43a32'}} disabled={Boolean(working)||busy} title="Hapus permanen akun arsip jika tanpa histori. Tidak menghapus bukti transaksi." onClick={()=>void deleteEmployeeAuth(r)}>Hapus Permanen</button>:!r.profile&&r.roles.length===0&&r.id!==currentId?<><button className="small-action" disabled={Boolean(working)||busy} onClick={()=>openOrphanRepair(r)}>Lengkapi Profil</button> <button className="small-action" style={{color:'#b43a32'}} disabled={Boolean(working)||busy} onClick={()=>void deleteEmployeeAuth(r)}>Hapus Permanen</button></>:!r.profile?<span style={{fontSize:11,color:'#9e6750'}}>Perlu pemeriksaan</span>:r.id!==currentId && !r.roles.some(x=>x.role_code==='APP_ADMIN')?<><button className="small-action" disabled={Boolean(working)||busy||r.roles.filter(x=>x.is_active).length!==1} title={r.roles.filter(x=>x.is_active).length!==1?'Akun dengan lebih dari satu atau tanpa role aktif memerlukan pemeriksaan':'Edit profil dan role'} onClick={()=>openAccountEdit(r)}>Edit</button> <button className="small-action" disabled={Boolean(working)} onClick={()=>void setActive(r)}>{working===r.id?'Memproses...':r.profile.is_active?'Nonaktifkan':'Aktifkan'}</button><button className="small-action" style={{color:'#b43a32',marginLeft:5}} disabled={Boolean(working)||!accountArchiveReady||busy} title={accountArchiveReady?'Arsipkan akun, histori dan email Auth tetap disimpan':'Pasang SQL arsip terlebih dahulu'} onClick={()=>void archiveEmployee(r)}>Arsipkan</button> <button className="small-action" style={{color:'#b43a32'}} disabled={Boolean(working)||busy} title="Hapus permanen termasuk Supabase Authentication; hanya untuk akun tanpa histori" onClick={()=>void deleteEmployeeAuth(r)}>Hapus Permanen</button></>:<span style={{color:'#a2b3af'}}>—</span>}</td></tr>)}</tbody></table></div>
       :<EmptyText text={busy?'Sedang memuat pengguna...':'Belum ada akun atau tidak ada yang cocok pada halaman ini.'}/>}
       <div className="master-toolbar" style={{justifyContent:'flex-end'}}><button className="btn outline" disabled={page===1||busy} onClick={()=>setPage(p=>Math.max(1,p-1))}>Sebelumnya</button><span className="results-count">Halaman {page}</span><button className="btn outline" disabled={!hasMore||busy} onClick={()=>setPage(p=>p+1)}>Berikutnya</button></div>
     </div>
