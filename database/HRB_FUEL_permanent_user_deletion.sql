@@ -73,6 +73,33 @@ BEGIN
    END IF;
  END LOOP;
 
+ -- Detect ALL declared foreign-key references, regardless of column naming.
+ -- This avoids silently cascading away business history with unusual column names.
+ FOR item IN
+  SELECT n.nspname AS schema_name,c.relname AS table_name,a.attname AS column_name
+  FROM pg_catalog.pg_constraint co
+  JOIN pg_catalog.pg_class c ON c.oid=co.conrelid
+  JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+  JOIN pg_catalog.pg_attribute a ON a.attrelid=c.oid AND a.attnum=co.conkey[1]
+  JOIN pg_catalog.pg_attribute parent_col ON parent_col.attrelid=co.confrelid AND parent_col.attnum=co.confkey[1]
+  WHERE co.contype='f'
+   AND co.confrelid IN ('auth.users'::regclass,'public.profiles'::regclass)
+   AND cardinality(co.conkey)=1 AND cardinality(co.confkey)=1
+   AND parent_col.attname='id'
+   AND n.nspname NOT IN ('auth','storage')
+   AND NOT (n.nspname='public' AND c.relname IN ('profiles','user_roles'))
+   AND NOT (n.nspname='public' AND c.relname='hrb_deleted_user_audit')
+ LOOP
+  EXECUTE format('SELECT EXISTS(SELECT 1 FROM %I.%I WHERE %I=$1 LIMIT 1)',
+    item.schema_name,item.table_name,item.column_name)
+    INTO has_link USING p_target;
+  IF has_link THEN
+   IF NOT (item.schema_name||'.'||item.table_name||'.'||item.column_name = ANY(blocks)) THEN
+     blocks:=array_append(blocks,item.schema_name||'.'||item.table_name||'.'||item.column_name);
+   END IF;
+  END IF;
+ END LOOP;
+
  -- Account rows may only be removed by the Auth API when DB FKs cascade safely.
  FOR item IN
   SELECT co.conname,n.nspname AS schema_name,c.relname AS table_name
