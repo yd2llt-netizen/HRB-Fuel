@@ -205,9 +205,15 @@ BEGIN
  SELECT * INTO t FROM public.fuel_tanks
   WHERE id=p_tank AND station_id=r.station_id AND is_active FOR SHARE;
  IF NOT FOUND THEN RAISE EXCEPTION 'Tangki tidak aktif atau bukan milik stasiun pengisian'; END IF;
- IF NOT EXISTS(SELECT 1 FROM public.fuel_stations
-  WHERE id=r.station_id AND is_active AND site_id=r.filling_site_id) THEN
-  RAISE EXCEPTION 'Stasiun pengisian tidak aktif / berubah';
+ IF NOT EXISTS(SELECT 1 FROM public.fuel_stations st
+  JOIN public.sites si ON si.id=st.site_id
+  WHERE st.id=r.station_id AND st.is_active
+    AND si.is_active AND st.site_id=r.filling_site_id) THEN
+  RAISE EXCEPTION 'Stasiun atau site pengisian tidak aktif / berubah';
+ END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.units u
+  WHERE u.id=r.unit_id AND u.is_active AND u.archived_at IS NULL) THEN
+  RAISE EXCEPTION 'Unit sudah tidak aktif; pengisian harus ditunda';
  END IF;
  SELECT available_liters INTO available
  FROM hrb_fuel_v06.tank_balances WHERE tank_id=p_tank FOR UPDATE;
