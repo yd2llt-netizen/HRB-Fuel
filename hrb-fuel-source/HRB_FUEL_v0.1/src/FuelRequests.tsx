@@ -7,6 +7,13 @@ type RequestRow={id:string;version:number;revision:number;unit_label:string;stat
 const stages:Record<string,string>={REQUEST:'Pengajuan',DEPT:'Atasan Site Pengisian',SITE:'Admin Logistik Site',HEAD:'Kepala Logistik',APPROVED:'Disetujui final',REJECTED:'Ditolak'}
 const actions:Record<string,string>={SUBMIT:'Mengajukan',APPROVE:'Menyetujui',REJECT:'Menolak',CORRECT:'Koreksi liter'}
 const fmt=(e:unknown)=>e&&typeof e==='object'&&'message' in e?String(e.message):String(e)
+const explainSubmitError=(e:unknown)=>{
+ const message=fmt(e)
+ if(message.includes('Belum ada Atasan Site aktif'))return 'Site pengisian belum memiliki pemetaan Atasan Site yang valid. Administrator: buka Persetujuan → Pemetaan Atasan Site, pilih site stasiun pengisian, tetapkan atasan aktif, lalu simpan. Akun atasan yang aktif saja belum cukup.'
+ if(message.includes('Belum ada Admin Logistik Site'))return 'Site pengisian belum memiliki Admin Logistik Site yang aktif. Administrator perlu mengaktifkan akun dengan role Admin Logistik Site pada site pengisian ini.'
+ if(message.includes('Belum ada Kepala Logistik aktif'))return 'Belum ada akun Kepala Logistik aktif. Administrator perlu mengaktifkan satu akun HEAD_LOGISTICS agar pengajuan bisa diteruskan ke tahap final.'
+ return message
+}
 const date=(s:string)=>new Date(s).toLocaleString('id-ID',{timeZone:'Asia/Makassar'})+' WITA'
 export function FuelRequestPage({data,roles}:{data:DataMap;roles:string[]}){
  const [rows,setRows]=useState<RequestRow[]>([])
@@ -31,7 +38,7 @@ export function FuelRequestPage({data,roles}:{data:DataMap;roles:string[]}){
    e.preventDefault();const c=supabase;if(!c||!ready||working||!units.some(u=>u.id===unit))return
    setWorking(true);setError('');setNotice('')
    try{const res=await c.rpc('hrb_v05_submit',{p_id:requestId,p_unit:unit,p_station:station,p_liters:Number(liters),p_purpose:purpose});if(res.error)throw res.error;setNotice('Pengajuan berhasil dikirim ke Atasan Site Pengisian.');setPurpose('');setLiters('');setUnit('');setRequestId(crypto.randomUUID());if(page===0)await reload();else setPage(0)}
-   catch(e){setError(fmt(e))}
+   catch(e){setError(explainSubmitError(e))}
    finally{setWorking(false)}
  }
  async function decide(r:RequestRow,action:string){
@@ -45,8 +52,8 @@ export function FuelRequestPage({data,roles}:{data:DataMap;roles:string[]}){
    finally{setWorking(false)}
  }
  return <div className="page-content">
- <div className="page-title"><div><div className="eyebrow">FUEL WORKFLOW · V0.5</div><h1>Pengajuan & Approval BBM</h1><p>Pengajuan lintas site, validasi berjenjang, dan histori persetujuan.</p></div><button className="btn outline" disabled={busy||working} onClick={()=>void reload()}><RefreshCw size={16}/> Muat ulang</button></div>
- <div className="info-note"><ClipboardList size={18}/><p>Atasan pemilik unit → Logistik site pengisian → Kepala Logistik. Belum memproses stok atau menerbitkan voucher siap pakai.</p></div>
+ <div className="page-title"><div><div className="eyebrow">FUEL WORKFLOW · V0.5.1</div><h1>Pengajuan & Approval BBM</h1><p>Pengajuan lintas site, validasi berjenjang, dan histori persetujuan.</p></div><button className="btn outline" disabled={busy||working} onClick={()=>void reload()}><RefreshCw size={16}/> Muat ulang</button></div>
+ <div className="info-note"><ClipboardList size={18}/><p>Atasan Site Pengisian → Admin Logistik Site Pengisian → Kepala Logistik. Site approval mengikuti stasiun pengisian, bukan departemen pemilik unit. Belum memproses stok atau menerbitkan voucher siap pakai.</p></div>
  {error&&<div className="error" role="alert">{error}</div>}{notice&&<div className="notice-banner" role="status">{notice}</div>}
  {roles.includes('DRIVER_OPERATOR')&&<form className="panel approval-form" onSubmit={submit} style={{marginTop:18}}><h3>Pengajuan baru</h3><div className="approval-fields">
  <label>Cari unit<input value={unitSearch} onChange={e=>{setUnitSearch(e.target.value);setUnit('')}} placeholder="Kode unit / nomor polisi"/></label>
