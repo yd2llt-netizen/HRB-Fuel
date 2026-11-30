@@ -60,6 +60,7 @@ export function FuelRequestPage({data,roles,userId}:{data:DataMap;roles:string[]
    finally{setBusy(false)}
  },[page,isDriver])
  useEffect(()=>{void reload()},[reload])
+ useEffect(()=>{setMeterStart('')},[unit])
  useEffect(()=>{
   let live=true
   setMeterState(null);setMeterStateError('')
