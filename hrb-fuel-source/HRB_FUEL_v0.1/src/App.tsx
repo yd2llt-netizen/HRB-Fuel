@@ -251,6 +251,8 @@ function EmptyText({text}:{text:string}){return <div className="empty"><Database
 
 function MasterPage({table,data,roles,onReload,loadError,loading,archiveReady}: {table:TableKey; data:DataMap; roles:string[];onReload:()=>Promise<void>;loadError:string;loading:boolean;archiveReady:boolean}) {
   const [query,setQuery]=useState('')
+  const [unitTypeFilter,setUnitTypeFilter]=useState('')
+  const [unitStep,setUnitStep]=useState(0)
   const [siteFilter,setSiteFilter]=useState('')
   const [locationFilter,setLocationFilter]=useState('')
   const [showImport,setShowImport]=useState(false)
@@ -269,6 +271,8 @@ function MasterPage({table,data,roles,onReload,loadError,loading,archiveReady}: 
   const writing = canWrite(roles,table)
   const qrAllowed = table==='units' && roles.some(r=>['APP_ADMIN','CENTRAL_LOGISTICS_ADMIN','HEAD_LOGISTICS'].includes(r))
   const rows = data[table]
+  const pageSize=table==='units'?10:50
+  const unitKinds=[{value:'',label:'Semua'},{value:'LV',label:'Light Vehicle'},{value:'HEAVY_EQUIPMENT',label:'Alat Berat'},{value:'GENSET',label:'Genset'},{value:'OTHER',label:'Lainnya'}]
   const findDisplay = useCallback((ref:TableKey,id:unknown) => {
     const r=data[ref].find(x=>x.id===id)
     if (!r) return id==null?'—':String(id).slice(0,8)
@@ -277,13 +281,13 @@ function MasterPage({table,data,roles,onReload,loadError,loading,archiveReady}: 
   const filtered = useMemo(() => rows.filter(row => {
     const vals=listingColumns[table].map(k=>[row[k],k.endsWith('_id') ? findDisplay(k==='site_id'?'sites':k==='department_id'?'departments':'fuel_stations',row[k]):''].join(' ')).join(' ')
     const match=vals.toLowerCase().includes(query.toLowerCase())
-    return match && (table!=='units'||(!siteFilter||row.site_id===siteFilter)&&(!deptFilter||row.department_id===deptFilter)&&(!locationFilter||row.current_location===locationFilter))
-  }), [rows,query,table,siteFilter,deptFilter,locationFilter,findDisplay])
-  useEffect(()=>setPage(1),[query,siteFilter,deptFilter,locationFilter,table])
-  const totalPages=Math.max(1,Math.ceil(filtered.length/50))
+    return match && (table!=='units'||(!siteFilter||row.site_id===siteFilter)&&(!deptFilter||row.department_id===deptFilter)&&(!locationFilter||row.current_location===locationFilter)&&(!unitTypeFilter||row.unit_type===unitTypeFilter))
+  }), [rows,query,table,siteFilter,deptFilter,locationFilter,unitTypeFilter,findDisplay])
+  useEffect(()=>setPage(1),[query,siteFilter,deptFilter,locationFilter,unitTypeFilter,table])
+  const totalPages=Math.max(1,Math.ceil(filtered.length/pageSize))
   const currentPage=Math.min(page,totalPages)
   function openModal(r?:DataRow) {
-    const editable=Boolean(r); setEditing(editable); setModal(r||{}); setFormError('')
+    const editable=Boolean(r); setEditing(editable); setModal(r||{}); setFormError('');setUnitStep(0)
     const initial:Record<string,string|boolean>={}
     for(const f of fieldSets[table]){
       const orig=r?.[f.name]
@@ -379,20 +383,43 @@ function MasterPage({table,data,roles,onReload,loadError,loading,archiveReady}: 
     return row[key]==null?'—':String(row[key])
   }
   function refOptions(ref:TableKey) {return data[ref].map(row=>({value:String(row.id),label: textValue(row,'name')+(textValue(row,'code')?` (${textValue(row,'code')})`:'')}))}
-  return <div className="page-content">
-    <div className="page-title"><div><div className="eyebrow">MASTER DATA</div><h1>{names[table]}</h1><p>{descriptions[table]}</p></div>
+  return <div className={'page-content '+(table==='units'?'v06-units-page':'')}>
+    <div className={'page-title '+(table==='units'?'v06-unit-hero':'')}><div><div className="eyebrow">MASTER DATA</div><h1>{names[table]}</h1><p>{descriptions[table]}</p></div>
     {writing&& <div className="tool-actions">{importable(table)&&<button className="btn outline" disabled={loading||!!loadError} title={loadError?"Muat ulang master data terlebih dahulu":"Import Excel"} onClick={()=>setShowImport(true)}>Import Excel</button>}<button className="btn primary" onClick={()=>openModal()}><Plus size={18}/>Tambah Data</button></div>}</div>
+    {table==='units'&&<div className="v06-unit-summary">
+      <div className="v06-unit-stat"><div className="v06-unit-stat-icon"><CarFront size={22}/></div><div><span className="v06-stat-title">Total Unit</span><strong>{rows.length}</strong></div></div>
+      <div className="v06-unit-stat"><div className="v06-unit-stat-icon"><Check size={22}/></div><div><span className="v06-stat-title">Unit Aktif</span><strong>{rows.filter(r=>r.is_active===true).length}</strong></div></div>
+      <div className="v06-unit-stat"><div className="v06-unit-stat-icon"><AlertCircle size={22}/></div><div><span className="v06-stat-title">Unit Nonaktif</span><strong>{rows.filter(r=>r.is_active!==true).length}</strong></div></div>
+      <div className="v06-unit-stat"><div className="v06-unit-stat-icon"><Building2 size={22}/></div><div><span className="v06-stat-title">Total Departemen</span><strong>{data.departments.length}</strong></div></div>
+    </div>}
     {loadError&&<div className="error" role="alert">{loadError}</div>}
     {archiveError&&<div className="error" role="alert">{archiveError}</div>}{archiveMessage&&<div className="info-note" role="status">{archiveMessage}</div>}{canArchive&&!archiveReady&&<div className="info-note">Fitur hapus menunggu pemasangan SQL arsip.</div>}
-    <div className="panel master-panel">
+    <div className={'panel master-panel '+(table==='units'?'v06-unit-master-panel':'')}>
       <div className="master-toolbar"><div className="search-field"><Search size={18}/><input aria-label="Cari master data" placeholder="Cari data master..." value={query} onChange={e=>setQuery(e.target.value)}/></div>
         {table==='units'&&<><select value={siteFilter} onChange={e=>setSiteFilter(e.target.value)} aria-label="Filter site"><option value="">Semua Site</option>{data.sites.map(s=><option key={String(s.id)} value={String(s.id)}>{String(s.name)}</option>)}</select>
           <select value={deptFilter} onChange={e=>setDeptFilter(e.target.value)} aria-label="Filter departemen"><option value="">Semua Departemen</option>{data.departments.map(d=><option key={String(d.id)} value={String(d.id)}>{String(d.name)}</option>)}</select><select aria-label="Filter lokasi unit" value={locationFilter} onChange={e=>setLocationFilter(e.target.value)}><option value="">Semua Lokasi</option>{Array.from(new Set(data.units.map(r=>textValue(r,"current_location")).filter(Boolean))).sort().map(l=><option key={l} value={l}>{l}</option>)}</select></>}
         <span className="results-count">{filtered.length} data</span></div>
-      {filtered.length ? <div className="table-scroll"><table className="data-table"><thead><tr>{listingColumns[table].map(k=><th key={k}>{pretty(k)}</th>)}{(writing||qrAllowed)&&<th className="right">Aksi</th>}</tr></thead>
-      <tbody>{filtered.slice((currentPage-1)*50,currentPage*50).map((row,i)=><tr key={String(row.id||`${row.site_id}-${row.department_id}-${i}`)}>{listingColumns[table].map((key,j)=><td key={key} className={j===0?'primary-cell':''}>{display(row,key)}</td>)}{(writing||qrAllowed)&&<td className="right">{qrAllowed&&row.id!=null&&<button className="small-action qr-action" onClick={()=>setQrRow(row)}>QR Label</button>}{writing&&<button className="small-action" onClick={()=>openModal(row)}>Edit <ArrowUpRight size={14}/></button>}{canArchive&&<button className="small-action" style={{color:'#b43a32',marginLeft:5}} disabled={!archiveReady||!!archiveBusy||loading} title="Hapus dari daftar (arsip audit)" onClick={()=>void archiveUnit(row)}>{archiveBusy===String(row.id)?'Memproses...':'Hapus'}</button>}</td>}</tr>)}</tbody></table></div> : <EmptyText text={rows.length?'Tidak ada data yang sesuai filter.':'Belum ada data. Gunakan Tambah Data untuk memulai.'}/>}
+      {table==='units'&&<div className="v06-unit-type-filter" aria-label="Filter jenis unit">{unitKinds.map(kind=><button key={kind.value} className={'v06-type-chip '+(unitTypeFilter===kind.value?'active':'')} onClick={()=>setUnitTypeFilter(kind.value)}>{kind.label}<span>{kind.value?rows.filter(r=>r.unit_type===kind.value).length:rows.length}</span></button>)}</div>}
+      {filtered.length ? <div className={'table-scroll '+(table==='units'?'v06-unit-table-scroll':'')}><table className="data-table"><thead><tr>{listingColumns[table].map(k=><th key={k}>{pretty(k)}</th>)}{(writing||qrAllowed)&&<th className="right">Aksi</th>}</tr></thead>
+      <tbody>{filtered.slice((currentPage-1)*pageSize,currentPage*pageSize).map((row,i)=><tr key={String(row.id||`${row.site_id}-${row.department_id}-${i}`)}>{listingColumns[table].map((key,j)=><td key={key} className={j===0?'primary-cell':''}>{display(row,key)}</td>)}{(writing||qrAllowed)&&<td className="right">{qrAllowed&&row.id!=null&&<button className="small-action qr-action" onClick={()=>setQrRow(row)}>QR Label</button>}{writing&&<button className="small-action" onClick={()=>openModal(row)}>Edit <ArrowUpRight size={14}/></button>}{canArchive&&<button className="small-action" style={{color:'#b43a32',marginLeft:5}} disabled={!archiveReady||!!archiveBusy||loading} title="Hapus dari daftar (arsip audit)" onClick={()=>void archiveUnit(row)}>{archiveBusy===String(row.id)?'Memproses...':'Hapus'}</button>}</td>}</tr>)}</tbody></table></div> : <EmptyText text={rows.length?'Tidak ada data yang sesuai filter.':'Belum ada data. Gunakan Tambah Data untuk memulai.'}/>}
+      {table==='units'&&filtered.length>0&&<div className="v06-mobile-unit-list">
+        {filtered.slice((currentPage-1)*pageSize,currentPage*pageSize).map(row=><article className="v06-mobile-unit-card" key={String(row.id)}>
+          <div className={'v06-mobile-unit-type '+(row.unit_type==='HEAVY_EQUIPMENT'?'heavy':row.unit_type==='GENSET'?'genset':row.unit_type==='OTHER'?'other':'')}>{row.unit_type==='HEAVY_EQUIPMENT'?'HE':row.unit_type==='GENSET'?'GS':row.unit_type==='OTHER'?'OT':'LV'}</div>
+          <div className="v06-mobile-unit-content">
+            <div className="v06-mobile-unit-head"><strong>{textValue(row,'unit_code')}</strong><span className={'state-tag '+(row.is_active?'on':'off')}><span className="state-dot"/>{row.is_active?'Aktif':'Nonaktif'}</span></div>
+            <div className="v06-mobile-unit-plate">{textValue(row,'registration_plate')||textValue(row,'unit_number')||'Tanpa nomor polisi'}</div>
+            <div className="v06-mobile-unit-meta">{findDisplay('departments',row.department_id)} · {findDisplay('sites',row.site_id)}</div>
+            <div className="v06-mobile-unit-meta">{textValue(row,'current_location')||'Lokasi belum diisi'}</div>
+            {(writing||qrAllowed)&&<div className="v06-mobile-unit-actions">
+              {qrAllowed&&<button className="small-action qr-action" onClick={()=>setQrRow(row)}>QR Label</button>}
+              {writing&&<button className="small-action" onClick={()=>openModal(row)}>Edit <ArrowUpRight size={13}/></button>}
+              {canArchive&&<button className="small-action" style={{color:'#b43a32'}} disabled={!archiveReady||!!archiveBusy||loading} onClick={()=>void archiveUnit(row)}>{archiveBusy===String(row.id)?'Memproses...':'Hapus'}</button>}
+            </div>}
+          </div>
+        </article>)}
+      </div>}
     </div>
-    {filtered.length>50&&<div className="tool-pagination"><button className="btn outline" disabled={currentPage===1} onClick={()=>setPage(currentPage-1)}>Sebelumnya</button><span>Halaman {currentPage} / {totalPages}</span><button className="btn outline" disabled={currentPage===totalPages} onClick={()=>setPage(currentPage+1)}>Berikutnya</button></div>}
+    {filtered.length>pageSize&&<div className="tool-pagination"><button className="btn outline" disabled={currentPage===1} onClick={()=>setPage(currentPage-1)}>Sebelumnya</button><span>Halaman {currentPage} / {totalPages}</span><button className="btn outline" disabled={currentPage===totalPages} onClick={()=>setPage(currentPage+1)}>Berikutnya</button></div>}
     {showImport&&writing&&importable(table)&&<ImportDialog table={table} data={data} onClose={()=>setShowImport(false)} onReload={onReload}/>}
     {qrRow&&qrAllowed&&<QrDialog row={qrRow} onClose={()=>setQrRow(null)}/>}
     <div className="info-note"><ShieldCheck size={18}/><p>{writing?'Perubahan Anda dikendalikan oleh RLS dan tercatat pada audit master data.':'Akun Anda hanya memiliki akses baca pada modul ini.'} Saldo tangki, token QR, dan histori transaksi tidak dapat diedit melalui Master Data.</p></div>
