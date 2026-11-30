@@ -3,7 +3,7 @@ import { RefreshCw, ClipboardList } from 'lucide-react'
 import { supabase, type DataMap } from './lib'
 
 type EventRow={actor:string;stage:string;action:string;revision:number;liters:number;note:string;created_at:string}
-type RequestRow={id:string;version:number;revision:number;unit_label:string;station_label:string;requester_name:string;requester_profile_name?:string|null;requester_employee_code?:string|null;requester_id:string;purpose:string;requested_liters:number;current_liters:number;status:string;created_at:string;expires_at:string|null;can_act:boolean;can_cancel?:boolean;events:EventRow[];workflow_version:number;meter_type:string|null;meter_start:number|null;meter_end:number|null;meter_ended_at:string|null}
+type RequestRow={id:string;unit_id:string;version:number;revision:number;unit_label:string;station_label:string;requester_name:string;requester_profile_name?:string|null;requester_employee_code?:string|null;requester_id:string;purpose:string;requested_liters:number;current_liters:number;status:string;created_at:string;expires_at:string|null;can_act:boolean;can_cancel?:boolean;events:EventRow[];workflow_version:number;meter_type:string|null;meter_start:number|null;meter_end:number|null;meter_ended_at:string|null}
 type UnitMeterState={blocked:boolean;message:string;last_meter_end:number|null}
 type OpenMeterRow={request_id:string;unit_id:string;unit_label:string;station_label:string;meter_type:string;meter_start:number;completed_at:string;actual_liters:number}
 const stages:Record<string,string>={REQUEST:'Pengajuan',DEPT:'Atasan/Kepala Site',SITE:'Admin Logistik Site',HEAD:'Kepala Logistik',APPROVED:'Disetujui final',REJECTED:'Ditolak',CANCELLED:'Dibatalkan',FILL:'Realisasi Pengisian BBM'}
