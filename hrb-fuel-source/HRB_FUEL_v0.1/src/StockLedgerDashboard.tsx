@@ -10,6 +10,8 @@ type TankChoice = {
 }
 type StockMovement = {
  ledger_id:number; occurred_at:string; action:string; delta_liters:number
+ movement_id:string|null; can_reverse:boolean; is_reversed:boolean
+ reversal_reason:string|null; reversed_at:string|null
  balance_before:number; balance_after:number; request_id:string|null
  site_id:string; site_name:string; tank_id:string; tank_code:string; tank_name:string
  station_name:string; unit_id:string|null; unit_label:string|null
@@ -22,16 +24,18 @@ type StockMovement = {
 type Summary = {
  transaction_count:number; fill_count:number; opening_liters:number
  receipt_liters:number; fill_liters:number; transfer_in_liters:number
- transfer_out_liters:number; opname_net_liters:number
+ transfer_out_liters:number; opname_net_liters:number; reversal_in_liters:number; reversal_out_liters:number
+ reversal_count:number; net_ledger_delta_liters:number
 }
 type Report = {
  tanks:TankChoice[]; transactions:StockMovement[]
  summary:Summary; current_balance_liters:number
 }
-type Action = ''|'OPENING'|'RECEIPT'|'FILL'|'TRANSFER_OUT'|'TRANSFER_IN'|'OPNAME'
+type Action = ''|'OPENING'|'RECEIPT'|'FILL'|'TRANSFER_OUT'|'TRANSFER_IN'|'OPNAME'|'REVERSAL_OUT'|'REVERSAL_IN'
 const actionNames:Record<string,string>={
  OPENING:'Saldo awal',RECEIPT:'Penerimaan solar',FILL:'Pengisian ke unit',
- TRANSFER_OUT:'Transfer keluar',TRANSFER_IN:'Transfer masuk',OPNAME:'Penyesuaian opname'
+ TRANSFER_OUT:'Transfer keluar',TRANSFER_IN:'Transfer masuk',OPNAME:'Penyesuaian opname',
+ REVERSAL_OUT:'Reversal keluar',REVERSAL_IN:'Reversal masuk'
 }
 const fmt=(n:number|null|undefined)=>Number(n??0).toLocaleString('id-ID',{maximumFractionDigits:2})
 const dateWita=(s:string)=>new Date(s).toLocaleString('id-ID',{
@@ -65,6 +69,10 @@ export function StockLedgerDashboard({mode='full'}:{mode?:'home'|'full'}){
  const [loading,setLoading]=useState(true)
  const [error,setError]=useState('')
  const [refreshToken,setRefreshToken]=useState(0)
+ const [reverseTarget,setReverseTarget]=useState<StockMovement|null>(null)
+ const [reverseReason,setReverseReason]=useState('')
+ const [reversing,setReversing]=useState(false)
+ const [reversalNotice,setReversalNotice]=useState('')
  const requestSeq=useRef(0)
  const pageSize=25
 
@@ -108,6 +116,30 @@ export function StockLedgerDashboard({mode='full'}:{mode?:'home'|'full'}){
  const updateFrom=(value:string)=>{setFrom(value);setPage(0)}
  const updateTo=(value:string)=>{setTo(value);setPage(0)}
  const updateAction=(value:Action)=>{setAction(value);setPage(0)}
+ async function submitReversal(){
+  const client=supabase
+  const target=reverseTarget
+  const reason=reverseReason.trim()
+  if(!client||!target||!target.movement_id||target.can_reverse!==true||reversing)return
+  if(reason.length<5||reason.length>500){setError('Alasan reversal wajib berisi 5–500 karakter.');return}
+  if(!window.confirm('Konfirmasi reversal '+(actionNames[target.action]||target.action)+' '+fmt(Math.abs(target.delta_liters))+' L? Sistem akan mencatat mutasi pembalik tanpa menghapus transaksi asli.'))return
+  setReversing(true);setError('');setReversalNotice('')
+  try{
+   const result=await client.rpc('hrb_v0731_reverse_movement',{
+    p_movement:target.movement_id,p_reason:reason
+   })
+   if(result.error)throw result.error
+   if(result.data!==true)throw new Error('Server tidak mengonfirmasi reversal')
+   setReverseTarget(null);setReverseReason('')
+   setReversalNotice('Reversal tercatat dalam audit. Saldo tangki diperbarui; transaksi asli tetap tersedia.')
+   setPage(0)
+   setRefreshToken(n=>n+1)
+  }catch(e){
+   setError(errorCode(e)==='PGRST202'
+    ?'SQL HRB_FUEL_v0.7.3.1_reversal.sql belum aktif di Supabase.'
+    :'Reversal belum dapat dipastikan: '+errorMessage(e)+'. Muat ulang dan cek ledger sebelum mencoba kembali.')
+  }finally{setReversing(false)}
+ }
  return <section className={'fuel-ledger-dashboard '+(mode==='home'?'fuel-ledger-home':'')}>
   <div className="fuel-ledger-heading">
    <div>
@@ -119,6 +151,7 @@ export function StockLedgerDashboard({mode='full'}:{mode?:'home'|'full'}){
     onClick={()=>setRefreshToken(n=>n+1)}><RefreshCw size={16}/> Muat ulang</button>
   </div>
   {error&&<div className="error" role="alert"><AlertCircle size={17}/>{error}</div>}
+  {reversalNotice&&<div className="notice-banner" role="status">{reversalNotice}</div>}
   <div className="fuel-ledger-filters" aria-label="Filter laporan stok">
    <label>Site pengisian
     <select value={site} disabled={loading&&!report} onChange={e=>updateSite(e.target.value)}>
@@ -173,6 +206,11 @@ export function StockLedgerDashboard({mode='full'}:{mode?:'home'|'full'}){
      <strong>{fmt(summary?.opname_net_liters)} <small>L</small></strong><small>Angka bisa negatif</small>
     </article>
     <article className="fuel-ledger-metric">
+     <span>Reversal tercatat</span>
+     <strong>{fmt(summary?.reversal_count)}</strong>
+     <small>Keluar {fmt(summary?.reversal_out_liters)} L · Masuk {fmt(summary?.reversal_in_liters)} L</small>
+    </article>
+    <article className="fuel-ledger-metric">
      <span>Total baris mutasi</span>
      <strong>{fmt(summary?.transaction_count)}</strong><small>Termasuk saldo awal & dua sisi transfer</small>
     </article>
@@ -186,11 +224,15 @@ export function StockLedgerDashboard({mode='full'}:{mode?:'home'|'full'}){
      <thead><tr>
       <th>Waktu</th><th>Jenis</th><th>Site / Tangki</th><th>Unit / Nomor Polisi</th>
       <th>Nama Driver</th><th>Masuk</th><th>Keluar</th>
-      <th>Saldo Sebelum</th><th>Saldo Sesudah</th><th>Petugas / Referensi</th>
+      <th>Saldo Sebelum</th><th>Saldo Sesudah</th><th>Petugas / Referensi</th><th>Aksi</th>
      </tr></thead>
      <tbody>{rows.map(r=><tr key={r.ledger_id}>
       <td>{dateWita(r.occurred_at)}</td>
-      <td><span className={'fuel-ledger-pill '+(r.delta_liters<0?'out':'in')}>{actionNames[r.action]||r.action}</span></td>
+      <td>
+       <span className={'fuel-ledger-pill '+(r.delta_liters<0?'out':'in')}>{actionNames[r.action]||r.action}</span>
+       {r.is_reversed&&['RECEIPT','TRANSFER_OUT','TRANSFER_IN'].includes(r.action)&&
+        <div className="fuel-reversed-tag">Direversal</div>}
+      </td>
       <td><strong>{r.site_name}</strong><div className="approval-caption">{r.tank_name} · {r.tank_code}</div></td>
       <td>{r.action==='FILL'
        ?<><strong>{r.unit_code||r.unit_label||'Unit tidak tersedia'}</strong>
@@ -210,6 +252,15 @@ export function StockLedgerDashboard({mode='full'}:{mode?:'home'|'full'}){
         :r.description||'—'
        )}</div>
       </td>
+      <td>
+       {r.can_reverse===true&&r.movement_id
+        ?<button type="button" className="btn outline fuel-reversal-action"
+           onClick={()=>{setError('');setReverseTarget(r);setReverseReason('');setReversalNotice('')}}
+           disabled={reversing}>Reversal</button>
+        :r.is_reversed&&['RECEIPT','TRANSFER_OUT','TRANSFER_IN'].includes(r.action)
+         ?<span className="approval-caption" title={r.reversal_reason||''}>Sudah direversal</span>
+         :<span className="approval-caption">—</span>}
+      </td>
      </tr>)}</tbody>
     </table>
    </div>
@@ -222,7 +273,32 @@ export function StockLedgerDashboard({mode='full'}:{mode?:'home'|'full'}){
      <button type="button" className="btn outline" disabled={(page+1)*pageSize>=pageCount} onClick={()=>setPage(p=>p+1)}>Berikutnya</button>
     </div>
    </div>
+   <p className="fuel-ledger-disclaimer">Pembatalan penerimaan dan transfer yang sudah diposting dilakukan melalui tombol Reversal (Kepala Logistik/Admin Logistik Site sesuai site). Transaksi FILL, saldo awal, dan stock opname tidak dapat direversal lewat fitur ini.</p>
    <p className="fuel-ledger-disclaimer">Saldo sebelum/sesudah diambil dari setiap baris ledger tangki. Pemindahan solar antar dua tangki menghasilkan dua baris mutasi, bukan pengisian kendaraan. Semua angka berdasarkan transaksi aktual, tidak mengubah saldo.</p>
   </>}
+ {reverseTarget&&<div className="modal-backdrop" role="presentation">
+   <div className="modal" role="dialog" aria-modal="true" aria-labelledby="reversal-heading">
+    <div className="modal-header">
+     <div><div className="eyebrow">HRB FUEL · AUDIT PERSEDIAAN</div><h2 id="reversal-heading">Reversal Transaksi Solar</h2></div>
+     <button type="button" className="btn outline" disabled={reversing} onClick={()=>{setReverseTarget(null);setReverseReason('');setError('')}}>Tutup</button>
+    </div>
+    <form onSubmit={e=>{e.preventDefault();void submitReversal()}}>
+     <div className="modal-body">
+      <p><strong>{actionNames[reverseTarget.action]||reverseTarget.action}</strong> · {reverseTarget.site_name} / {reverseTarget.tank_name}</p>
+      <p>{fmt(Math.abs(reverseTarget.delta_liters))} L · Referensi: {reverseTarget.reference_no||'—'}</p>
+      <div className="info-note"><AlertCircle size={18}/><p>Reversal membuat mutasi balik dan jejak audit, tidak menghapus histori. Diblokir jika stok tujuan tidak mencukupi, tangki asal melewati kapasitas, ada opname tertunda, atau transaksi sudah pernah direversal. Tidak berlaku untuk BBM yang sudah diisi ke kendaraan.</p></div>
+      <label className="form-field" style={{display:'grid',gap:8,marginTop:16}}>
+       Alasan reversal (wajib, 5–500 karakter)
+       <textarea rows={4} required minLength={5} maxLength={500} disabled={reversing} value={reverseReason} onChange={e=>setReverseReason(e.target.value)} placeholder="Contoh: Duplikasi pencatatan nomor DO, dengan bukti dari supplier..."/>
+      </label>
+      {error&&<div role="alert" className="error">{error}</div>}
+     </div>
+     <div className="modal-footer">
+      <button type="button" className="btn outline" disabled={reversing} onClick={()=>{setReverseTarget(null);setReverseReason('');setError('')}}>Kembali</button>
+      <button type="submit" className="btn primary" disabled={reversing||reverseReason.trim().length<5||reverseReason.trim().length>500}>{reversing?'Memproses...':'Konfirmasi Reversal'}</button>
+     </div>
+    </form>
+   </div>
+  </div>}
  </section>
 }
