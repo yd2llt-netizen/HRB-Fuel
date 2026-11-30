@@ -7,6 +7,7 @@ BEGIN
  IF to_regclass('hrb_fuel_v06.fulfillments') IS NULL
     OR to_regclass('hrb_fuel_v06.stock_ledger') IS NULL
     OR to_regclass('hrb_fuel_v05.requests') IS NULL
+    OR to_regclass('hrb_fuel_v06.scan_verifications') IS NULL
     OR to_regprocedure('hrb_fuel_v05.actor()') IS NULL
     OR to_regprocedure('hrb_fuel_v06.complete(uuid,integer,uuid,numeric,text)') IS NULL
  THEN RAISE EXCEPTION 'Pasang HRB_FUEL_v0.6_attendant.sql dan v0.6.1_QR_required.sql terlebih dahulu'; END IF;
@@ -65,6 +66,7 @@ BEGIN
   'stock_delta',l.delta_liters,
   'ledger_id',l.id,
   'note',f.note,
+  'scan_verified_at',sv.verified_at,
   'approval_history',
      COALESCE(
        (SELECT jsonb_agg(jsonb_build_object(
@@ -81,8 +83,11 @@ BEGIN
  FROM hrb_fuel_v06.fulfillments f
  JOIN hrb_fuel_v06.stock_ledger l ON l.request_id=f.request_id
   AND l.tank_id=f.tank_id AND l.action='FILL'
+  AND l.delta_liters=-f.actual_liters
  JOIN public.fuel_tanks t ON t.id=f.tank_id
  LEFT JOIN public.profiles p ON p.id=f.attendant_id
+ LEFT JOIN hrb_fuel_v06.scan_verifications sv
+   ON sv.request_id=f.request_id AND sv.attendant_id=f.attendant_id
  WHERE f.request_id=p_request;
 
  -- No receipt for an unfulfilled voucher, even when approved.
