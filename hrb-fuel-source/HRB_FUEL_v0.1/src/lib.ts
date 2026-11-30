@@ -36,7 +36,7 @@ export const safeColumns: Record<TableKey, string> = {
 export const roleLabels: Record<string, string> = {
   APP_ADMIN: 'Administrator Aplikasi', HEAD_LOGISTICS: 'Kepala Logistik', CENTRAL_LOGISTICS_ADMIN: 'Admin Logistik Pusat',
   SITE_LOGISTICS_ADMIN: 'Admin Logistik Site', DRIVER_OPERATOR: 'Driver / Operator',
-  FUEL_ATTENDANT: 'Petugas Pengisian BBM', DEPARTMENT_APPROVER: 'Atasan Departemen'
+  FUEL_ATTENDANT: 'Petugas Pengisian BBM', DEPARTMENT_APPROVER: 'Atasan Site Pengisian'
 }
 
 export const canWrite = (roles: string[], table: TableKey) => roles.includes('APP_ADMIN') || (roles.includes('HEAD_LOGISTICS') && ['fuel_stations','fuel_tanks','units'].includes(table))
