@@ -108,7 +108,7 @@ export function RoleHome({
    })}
   </div>
   {role==='DRIVER_OPERATOR'&&<div className="info-note" style={{marginTop:22}}>
-    <ClipboardCheck size={18}/><p>Fitur KM/HM Awal dan Akhir serta kewajiban menutup penggunaan unit akan masuk ke tahap v0.7.2 setelah perubahan alur approval dan migrasi data diuji.</p>
+    <ClipboardCheck size={18}/><p>Pengajuan baru wajib KM/HM Awal. Setelah solar direalisasikan, buka Pengajuan & Persetujuan dan catat KM/HM Akhir agar unit dapat diajukan kembali.</p>
   </div>}
  </div>
 }
