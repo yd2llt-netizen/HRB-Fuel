@@ -1,0 +1,23 @@
+name: HRB FUEL - Supabase Edge Function Typecheck
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'supabase/functions/**'
+      - '.github/workflows/hrb-fuel-edge-check.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/functions/**'
+      - '.github/workflows/hrb-fuel-edge-check.yml'
+jobs:
+  deno-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Typecheck HRB FUEL deletion function
+        run: deno check supabase/functions/hrb-user-delete/index.ts
