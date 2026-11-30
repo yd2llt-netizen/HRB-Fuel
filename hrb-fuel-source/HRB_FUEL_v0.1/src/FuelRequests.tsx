@@ -3,8 +3,13 @@ import { RefreshCw, ClipboardList } from 'lucide-react'
 import { supabase, type DataMap } from './lib'
 
 type EventRow={actor:string;stage:string;action:string;revision:number;liters:number;note:string;created_at:string}
-type RequestRow={id:string;version:number;revision:number;unit_label:string;station_label:string;requester_name:string;requester_profile_name?:string|null;requester_employee_code?:string|null;requester_id:string;purpose:string;requested_liters:number;current_liters:number;status:string;created_at:string;expires_at:string|null;can_act:boolean;events:EventRow[]}
-const stages:Record<string,string>={REQUEST:'Pengajuan',DEPT:'Atasan Site Pengisian',SITE:'Admin Logistik Site',HEAD:'Kepala Logistik',APPROVED:'Disetujui final',REJECTED:'Ditolak',FILL:'Realisasi Pengisian BBM'}
+type RequestRow={id:string;version:number;revision:number;unit_label:string;station_label:string;requester_name:string;requester_profile_name?:string|null;requester_employee_code?:string|null;requester_id:string;purpose:string;requested_liters:number;current_liters:number;status:string;created_at:string;expires_at:string|null;can_act:boolean;events:EventRow[];workflow_version:number;meter_type:string|null;meter_start:number|null;meter_end:number|null;meter_ended_at:string|null}
+type UnitMeterState={blocked:boolean;message:string;last_meter_end:number|null}
+type OpenMeterRow={request_id:string;unit_id:string;unit_label:string;station_label:string;meter_type:string;meter_start:number;completed_at:string;actual_liters:number}
+const stages:Record<string,string>={REQUEST:'Pengajuan',DEPT:'Atasan/Kepala Site',SITE:'Admin Logistik Site',HEAD:'Kepala Logistik',APPROVED:'Disetujui final',REJECTED:'Ditolak',FILL:'Realisasi Pengisian BBM'}
+const stageLabel=(r:RequestRow)=>stages[r.status]||r.status
+const literValue=(v:number)=>Number(v).toLocaleString('id-ID',{maximumFractionDigits:2})
+const meterInputValid=(v:string)=>v.trim()!==''&&Number.isFinite(Number(v))&&Number(v)>=0&&Number(v)<1000000000000&&Number(v)===Math.round(Number(v)*100)/100
 const actions:Record<string,string>={SUBMIT:'Mengajukan',APPROVE:'Menyetujui',REJECT:'Menolak',CORRECT:'Koreksi liter',COMPLETE:'Selesai pengisian'}
 const fmt=(e:unknown)=>e&&typeof e==='object'&&'message' in e?String(e.message):String(e)
 const explainSubmitError=(e:unknown)=>{
@@ -18,34 +23,104 @@ const date=(s:string)=>new Date(s).toLocaleString('id-ID',{timeZone:'Asia/Makass
 const driverFullName=(r:RequestRow)=>r.requester_profile_name?.trim()||r.requester_name?.trim()||'Nama driver belum diisi'
 const driverIdentity=(r:RequestRow)=>r.requester_employee_code?.trim()||r.requester_id?.slice(0,8).toUpperCase()||'—'
 const genericDriverName=(name:string)=>['DRIVER','OPERATOR','DRIVER / OPERATOR','PETUGAS','USER'].includes(name.trim().toUpperCase())
-export function FuelRequestPage({data,roles}:{data:DataMap;roles:string[]}){
+export function FuelRequestPage({data,roles,userId}:{data:DataMap;roles:string[];userId:string}){
  const [rows,setRows]=useState<RequestRow[]>([])
  const [page,setPage]=useState(0),[busy,setBusy]=useState(false),[ready,setReady]=useState(false)
  const [error,setError]=useState(''),[notice,setNotice]=useState(''),[search,setSearch]=useState('')
  const [unitSearch,setUnitSearch]=useState(''),[site,setSite]=useState(''),[dept,setDept]=useState(''),[location,setLocation]=useState('')
  const [unit,setUnit]=useState(''),[station,setStation]=useState(''),[liters,setLiters]=useState(''),[purpose,setPurpose]=useState('')
+ const [meterStart,setMeterStart]=useState('')
+ const [meterState,setMeterState]=useState<UnitMeterState|null>(null)
+ const [meterStateError,setMeterStateError]=useState('')
+ const [meterChecking,setMeterChecking]=useState(false)
+ const [openMeters,setOpenMeters]=useState<OpenMeterRow[]>([])
+ const [endInputs,setEndInputs]=useState<Record<string,string>>({})
+ const isDriver=roles.includes('DRIVER_OPERATOR')
  const [requestId,setRequestId]=useState(()=>crypto.randomUUID())
  const [detail,setDetail]=useState(''),[note,setNote]=useState(''),[correction,setCorrection]=useState('')
  const [working,setWorking]=useState(false)
  const reload=useCallback(async()=>{
    const c=supabase;if(!c)return
    setBusy(true);setReady(false);setError('')
-   try{const res=await c.rpc('hrb_v05_list',{p_offset:page*50});if(res.error)throw res.error;if(!Array.isArray(res.data))throw new Error('Respons pengajuan tidak valid');setRows(res.data as RequestRow[]);setReady(true)}
-   catch(e){setRows([]);const code=e&&typeof e==='object'&&'code' in e?String(e.code):'';setError(code==='PGRST202'?'Database v0.5 belum dipasang. Hubungi Administrator untuk menjalankan SQL HRB_FUEL_v0.5_requests.sql.':'Modul pengajuan belum siap atau tidak dapat diakses: '+fmt(e))}
+   try{
+    const [res,meters]=await Promise.all([
+      c.rpc('hrb_v05_list',{p_offset:page*50}),
+      isDriver?c.rpc('hrb_v072_my_open_meters'):Promise.resolve(null)
+    ])
+    if(res.error)throw res.error
+    if(!Array.isArray(res.data))throw new Error('Respons pengajuan tidak valid')
+    if(meters){
+      if(meters.error)throw meters.error
+      if(!Array.isArray(meters.data))throw new Error('Daftar KM/HM yang belum ditutup tidak valid')
+      setOpenMeters(meters.data as OpenMeterRow[])
+    }else setOpenMeters([])
+    setRows(res.data as RequestRow[]);setReady(true)
+   }
+   catch(e){setRows([]);setOpenMeters([]);const code=e&&typeof e==='object'&&'code' in e?String(e.code):'';setError(code==='PGRST202'?'SQL HRB FUEL v0.7.2 belum dipasang di Supabase atau skema API belum dimuat ulang. Hubungi Administrator.':'Modul pengajuan belum siap: '+fmt(e))}
    finally{setBusy(false)}
- },[page])
+ },[page,isDriver])
  useEffect(()=>{void reload()},[reload])
+ useEffect(()=>{
+  let live=true
+  setMeterState(null);setMeterStateError('')
+  if(!isDriver||!unit){setMeterChecking(false);return}
+  const client=supabase
+  if(!client)return
+  setMeterChecking(true)
+  void client.rpc('hrb_v072_unit_state',{p_unit:unit}).then(result=>{
+   if(!live)return
+   if(result.error)throw result.error
+   if(!result.data||typeof result.data!=='object'||typeof result.data.blocked!=='boolean')
+     throw new Error('Status KM/HM unit belum tersedia')
+   setMeterState(result.data as UnitMeterState)
+  }).catch(e=>{if(live)setMeterStateError('Status meter unit tidak dapat diperiksa: '+fmt(e))})
+   .finally(()=>{if(live)setMeterChecking(false)})
+  return()=>{live=false}
+ },[isDriver,unit])
  const units=data.units.filter(u=>u.is_active===true&&(!site||u.site_id===site)&&(!dept||u.department_id===dept)&&(!location||u.current_location===location)&&[u.unit_code,u.registration_plate,u.unit_number].join(' ').toLowerCase().includes(unitSearch.toLowerCase()))
- const filtered=rows.filter(r=>[r.id,r.unit_label,r.station_label,driverFullName(r),r.requester_employee_code,r.requester_name,stages[r.status]].join(' ').toLowerCase().includes(search.toLowerCase()))
+ const selectedUnit=data.units.find(u=>u.id===unit)
+ const selectedMeterType=String(selectedUnit?.meter_type||'').toUpperCase()
+ const meterSupported=['KM','HM'].includes(selectedMeterType)
+ const canSubmitMeter=!!meterState&&!meterState.blocked&&!meterChecking&&!meterStateError&&meterSupported&&meterInputValid(meterStart)
+ const canCloseMeter=(v:string)=>meterInputValid(v)
+ async function closeMeter(row:OpenMeterRow){
+  const client=supabase,v=endInputs[row.request_id]||''
+  if(!client||working||!canCloseMeter(v))return
+  if(Number(v)<Number(row.meter_start)){setError('KM/HM Akhir tidak boleh lebih kecil daripada KM/HM Awal.');return}
+  if(!window.confirm('Simpan '+row.meter_type+' Akhir '+literValue(Number(v))+' untuk '+row.unit_label+'? Nilai hanya dapat dicatat sekali.'))return
+  setWorking(true);setError('');setNotice('')
+  try{
+   const res=await client.rpc('hrb_v072_close_meter',{p_request:row.request_id,p_meter_end:Number(v)})
+   if(res.error)throw res.error
+   if(res.data!==true)throw new Error('Database belum mengonfirmasi KM/HM Akhir')
+   setEndInputs(old=>{const next={...old};delete next[row.request_id];return next})
+   setNotice(row.meter_type+' Akhir berhasil dicatat. Silakan pilih ulang unit untuk memeriksa pengajuan berikutnya.')
+   if(unit===row.unit_id)setUnit('')
+   await reload()
+  }catch(e){setError('KM/HM Akhir belum dapat dipastikan: '+fmt(e)+'. Periksa riwayat sebelum mengirim ulang.')}
+  finally{setWorking(false)}
+ }
+ const filtered=rows.filter(r=>[r.id,r.unit_label,r.station_label,driverFullName(r),r.requester_employee_code,r.requester_name,stageLabel(r)].join(' ').toLowerCase().includes(search.toLowerCase()))
  const canDecideInWorkspace=(r:RequestRow)=>Boolean(r.can_act&&(
    (r.status==='DEPT'&&roles.includes('DEPARTMENT_APPROVER'))||
    (r.status==='SITE'&&roles.includes('SITE_LOGISTICS_ADMIN'))||
    (r.status==='HEAD'&&roles.includes('HEAD_LOGISTICS'))
  ))
  async function submit(e:FormEvent){
-   e.preventDefault();const c=supabase;if(!c||!ready||working||!units.some(u=>u.id===unit))return
+   e.preventDefault();const c=supabase;if(!c||!ready||working||!units.some(u=>u.id===unit)||!canSubmitMeter)return
    setWorking(true);setError('');setNotice('')
-   try{const res=await c.rpc('hrb_v05_submit',{p_id:requestId,p_unit:unit,p_station:station,p_liters:Number(liters),p_purpose:purpose});if(res.error)throw res.error;setNotice('Pengajuan berhasil dikirim ke Atasan Site Pengisian.');setPurpose('');setLiters('');setUnit('');setRequestId(crypto.randomUUID());if(page===0)await reload();else setPage(0)}
+   try{
+    const res=await c.rpc('hrb_v072_submit',{
+     p_id:requestId,p_unit:unit,p_station:station,p_liters:Number(liters),
+     p_purpose:purpose,p_meter_type:selectedMeterType,p_meter_start:Number(meterStart)
+    })
+    if(res.error)throw res.error
+    if(res.data!==requestId)throw new Error('ID pengajuan belum dikonfirmasi database')
+    setNotice('Pengajuan berhasil dikirim ke Admin Logistik Site sebagai pemeriksa pertama.')
+    setPurpose('');setLiters('');setUnit('');setMeterStart('')
+    setRequestId(crypto.randomUUID())
+    if(page===0)await reload();else setPage(0)
+   }
    catch(e){setError(explainSubmitError(e))}
    finally{setWorking(false)}
  }
@@ -53,17 +128,34 @@ export function FuelRequestPage({data,roles}:{data:DataMap;roles:string[]}){
    const c=supabase;if(!c||!ready||working||!canDecideInWorkspace(r))return
    if(action!=='APPROVE'&&note.trim().length<3){setError('Isi alasan terlebih dahulu.');return}
    if(action==='CORRECT'&&(!correction||Number(correction)<=0||Number(correction)===Number(r.current_liters))){setError('Isi jumlah liter koreksi yang berbeda dan lebih besar dari nol.');return}
-   if(!window.confirm(action==='APPROVE'?'Setujui '+r.current_liters+' liter pada tahap '+stages[r.status]+' menggunakan tanda tangan tersimpan?':action==='CORRECT'?'Kirim koreksi ke Atasan Site Pengisian untuk persetujuan ulang?':'Tolak pengajuan ini?'))return
+   if(!window.confirm(action==='APPROVE'?'Setujui '+r.current_liters+' liter pada tahap '+stageLabel(r)+' menggunakan tanda tangan tersimpan?':action==='CORRECT'?(r.workflow_version===2?'Catat koreksi dan ulangi validasi Admin Logistik Site?':'Kirim koreksi ke Atasan Site untuk persetujuan ulang?'):'Tolak pengajuan ini?'))return
    setWorking(true);setError('');setNotice('')
    try{const res=await c.rpc('hrb_v05_decide',{p_id:r.id,p_version:r.version,p_action:action,p_liters:action==='CORRECT'?Number(correction):null,p_note:note});if(res.error)throw res.error;setNotice('Keputusan berhasil disimpan.');setNote('');setCorrection('');await reload()}
    catch(e){setError(fmt(e))}
    finally{setWorking(false)}
  }
  return <div className="page-content">
- <div className="page-title"><div><div className="eyebrow">FUEL WORKFLOW · V0.7.1</div><h1>Pengajuan & Approval BBM</h1><p>Pengajuan lintas site, validasi berjenjang, dan histori persetujuan.</p></div><button className="btn outline" disabled={busy||working} onClick={()=>void reload()}><RefreshCw size={16}/> Muat ulang</button></div>
- <div className="info-note"><ClipboardList size={18}/><p>Alur approval saat ini: Atasan Site → Admin Logistik Site → Kepala Logistik. Urutan baru (Admin Site → Kepala Site → Kepala Logistik) bersama KM/HM mulai diterapkan di v0.7.2. Nama driver diambil dari profil karyawan, bukan label role.</p></div>
+ <div className="page-title"><div><div className="eyebrow">FUEL WORKFLOW · V0.7.2</div><h1>Pengajuan & Approval BBM</h1><p>Pengajuan lintas site, validasi berjenjang, dan histori persetujuan.</p></div><button className="btn outline" disabled={busy||working} onClick={()=>void reload()}><RefreshCw size={16}/> Muat ulang</button></div>
+ <div className="info-note"><ClipboardList size={18}/><p>Pengajuan baru: <strong>Admin Logistik Site → Atasan/Kepala Site → Kepala Logistik</strong>. Pengajuan lama tetap mengikuti urutan awalnya. KM/HM Awal wajib pada pengajuan baru; setelah pengisian direalisasikan, driver wajib menutup penggunaan unit dengan KM/HM Akhir.</p></div>
  {error&&<div className="error" role="alert">{error}</div>}{notice&&<div className="notice-banner" role="status">{notice}</div>}
- {roles.includes('DRIVER_OPERATOR')&&<form className="panel approval-form" onSubmit={submit} style={{marginTop:18}}><h3>Pengajuan baru</h3><div className="approval-fields">
+ {isDriver&&openMeters.length>0&&<section className="panel approval-form" style={{marginTop:18}}>
+  <h3>Wajib Diisi — KM/HM Akhir Penggunaan Sebelumnya</h3>
+  <p className="approval-caption">Unit dengan penggunaan BBM yang telah direalisasikan belum dapat diajukan kembali sebelum driver mencatat meter akhir. Data yang disimpan tidak dapat ditimpa.</p>
+  {openMeters.map(m=><div key={m.request_id} className="info-note" style={{display:'grid',gap:10,marginBottom:10}}>
+   <strong>{m.unit_label} · {m.station_label} · Pengisian {date(m.completed_at)}</strong>
+   <span>{m.meter_type} Awal: {literValue(m.meter_start)} · BBM Aktual: {literValue(m.actual_liters)} L</span>
+   <div style={{display:'flex',alignItems:'end',gap:10,flexWrap:'wrap'}}>
+    <label style={{display:'grid',gap:5}}>{m.meter_type} Akhir *
+     <input aria-label={m.meter_type+' Akhir '+m.unit_label} type="number" min={m.meter_start} step="0.01"
+      value={endInputs[m.request_id]||''}
+      onChange={e=>setEndInputs(old=>({...old,[m.request_id]:e.target.value}))}/>
+    </label>
+    <button type="button" className="btn primary" disabled={working||!canCloseMeter(endInputs[m.request_id]||'')||Number(endInputs[m.request_id])<Number(m.meter_start)}
+     onClick={()=>void closeMeter(m)}>Simpan {m.meter_type} Akhir</button>
+   </div>
+  </div>)}
+ </section>}
+ {isDriver&&<form className="panel approval-form" onSubmit={submit} style={{marginTop:18}}><h3>Pengajuan baru</h3><div className="approval-fields">
  <label>Cari unit<input value={unitSearch} onChange={e=>{setUnitSearch(e.target.value);setUnit('')}} placeholder="Kode unit / nomor polisi"/></label>
  <label>Site unit<select value={site} onChange={e=>{setSite(e.target.value);setUnit('')}}><option value="">Semua site</option>{data.sites.filter(s=>s.is_active).map(s=><option key={String(s.id)} value={String(s.id)}>{String(s.name)}</option>)}</select></label>
  <label>Departemen<select value={dept} onChange={e=>{setDept(e.target.value);setUnit('')}}><option value="">Semua departemen</option>{data.departments.filter(d=>d.is_active).map(d=><option key={String(d.id)} value={String(d.id)}>{String(d.name)}</option>)}</select></label>
@@ -72,22 +164,34 @@ export function FuelRequestPage({data,roles}:{data:DataMap;roles:string[]}){
  <label>Stasiun pengisian<select required value={station} onChange={e=>setStation(e.target.value)}><option value="">Pilih stasiun</option>{data.fuel_stations.filter(s=>s.is_active).map(s=><option key={String(s.id)} value={String(s.id)}>{String(s.name)}</option>)}</select></label>
  <label>Jumlah liter<input type="number" min="0.01" max="100000" step="0.01" required value={liters} onChange={e=>setLiters(e.target.value)}/></label>
  <label>Keperluan<input required minLength={3} maxLength={500} value={purpose} onChange={e=>setPurpose(e.target.value)}/></label>
- </div><button className="btn primary" disabled={!ready||busy||working||!unit||!station}>Kirim Pengajuan</button></form>}
+ <label>{meterSupported?selectedMeterType:'KM/HM'} Awal * (sesuai meter unit)
+  <input required type="number" min="0" max="999999999999.99" step="0.01"
+   disabled={!unit||!meterSupported} value={meterStart}
+   onChange={e=>setMeterStart(e.target.value)} placeholder="Baca angka aktual pada meter kendaraan/mesin"/>
+ </label>
+ </div>
+ {unit&&<div className="approval-caption">
+   {meterChecking?'Memeriksa penggunaan sebelumnya...':meterStateError||(!meterSupported?'Jenis meter unit tidak tersedia/valid; periksa Master Unit.':meterState?.blocked?meterState.message:'Unit siap diajukan jika KM/HM Awal diisi sesuai angka fisik.')}
+   {meterState?.last_meter_end!=null&&<div>{selectedMeterType} Akhir terakhir: <strong>{literValue(meterState.last_meter_end)}</strong></div>}
+ </div>}
+ <button className="btn primary" disabled={!ready||busy||working||!unit||!station||!canSubmitMeter}>Kirim Pengajuan</button></form>}
  <div className="panel master-panel" style={{marginTop:18}}><div className="master-toolbar"><input aria-label="Cari pengajuan" placeholder="Cari unit, status, pemohon" value={search} onChange={e=>setSearch(e.target.value)}/><span className="results-count">{filtered.length} pengajuan pada halaman ini</span></div>
  <div className="table-scroll"><table className="data-table"><thead><tr><th>Driver / Pemohon</th><th>Unit / stasiun</th><th>Liter</th><th>Status</th><th>Aksi</th></tr></thead><tbody>{filtered.map(r=><tr key={r.id}><td className="primary-cell"><strong>{driverFullName(r)}</strong>
   <div>ID: {driverIdentity(r)} · {date(r.created_at)}</div>
   {genericDriverName(driverFullName(r))&&<div style={{color:'#ad6428'}}>Nama profil masih generik; Administrator perlu melengkapi nama karyawan.</div>}
- </td><td>{r.unit_label}<div>{r.station_label}</div></td><td>{r.current_liters} L</td><td>{r.status==='APPROVED'&&r.expires_at&&Date.parse(r.expires_at)<=Date.now()?'Persetujuan kedaluwarsa':stages[r.status]}</td><td><button className="small-action" onClick={()=>{setDetail(r.id);setNote('');setCorrection('')}}>{canDecideInWorkspace(r)?'Proses':'Detail'}</button></td></tr>)}</tbody></table>{!filtered.length&&<p style={{padding:16}}>{busy?'Memuat...':'Belum ada pengajuan.'}</p>}</div>
+ </td><td>{r.unit_label}<div>{r.station_label}</div></td><td>{r.current_liters} L</td><td>{r.status==='APPROVED'&&r.expires_at&&Date.parse(r.expires_at)<=Date.now()?'Persetujuan kedaluwarsa':stageLabel(r)}</td><td><button className="small-action" onClick={()=>{setDetail(r.id);setNote('');setCorrection('')}}>{canDecideInWorkspace(r)?'Proses':'Detail'}</button></td></tr>)}</tbody></table>{!filtered.length&&<p style={{padding:16}}>{busy?'Memuat...':'Belum ada pengajuan.'}</p>}</div>
  <div className="master-toolbar"><button className="btn outline" disabled={busy||working||page===0} onClick={()=>{setDetail('');setPage(p=>p-1)}}>Sebelumnya</button><span>Halaman {page+1}</span><button className="btn outline" disabled={busy||working||rows.length<50} onClick={()=>{setDetail('');setPage(p=>p+1)}}>Berikutnya</button></div></div>
  {rows.filter(r=>r.id===detail).map(r=><div className="panel approval-form" key={r.id} style={{marginTop:18}}><h3>Detail pengajuan {r.id.slice(0,8).toUpperCase()}</h3><div className="info-note" style={{margin:'8px 0 13px'}}><ClipboardList size={18}/><p>
  <strong>Nama Driver / Operator: {driverFullName(r)}</strong> · ID: {driverIdentity(r)}
  {r.requester_profile_name&&r.requester_profile_name.trim()!==r.requester_name.trim()&&
    <span> · Nama saat pengajuan: {r.requester_name}</span>}
  </p></div>
- <p>{r.unit_label} · {r.purpose}</p><p>Liter awal: {r.requested_liters} L | Liter terakhir: {r.current_liters} L | Revisi {r.revision}</p><p>Status: {stages[r.status]} {r.expires_at?'· Persetujuan berlaku hingga '+date(r.expires_at):''}</p>
- <div className="table-scroll"><table className="data-table"><thead><tr><th>Waktu</th><th>Pelaku</th><th>Aksi</th><th>Liter</th><th>Catatan</th></tr></thead><tbody>{r.events.map((e,i)=><tr key={i}><td>{date(e.created_at)}</td><td>{e.actor}</td><td>{stages[e.stage]} — {actions[e.action]} (R{e.revision})</td><td>{e.liters}</td><td>{e.note||'—'}</td></tr>)}</tbody></table></div>
+ <p>{r.unit_label} · {r.purpose}</p><p>Liter awal: {r.requested_liters} L | Liter terakhir: {r.current_liters} L | Revisi {r.revision}</p><p>Alur: <strong>{r.workflow_version===2?'Baru (Admin Site lebih dulu)':'Lama (Atasan Site lebih dulu)'}</strong></p>
+ {r.workflow_version===2&&<p>{r.meter_type} Awal: <strong>{r.meter_start!=null?literValue(r.meter_start):'—'}</strong> · {r.meter_type} Akhir: <strong>{r.meter_end!=null?literValue(r.meter_end):'Belum diisi setelah realisasi'}</strong></p>}
+ <p>Status: {stageLabel(r)} {r.expires_at?'· Persetujuan berlaku hingga '+date(r.expires_at):''}</p>
+ <div className="table-scroll"><table className="data-table"><thead><tr><th>Waktu</th><th>Pelaku</th><th>Aksi</th><th>Liter</th><th>Catatan</th></tr></thead><tbody>{r.events.map((e,i)=><tr key={i}><td>{date(e.created_at)}</td><td>{e.actor}</td><td>{stages[e.stage]||e.stage} — {actions[e.action]||e.action} (R{e.revision})</td><td>{e.liters}</td><td>{e.note||'—'}</td></tr>)}</tbody></table></div>
  {canDecideInWorkspace(r)&&<><label className="form-field"><span>Catatan (wajib untuk koreksi / penolakan)</span><input value={note} maxLength={500} onChange={e=>setNote(e.target.value)}/></label><div style={{display:'flex',gap:8,flexWrap:'wrap'}}><button className="btn primary" disabled={!ready||working} onClick={()=>void decide(r,'APPROVE')}>{r.status==='SITE'?'Validasi':'Setujui'}</button><button className="btn outline" disabled={!ready||working} onClick={()=>void decide(r,'REJECT')}>Tolak</button></div>
- {r.status==='SITE'&&<><label className="form-field"><span>Usulan koreksi liter</span><input type="number" min="0.01" max="100000" step="0.01" value={correction} onChange={e=>setCorrection(e.target.value)}/></label><button className="btn outline" disabled={!ready||working} onClick={()=>void decide(r,'CORRECT')}>Koreksi & ajukan ulang ke atasan</button></>}</>}
+ {r.status==='SITE'&&<><label className="form-field"><span>Usulan koreksi liter</span><input type="number" min="0.01" max="100000" step="0.01" value={correction} onChange={e=>setCorrection(e.target.value)}/></label><button className="btn outline" disabled={!ready||working} onClick={()=>void decide(r,'CORRECT')}>{r.workflow_version===2?'Catat Koreksi Liter':'Koreksi & ajukan ulang ke atasan'}</button></>}</>}
  <button className="btn outline" disabled={working} onClick={()=>setDetail('')}>Tutup detail</button></div>)}
  </div>
 }
