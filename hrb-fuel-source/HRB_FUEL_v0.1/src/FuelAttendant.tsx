@@ -135,10 +135,10 @@ export function FuelAttendantPage({roles}:{roles:string[]}){
  return <div className="page-content">
   <div className="page-title"><div><div className="eyebrow">FUEL OPERATIONS · V0.6.2</div>
    <h1>Antrean Pengisian BBM</h1>
-   <p>Hanya pengajuan yang sudah disetujui Kepala Logistik. Petugas melihat antrean sesuai stasiun tugasnya.</p>
+   <p>Voucher yang sudah disetujui final di stasiun Anda.</p>
    </div><button className="btn outline" disabled={busy||sending} onClick={()=>void reload()}><RefreshCw size={16}/> Muat ulang</button>
   </div>
-  <div className="info-note"><ShieldCheck size={18}/><p>Scan QR Code unit yang terpasang pada kendaraan/mesin wajib dilakukan sebelum realisasi. Hasil scan diverifikasi di database dan berlaku 15 menit. Voucher harus Full Approve dan masih berlaku 24 jam, serta stok cukup.</p></div>
+  <div className="info-note"><ShieldCheck size={18}/><p>Scan QR unit sebelum mengisi (berlaku 15 menit). Voucher berlaku 24 jam setelah disetujui.</p></div>
   {error&&<div className="error" role="alert"><AlertTriangle size={17}/>{error}</div>}
   {success&&<div className="notice-banner" role="status"><CheckCircle2 size={17}/>{success}</div>}
   <div className="panel" style={{marginTop:18}}>
@@ -195,7 +195,7 @@ export function FuelAttendantPage({roles}:{roles:string[]}){
    </div>}
   {selected&&qrVerified&&<form className="panel approval-form" style={{marginTop:18}} onSubmit={complete}>
     <h3>Langkah 2 — Realisasi Solar — {selected.unit_label}</h3>
-    <div className="info-note" style={{marginBottom:12}}><CheckCircle2 size={18}/><p>QR Code unit sudah diverifikasi. Jika lewat 15 menit, proses akan ditolak dan petugas harus scan ulang.</p></div>
+    <div className="info-note" style={{marginBottom:12}}><CheckCircle2 size={18}/><p>QR unit terverifikasi. Selesaikan dalam 15 menit.</p></div>
     <p>Stasiun: <strong>{selected.station_label}</strong> · Persetujuan: <strong>{literText(Number(selected.approved_liters))}</strong></p>
     <div className="approval-fields">
       <label>Tangki Pengisian *
@@ -211,7 +211,7 @@ export function FuelAttendantPage({roles}:{roles:string[]}){
        <input maxLength={500} value={note} onChange={e=>setNote(e.target.value)} placeholder="Misalnya kondisi pengisian" />
       </label>
     </div>
-    {!availableTanks.length&&<div className="error">Tidak ada tangki yang telah memiliki saldo awal pada stasiun ini. Kepala Logistik harus menetapkan saldo awal tangki sebelum realisasi dapat dilakukan.</div>}
+    {!availableTanks.length&&<div className="error">Belum ada tangki dengan saldo awal di stasiun ini. Hubungi Kepala Logistik.</div>}
     <div style={{display:'flex',gap:9,flexWrap:'wrap',marginTop:12}}>
      <button className="btn primary" disabled={!canSave||sending||busy}><ClipboardCheck size={17}/>{sending?'Menyimpan...':'Selesaikan Pengisian'}</button>
      <button type="button" className="btn outline" disabled={sending} onClick={()=>{setSelected(null);setQrVerified(false)}}>Batal</button>
@@ -258,9 +258,9 @@ export function FuelStockOpeningPage(){
  }
  return <div className="page-content">
   <div className="page-title"><div><div className="eyebrow">KONTROL LOGISTIK · V0.6</div><h1>Saldo Awal Tangki</h1>
-    <p>Penetapan stok pembukaan satu kali oleh Kepala Logistik, sebelum Petugas Pengisian boleh mencatat realisasi.</p></div>
+    <p>Ditetapkan sekali per tangki sebelum pengisian dimulai.</p></div>
     <button className="btn outline" disabled={busy} onClick={()=>void reload()}><RefreshCw size={16}/> Muat ulang</button></div>
-  <div className="info-note"><ShieldCheck size={18}/><p>Gunakan hasil pengukuran stok fisik yang telah diverifikasi. Penetapan saldo awal tidak dapat ditimpa; stock opname dan koreksi selanjutnya wajib melalui mekanisme terpisah.</p></div>
+  <div className="info-note"><ShieldCheck size={18}/><p>Isi sesuai hasil ukur fisik. Tidak bisa diubah; koreksi lewat stock opname.</p></div>
   {error&&<div className="error" role="alert">{error}</div>}
   {notice&&<div className="notice-banner" role="status">{notice}</div>}
   <form className="panel approval-form" style={{marginTop:18}} onSubmit={save}>

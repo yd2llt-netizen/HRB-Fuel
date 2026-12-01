@@ -37,15 +37,15 @@ const fieldRows=(r:FuelReceiptRecord):[string,string][]=>[
 ]
 function printReceipt(r:FuelReceiptRecord){
  const popup=window.open('','_blank','width=850,height=1000')
- if(!popup)throw new Error('Browser memblokir jendela cetak. Izinkan pop-up untuk HRB FUEL.')
+ if(!popup)throw new Error('Browser memblokir jendela cetak. Izinkan pop-up untuk HRB FAST.')
  popup.opener=null
  const doc=popup.document
- doc.title='Bukti Realisasi - HRB FUEL'
+ doc.title='Bukti Realisasi - HRB FAST'
  const style=doc.createElement('style')
  style.textContent='@page{size:A4 portrait;margin:17mm}body{font:12px Arial,sans-serif;color:#122e2b;margin:0}main{max-width:750px;margin:20px auto}h1{font-size:22px;margin:0 0 6px}h2{font-size:15px;margin-top:23px}small{font-size:10px}table{border-collapse:collapse;width:100%;margin:14px 0}td,th{border:1px solid #d5e2de;padding:8px;text-align:left;vertical-align:top;overflow-wrap:anywhere}td:first-child{width:34%;font-weight:600;background:#f6faf9}.meta{margin:6px 0 15px;color:#38665d}.notice{border-top:1px solid #cddbd8;padding-top:13px;margin-top:24px;font-size:10px}li{margin-bottom:8px;overflow-wrap:anywhere}@media print{main{margin:0}}'
  doc.head.appendChild(style)
  const main=doc.createElement('main')
- const title=doc.createElement('h1');title.textContent='HRB FUEL — Bukti Realisasi BBM';main.appendChild(title)
+ const title=doc.createElement('h1');title.textContent='HRB FAST — Bukti Realisasi BBM';main.appendChild(title)
  const sub=doc.createElement('p');sub.className='meta';sub.textContent='PT Hutan Rindang Banua · Bukti elektronik berdasarkan transaksi yang tercatat di database';main.appendChild(sub)
  const table=doc.createElement('table')
  for(const [label,value] of fieldRows(r)){
@@ -74,14 +74,13 @@ export function FuelReceiptPanel({receipt,onClose}:{receipt:FuelReceiptRecord;on
  const rows=fieldRows(receipt)
  return <section className="panel" style={{marginTop:18}} aria-label="Bukti Realisasi BBM">
   <div style={{display:'flex',justifyContent:'space-between',alignItems:'start',gap:12,flexWrap:'wrap'}}>
-   <div><div className="eyebrow">BUKTI ELEKTRONIK · V0.6.2</div><h3>Bukti Realisasi Pengisian</h3>
-    <p className="approval-caption">Dicatat oleh server dan tercocokkan dengan ledger stok. Nomor bukti menggunakan ID pengajuan lengkap.</p></div>
+   <div><div className="eyebrow">BUKTI ELEKTRONIK</div><h3>Bukti Realisasi Pengisian</h3></div>
    <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
     <button type="button" className="btn outline" onClick={()=>{try{printReceipt(receipt)}catch(e){window.alert(e instanceof Error?e.message:String(e))}}}><Printer size={16}/> Cetak Bukti</button>
     <button type="button" className="btn outline" onClick={onClose}><X size={16}/> Tutup</button>
    </div>
   </div>
-  <div className="info-note"><ShieldCheck size={18}/><p>Realisasi sudah tercatat. Transaksi yang sama tidak dapat dicatat dua kali. Nilai stok di bawah adalah saldo sesaat setelah transaksi.</p></div>
+  <div className="info-note"><ShieldCheck size={18}/><p>Realisasi tercatat. Stok di bawah adalah saldo setelah transaksi.</p></div>
   <div className="table-scroll" style={{marginTop:12}}><table className="data-table"><tbody>
    {rows.map(([name,value])=><tr key={name}><th style={{width:'34%',textAlign:'left'}}>{name}</th><td style={{overflowWrap:'anywhere'}}>{value}</td></tr>)}
   </tbody></table></div>
@@ -89,6 +88,5 @@ export function FuelReceiptPanel({receipt,onClose}:{receipt:FuelReceiptRecord;on
   <div className="table-scroll"><table className="data-table"><thead><tr><th>Tahap</th><th>Keputusan</th><th>Pejabat</th><th>Waktu</th><th>Referensi TTD</th></tr></thead><tbody>
    {(receipt.approval_history||[]).map((ev,i)=><tr key={i}><td>{ev.stage}</td><td>{ev.action}</td><td>{ev.actor_name}</td><td>{formatFuelDate(ev.time)}</td><td>{ev.signature_recorded?'Ada':'—'}</td></tr>)}
   </tbody></table></div>
-  <p className="approval-caption">Referensi tanda tangan ditampilkan sebagai status saja; bukti ini belum berupa voucher PDF bertanda tangan digital.</p>
  </section>
 }

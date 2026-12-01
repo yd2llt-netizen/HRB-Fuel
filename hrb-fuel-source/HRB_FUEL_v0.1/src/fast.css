@@ -62,3 +62,4 @@ h1,h2,h3,.brand-title,.metric-value,.fl-home h1,.fl-hero h1{font-family:'Plus Ja
  .page-title h1{font-size:21px}
  .fast-login-card{padding:30px 22px 22px;border-radius:18px}
 }
+.dashboard-grid.lower:has(>.panel:only-child){grid-template-columns:1fr}

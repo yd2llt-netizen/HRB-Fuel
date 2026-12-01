@@ -153,9 +153,9 @@ export function StockLedgerDashboard({mode='full'}:{mode?:'home'|'full'}){
  return <section className={'fuel-ledger-dashboard '+(mode==='home'?'fuel-ledger-home':'')}>
   <div className="fuel-ledger-heading">
    <div>
-    <div className="eyebrow">HRB FUEL · MUTASI SOLAR · V0.7.4</div>
+    <div className="eyebrow">MUTASI SOLAR</div>
     <h2>{mode==='home'?'Dashboard Keluar–Masuk Solar':'Laporan Detail Mutasi Solar'}</h2>
-    <p>Data transaksi nyata dari ledger: pengisian kendaraan, penerimaan, transfer, saldo awal, dan stock opname.</p>
+    <p>Pengisian, penerimaan, transfer, dan opname.</p>
    </div>
    <button type="button" className="btn outline" disabled={loading}
     onClick={()=>setRefreshToken(n=>n+1)}><RefreshCw size={16}/> Muat ulang</button>
@@ -166,7 +166,7 @@ export function StockLedgerDashboard({mode='full'}:{mode?:'home'|'full'}){
    <div className="modal fuel-reversal-modal" role="dialog" aria-modal="true" aria-labelledby="reversal-dialog-title">
     <div className="modal-header">
      <div>
-      <div className="eyebrow">HRB FUEL · KONTROL PERSEDIAAN</div>
+      <div className="eyebrow">KONTROL PERSEDIAAN</div>
       <h2 id="reversal-dialog-title">{reversal.kind==='request'?'Ajukan Cancel / Reversal':reversal.kind==='approve'?'Setujui Reversal Penerimaan':'Tolak Reversal Penerimaan'}</h2>
      </div>
      <button type="button" className="btn outline" disabled={saving}
@@ -250,7 +250,7 @@ export function StockLedgerDashboard({mode='full'}:{mode?:'home'|'full'}){
    <div className="fuel-ledger-metrics">
     <article className="fuel-ledger-metric">
      <span>Saldo solar saat ini</span><strong>{fmt(report.current_balance_liters)} <small>L</small></strong>
-     <small>Saldo aktual semua tangki dalam cakupan site/tangki; tidak mengikuti filter tanggal</small>
+     <small>Saldo saat ini, tidak terpengaruh filter tanggal</small>
     </article>
     <article className="fuel-ledger-metric">
      <span><ArrowDownLeft size={15}/> Penerimaan supplier (bruto)</span>
@@ -276,7 +276,7 @@ export function StockLedgerDashboard({mode='full'}:{mode?:'home'|'full'}){
     </article>
    </div>
    <div className="fuel-ledger-table-heading">
-    <div><h3>Rincian Setiap Transaksi</h3><p className="approval-caption">Urutan terbaru. Nama driver dari profil/pengajuan, bukan dari catatan bebas.</p></div>
+    <div><h3>Rincian Setiap Transaksi</h3><p className="approval-caption">Terbaru di atas.</p></div>
     <span>{fmt(summary?.transaction_count)} mutasi dalam filter</span>
    </div>
    <div className="table-scroll fuel-ledger-scroll">
@@ -324,7 +324,7 @@ export function StockLedgerDashboard({mode='full'}:{mode?:'home'|'full'}){
      </tr>)}</tbody>
     </table>
    </div>
-   {rows.length===0&&<p className="fuel-ledger-empty"><Database size={20}/> Belum ada mutasi stok yang cocok dengan filter. Pengajuan yang belum direalisasikan tidak dihitung sebagai solar keluar.</p>}
+   {rows.length===0&&<p className="fuel-ledger-empty"><Database size={20}/> Belum ada mutasi untuk filter ini.</p>}
    <div className="fuel-ledger-pagination">
     <span>Menampilkan {pageCount===0?0:page*pageSize+1}–{Math.min((page+1)*pageSize,pageCount)} dari {fmt(pageCount)} baris</span>
     <div>
@@ -333,7 +333,7 @@ export function StockLedgerDashboard({mode='full'}:{mode?:'home'|'full'}){
      <button type="button" className="btn outline" disabled={(page+1)*pageSize>=pageCount} onClick={()=>setPage(p=>p+1)}>Berikutnya</button>
     </div>
    </div>
-   <p className="fuel-ledger-disclaimer">Saldo sebelum/sesudah diambil dari setiap baris ledger tangki. Pemindahan solar antar dua tangki menghasilkan dua baris mutasi, bukan pengisian kendaraan. Reversal adalah koreksi administratif, bukan pengeluaran solar fisik. Pengajuan tidak mengubah stok sebelum disetujui.</p>
+   <p className="fuel-ledger-disclaimer">Transfer antar tangki tercatat dua baris. Reversal adalah koreksi administrasi, bukan solar keluar.</p>
   </>}
  </section>
 }

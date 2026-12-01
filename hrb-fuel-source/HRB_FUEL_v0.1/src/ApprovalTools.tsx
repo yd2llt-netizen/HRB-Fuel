@@ -32,11 +32,11 @@ export function SignaturePage({userId}:{userId:string}){
   useEffect(()=>{void reload()},[userId])
   async function choose(file:File|undefined){setDraft('');setConsent(false);setError('');setNotice('');if(!file)return;setReading(true);try{setDraft(await normalizeImage(file))}catch(e){setError(msg(e))}finally{setReading(false)}}
   async function save(e:FormEvent){e.preventDefault();const client=supabase;if(!client||!draft||!consent||busy||reading)return;setBusy(true);setError('');setNotice('');try{const {data,error}=await client.from('hrb_signature_versions').insert({png_base64:draft}).select('id,png_base64,created_at').single();if(error)throw error;setCurrent(data as Signature);setDraft('');setConsent(false);setNotice('Versi tanda tangan baru tersimpan.')}catch(e){setError(msg(e))}finally{setBusy(false)}}
-  return <div className="page-content"><div className="page-title"><div><div className="eyebrow">APPROVAL WORKSPACE</div><h1>Tanda Tangan Saya</h1><p>Kelola gambar tanda tangan pribadi untuk persetujuan voucher.</p></div><button className="btn outline" disabled={busy||reading} onClick={()=>void reload()}><RefreshCw size={16}/> Muat ulang</button></div>
+  return <div className="page-content"><div className="page-title"><div><div className="eyebrow">APPROVAL WORKSPACE</div><h1>Tanda Tangan Saya</h1><p>Dipakai saat Anda menyetujui voucher.</p></div><button className="btn outline" disabled={busy||reading} onClick={()=>void reload()}><RefreshCw size={16}/> Muat ulang</button></div>
     {error&&<div className="error">{error}</div>}{notice&&<div className="notice-banner" role="status">{notice}</div>}
-    <div className="approval-grid"><div className="panel"><h3>Tanda tangan tersimpan</h3><p className="approval-caption">{current?new Date(current.created_at).toLocaleString('id-ID'):'Belum ada tanda tangan.'}</p><div className="signature-preview">{current?<img src={`data:image/png;base64,${current.png_base64}`} alt="Tanda tangan pribadi tersimpan"/>:<span>Belum diunggah</span>}</div><p className="approval-caption">Versi lama tidak ditimpa. Gambar bukan tanda tangan elektronik tersertifikasi.</p></div>
-    <form className="panel approval-form" onSubmit={save}><h3>Unggah versi baru</h3><label className="approval-upload"><Upload size={22}/><span>Pilih foto PNG/JPG (maks. 5 MB)</span><input type="file" accept="image/png,image/jpeg" disabled={busy||reading} onChange={e=>{void choose(e.target.files?.[0]);e.target.value=''}}/></label>{reading&&<p>Memproses gambar...</p>}{draft&&<div className="signature-preview"><img src={`data:image/png;base64,${draft}`} alt="Pratinjau tanda tangan baru"/></div>}<label className="approval-check"><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/> Saya mengunggah tanda tangan milik saya dan mengizinkan penggunaannya hanya saat saya memberikan persetujuan.</label><button className="btn primary" disabled={!draft||!consent||busy||reading}>{busy?'Memproses...':'Simpan versi tanda tangan'}</button></form></div>
-    <div className="notice-banner"><ShieldCheck size={18}/> Gambar hanya dapat dibaca pemilik akun melalui aplikasi. Penempelan pada voucher belum aktif pada v0.4.</div></div>
+    <div className="approval-grid"><div className="panel"><h3>Tanda tangan tersimpan</h3><p className="approval-caption">{current?new Date(current.created_at).toLocaleString('id-ID'):'Belum ada tanda tangan.'}</p><div className="signature-preview">{current?<img src={`data:image/png;base64,${current.png_base64}`} alt="Tanda tangan pribadi tersimpan"/>:<span>Belum diunggah</span>}</div><p className="approval-caption">Versi lama tetap tersimpan.</p></div>
+    <form className="panel approval-form" onSubmit={save}><h3>Unggah versi baru</h3><label className="approval-upload"><Upload size={22}/><span>Pilih foto PNG/JPG (maks. 5 MB)</span><input type="file" accept="image/png,image/jpeg" disabled={busy||reading} onChange={e=>{void choose(e.target.files?.[0]);e.target.value=''}}/></label>{reading&&<p>Memproses gambar...</p>}{draft&&<div className="signature-preview"><img src={`data:image/png;base64,${draft}`} alt="Pratinjau tanda tangan baru"/></div>}<label className="approval-check"><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/> Ini tanda tangan saya dan hanya dipakai saat saya menyetujui.</label><button className="btn primary" disabled={!draft||!consent||busy||reading}>{busy?'Memproses...':'Simpan versi tanda tangan'}</button></form></div>
+    <div className="notice-banner"><ShieldCheck size={18}/> Tanda tangan hanya bisa dilihat oleh Anda.</div></div>
 }
 export function ApprovalAssignmentPage({data}:{data:DataMap}){
   const [rows,setRows]=useState<Assignment[]>([])
@@ -117,12 +117,11 @@ export function ApprovalAssignmentPage({data}:{data:DataMap}){
     }catch(e){setError(msg(e))}finally{setBusy(false)}
   }
   return <div className="page-content">
-    <div className="page-title"><div><div className="eyebrow">APPROVAL CONTROL</div><h1>Pemetaan Atasan Site</h1><p>Satu atasan utama per site pengisian BBM. Berlaku untuk seluruh departemen dan semua stasiun BBM yang berada di site tersebut.</p></div><button className="btn outline" disabled={busy} onClick={()=>void reload()}><RefreshCw size={16}/> Muat ulang</button></div>
+    <div className="page-title"><div><div className="eyebrow">APPROVAL CONTROL</div><h1>Pemetaan Atasan Site</h1><p>Satu atasan per site pengisian, berlaku untuk semua departemen dan stasiun di site itu.</p></div><button className="btn outline" disabled={busy} onClick={()=>void reload()}><RefreshCw size={16}/> Muat ulang</button></div>
     {error&&<div className="error" role="alert">{error}</div>}{notice&&<div className="notice-banner" role="status">{notice}</div>}
-    <div className="info-note"><ShieldCheck size={18}/><p>Pemetaan lama per departemen tidak digunakan untuk pengajuan baru. Pilih satu Atasan Site bagi tiap site pengisian. Tampilan kesiapan di bawah adalah pemeriksaan awal; validasi final tetap dilakukan di database saat Operator mengirim pengajuan.</p></div>
     <div className="panel" style={{marginBottom:18}}>
       <h3>Kesiapan Pengajuan per Site</h3>
-      <p className="approval-caption">Cek pemetaan Atasan Site, Admin Logistik Site, Kepala Logistik dan stasiun aktif sebelum Operator mengajukan BBM.</p>
+      <p className="approval-caption">Pastikan tiap site berstatus siap sebelum driver mengajukan BBM.</p>
       <div className="approval-table"><table><thead><tr><th>Site pengisian</th><th>Stasiun</th><th>Atasan</th><th>Admin Site</th><th>Kepala Logistik</th><th>Status / Aksi</th></tr></thead><tbody>
       {readiness.map(r=><tr key={r.siteId}>
         <td>{r.label}</td>
@@ -134,14 +133,13 @@ export function ApprovalAssignmentPage({data}:{data:DataMap}){
           <button type="button" className="small-action" style={{marginLeft:8}} onClick={()=>{setSite(r.siteId);setPerson('')}}>Atur</button>}</td>
       </tr>)}
       </tbody></table></div>
-      <p className="approval-caption">Jika semua indikator tampak siap tetapi pengajuan tetap gagal, jalankan pemeriksaan SQL stasiun (lihat HRB_FUEL_v051_diagnosis_pengajuan.sql) untuk memastikan status arsip dan kesesuaian ID site.</p>
     </div>
     <form onSubmit={save} className="panel approval-form"><h3>Atasan per lokasi site pengisian</h3>
       <div className="approval-fields">
         <label>Site pengisian BBM<select required value={site} onChange={e=>{setSite(e.target.value);setPerson('')}}><option value="">Pilih site pengisian</option>{activeSites.map(s=><option key={String(s.id)} value={String(s.id)}>{String(s.name)}</option>)}</select></label>
         <label>Atasan Site<select required value={person} onChange={e=>setPerson(e.target.value)}><option value="">Pilih atasan untuk site ini</option>{candidates.map(p=><option key={p.id} value={p.id}>{p.profile?.full_name} {p.profile?.employee_code?`(${p.profile.employee_code})`:''}</option>)}</select></label>
       </div>
-      <p className="approval-caption">Daftar atasan hanya menampilkan akun aktif dengan role Atasan Departemen yang Site Karyawannya cocok dengan lokasi pengisian yang dipilih. Tidak perlu memilih departemen.</p>
+      <p className="approval-caption">Hanya Atasan Departemen dengan site yang sama yang muncul.</p>
       <button className="btn primary" disabled={busy||!loaded||!site||!person}>Simpan Atasan Site</button>
     </form>
     <div className="panel"><h3>Daftar Atasan per Site ({rows.length})</h3>

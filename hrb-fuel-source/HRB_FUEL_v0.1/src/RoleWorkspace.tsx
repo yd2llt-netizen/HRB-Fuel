@@ -63,15 +63,6 @@ export const shortcutMeta={
  'roadmap':{label:'Tahapan Pengembangan',detail:'Tinjau rencana modul berikutnya.',icon:BookUser}
 } as const
 
-const guidance:Record<string,string>={
- APP_ADMIN:'Kelola konfigurasi, hak akses, dan master aplikasi. Transaksi stok tetap mengikuti persetujuan pemilik kewenangan.',
- HEAD_LOGISTICS:'Pantau seluruh site, lakukan persetujuan final, dan kendalikan stok serta stock opname.',
- SITE_LOGISTICS_ADMIN:'Validasi pengajuan dan monitor seluruh stok serta transaksi pada site penugasan Anda.',
- DEPARTMENT_APPROVER:'Tinjau permohonan pengisian BBM yang menjadi kewenangan Kepala/Atasan Site.',
- FUEL_ATTENDANT:'Fokus pada voucher yang telah disetujui final, scan QR unit, dan pencatatan pengisian.',
- DRIVER_OPERATOR:'Ajukan kebutuhan solar dan ikuti perkembangan permohonan BBM Anda.',
- CENTRAL_LOGISTICS_ADMIN:'Pantau stok, mutasi solar dan data unit seluruh site tanpa mengubah saldo.'
-}
 
 export function RoleHome({
  role,fullName,onNavigate
@@ -82,15 +73,9 @@ export function RoleHome({
  return <div className="page-content">
   <div className="page-title">
    <div>
-    <div className="eyebrow">HRB FUEL · WORKSPACE PER JABATAN</div>
     <h1>{friendly?('Selamat datang, '+friendly):'Beranda'}</h1>
-    <p>{roleLabels[role]||'Pengguna'} · {guidance[role]||'Gunakan fitur yang tersedia sesuai kewenangan akun.'}</p>
+    <p>{roleLabels[role]||'Pengguna'}</p>
    </div>
-  </div>
-  <div className="role-home-intro">
-   <div><span>MODE KERJA AKTIF</span><strong>{roleLabels[role]||role}</strong>
-    <p>Menu disederhanakan sesuai tugas. Akun dengan beberapa role dapat memilih workspace melalui menu di samping.</p>
-   </div><ShieldCheck size={36}/>
   </div>
   {['SITE_LOGISTICS_ADMIN','HEAD_LOGISTICS','CENTRAL_LOGISTICS_ADMIN'].includes(role)&&<StockLedgerDashboard mode="home"/>}
   <h2 className="role-home-heading">Akses cepat</h2>
@@ -110,7 +95,7 @@ export function RoleHome({
    })}
   </div>
   {role==='DRIVER_OPERATOR'&&<div className="info-note" style={{marginTop:22}}>
-    <ClipboardCheck size={18}/><p>Pengajuan baru wajib KM/HM Awal. Setelah solar direalisasikan, buka Pengajuan & Persetujuan dan catat KM/HM Akhir agar unit dapat diajukan kembali.</p>
+    <ClipboardCheck size={18}/><p>Isi KM/HM awal saat mengajukan, dan KM/HM akhir setelah solar diisi.</p>
   </div>}
  </div>
 }

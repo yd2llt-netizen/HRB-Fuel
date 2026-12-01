@@ -57,7 +57,7 @@ export function FuelRequestPage({data,roles,userId}:{data:DataMap;roles:string[]
     }else setOpenMeters([])
     setRows(res.data as RequestRow[]);setReady(true)
    }
-   catch(e){setRows([]);setOpenMeters([]);const code=e&&typeof e==='object'&&'code' in e?String(e.code):'';setError(code==='PGRST202'?'SQL HRB FUEL v0.7.2 belum dipasang di Supabase atau skema API belum dimuat ulang. Hubungi Administrator.':'Modul pengajuan belum siap: '+fmt(e))}
+   catch(e){setRows([]);setOpenMeters([]);const code=e&&typeof e==='object'&&'code' in e?String(e.code):'';setError(code==='PGRST202'?'SQL HRB FAST v0.7.2 belum dipasang di Supabase atau skema API belum dimuat ulang. Hubungi Administrator.':'Modul pengajuan belum siap: '+fmt(e))}
    finally{setBusy(false)}
  },[page,isDriver])
  useEffect(()=>{void reload()},[reload])
@@ -162,12 +162,12 @@ export function FuelRequestPage({data,roles,userId}:{data:DataMap;roles:string[]
    finally{setWorking(false)}
  }
  return <div className="page-content">
- <div className="page-title"><div><div className="eyebrow">FUEL WORKFLOW · V0.7.2.1</div><h1>Pengajuan & Approval BBM</h1><p>Pengajuan lintas site, validasi berjenjang, dan histori persetujuan.</p></div><button className="btn outline" disabled={busy||working} onClick={()=>void reload()}><RefreshCw size={16}/> Muat ulang</button></div>
- <div className="info-note"><ClipboardList size={18}/><p>Pengajuan baru: <strong>Admin Logistik Site → Atasan/Kepala Site → Kepala Logistik</strong>. Pengajuan lama tetap mengikuti urutan awalnya. Semua role dapat membatalkan pengajuan yang belum direalisasikan sesuai kewenangan, wajib alasan dan audit. Setelah pengisian direalisasikan, driver wajib mencatat KM/HM Akhir.</p></div>
+ <div className="page-title"><div><div className="eyebrow">FUEL WORKFLOW · V0.7.2.1</div><h1>Pengajuan & Approval BBM</h1><p>Ajukan, setujui, dan pantau pengajuan BBM.</p></div><button className="btn outline" disabled={busy||working} onClick={()=>void reload()}><RefreshCw size={16}/> Muat ulang</button></div>
+ <div className="info-note"><ClipboardList size={18}/><p>Alur: <strong>Admin Logistik Site → Atasan Site → Kepala Logistik</strong>. Setelah solar diisi, driver mencatat KM/HM akhir.</p></div>
  {error&&<div className="error" role="alert">{error}</div>}{notice&&<div className="notice-banner" role="status">{notice}</div>}
  {isDriver&&openMeters.length>0&&<section className="panel approval-form" style={{marginTop:18}}>
-  <h3>Wajib Diisi — KM/HM Akhir Penggunaan Sebelumnya</h3>
-  <p className="approval-caption">Unit dengan penggunaan BBM yang telah direalisasikan belum dapat diajukan kembali sebelum driver mencatat meter akhir. Data yang disimpan tidak dapat ditimpa.</p>
+  <h3>Isi KM/HM akhir</h3>
+  <p className="approval-caption">Unit bisa diajukan lagi setelah KM/HM akhir dicatat.</p>
   {openMeters.map(m=><div key={m.request_id} className="info-note" style={{display:'grid',gap:10,marginBottom:10}}>
    <strong>{m.unit_label} · {m.station_label} · Pengisian {date(m.completed_at)}</strong>
    <span>{m.meter_type} Awal: {literValue(m.meter_start)} · BBM Aktual: {literValue(m.actual_liters)} L</span>
@@ -216,7 +216,7 @@ export function FuelRequestPage({data,roles,userId}:{data:DataMap;roles:string[]
  <p>{r.unit_label} · {r.purpose}</p><p>Liter awal: {r.requested_liters} L | Liter terakhir: {r.current_liters} L | Revisi {r.revision}</p><p>Alur: <strong>{r.workflow_version===2?'Baru (Admin Site lebih dulu)':'Lama (Atasan Site lebih dulu)'}</strong></p>
  {r.workflow_version===2&&<p>{r.meter_type} Awal: <strong>{r.meter_start!=null?literValue(r.meter_start):'—'}</strong> · {r.meter_type} Akhir: <strong>{r.meter_end!=null?literValue(r.meter_end):'Belum diisi setelah realisasi'}</strong></p>}
  {isDriver&&r.requester_id===userId&&r.workflow_version===2&&r.meter_end==null&&
-  <p className="approval-caption">Catatan penggunaan unit ini belum memiliki KM/HM Akhir. Setelah pengisian selesai, formulir penutupan meter tersedia di atas daftar pengajuan.</p>}
+  <p className="approval-caption">KM/HM akhir belum dicatat.</p>}
  <p>Status: {stageLabel(r)} {r.expires_at?'· Persetujuan berlaku hingga '+date(r.expires_at):''}</p>
  <div className="table-scroll"><table className="data-table"><thead><tr><th>Waktu</th><th>Pelaku</th><th>Aksi</th><th>Liter</th><th>Catatan</th></tr></thead><tbody>{r.events.map((e,i)=><tr key={i}><td>{date(e.created_at)}</td><td>{e.actor}</td><td>{stages[e.stage]||e.stage} — {actions[e.action]||e.action} (R{e.revision})</td><td>{e.liters}</td><td>{e.note||'—'}</td></tr>)}</tbody></table></div>
  {canDecideInWorkspace(r)&&<><label className="form-field"><span>Catatan (wajib untuk koreksi / penolakan)</span><input value={note} maxLength={500} onChange={e=>setNote(e.target.value)}/></label><div style={{display:'flex',gap:8,flexWrap:'wrap'}}><button className="btn primary" disabled={!ready||working} onClick={()=>void decide(r,'APPROVE')}>{r.status==='SITE'?'Validasi':'Setujui'}</button><button className="btn outline" disabled={!ready||working} onClick={()=>void decide(r,'REJECT')}>Tolak</button></div>
@@ -225,7 +225,7 @@ export function FuelRequestPage({data,roles,userId}:{data:DataMap;roles:string[]
 
  {rows.filter(r=>r.id===cancelId).map(r=><div className="modal-backdrop" key={r.id} role="presentation">
   <div className="modal" role="dialog" aria-modal="true" aria-labelledby="hrb-cancel-title">
-   <div className="modal-header"><div><div className="eyebrow">HRB FUEL · AUDIT PEMBATALAN</div>
+   <div className="modal-header"><div><div className="eyebrow">HRB FAST · AUDIT PEMBATALAN</div>
     <h2 id="hrb-cancel-title">Batalkan Pengajuan BBM</h2></div>
     <button type="button" className="btn outline" onClick={()=>{if(!working){setCancelId('');setCancelReason('');setError('')}}} disabled={working}>Tutup</button>
    </div>
@@ -233,7 +233,7 @@ export function FuelRequestPage({data,roles,userId}:{data:DataMap;roles:string[]
     <div className="modal-body">
      <p><strong>{r.unit_label}</strong> · {r.station_label}</p>
      <p className="approval-caption">Pemohon: {driverFullName(r)} · {literValue(r.current_liters)} L · Status saat ini: {stageLabel(r)}</p>
-     <div className="info-note"><ClipboardList size={18}/><p>Hanya pengajuan yang belum direalisasikan bisa dibatalkan. Status dan voucher akan dinonaktifkan, namun dokumen, approval dan histori tetap tersimpan. Tidak ada perubahan saldo solar.</p></div>
+     <div className="info-note"><ClipboardList size={18}/><p>Voucher dinonaktifkan, riwayat tetap tersimpan. Stok tidak berubah.</p></div>
      <label className="form-field" style={{display:'grid',gap:8,marginTop:18}}>Alasan pembatalan (wajib, 5–500 karakter)
       <textarea value={cancelReason} onChange={e=>setCancelReason(e.target.value)} minLength={5} maxLength={500}
        required rows={4} disabled={working} placeholder="Tuliskan alasan pembatalan agar tercatat pada histori..."/>

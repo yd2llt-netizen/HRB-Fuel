@@ -172,9 +172,9 @@ export function FuelInventoryPage({onOpenStockOpening,canOpenStockOpening}:{onOp
   <div className="page-title"><div>
     <div className="eyebrow">FUEL INVENTORY · V0.7</div>
     <h1>Manajemen Stok Solar</h1>
-    <p>Penerimaan, transfer tangki, stock opname dengan persetujuan, dan rekonsiliasi saldo seluruh site.</p>
+    <p>Penerimaan, transfer, dan stock opname solar.</p>
   </div><button className="btn outline" disabled={loading||saving} onClick={()=>void load()}><RefreshCw size={16}/> Muat Ulang</button></div>
-  <div className="info-note"><Database size={18}/><p>Saldo hanya berubah melalui transaksi berwenang. Setiap penerimaan/transfer dicatat dalam ledger; stock opname wajib disetujui Kepala Logistik dan tidak boleh menimpa transaksi setelah pemeriksaan fisik.</p></div>
+  <div className="info-note"><Database size={18}/><p>Setiap perubahan saldo tercatat. Stock opname perlu persetujuan Kepala Logistik.</p></div>
   {error&&<div className="error" role="alert"><AlertCircle size={17}/>{error}</div>}
   {success&&<div className="notice-banner" role="status"><CheckCircle2 size={17}/>{success}</div>}
   <div className="grid" style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,210px),1fr))',gap:12,margin:'20px 0'}}>
@@ -221,7 +221,7 @@ export function FuelInventoryPage({onOpenStockOpening,canOpenStockOpening}:{onOp
     {!accessible.length&&!loading&&<p className="approval-caption">Belum ada tangki yang tersedia untuk hak akses ini.</p>}
    </section>
    <section className="panel" style={{marginTop:18}}>
-    <h3>Histori Inventaris v0.7</h3><p className="approval-caption">Hanya penerimaan, transfer, dan opname. Untuk pengisian kendaraan serta seluruh ledger, gunakan Dashboard Mutasi Lengkap.</p>
+    <h3>Riwayat Penerimaan, Transfer &amp; Opname</h3><p className="approval-caption">Pengisian kendaraan ada di laporan mutasi lengkap.</p>
     <div className="table-scroll"><table className="data-table"><thead><tr><th>Waktu</th><th>Jenis</th><th>Dokumen</th><th>Tangki</th><th>Liter</th><th>Petugas</th></tr></thead><tbody>
      {records.movements.map(m=><tr key={m.id}><td>{dt(m.occurred_at)}</td><td>{m.kind}</td><td>{m.reference_no}<div className="approval-caption">{m.note}</div></td>
        <td>{m.source_tank_name?m.source_tank_name+' → ':''}{m.destination_tank_name}</td><td>{num(m.liters)} L</td><td>{m.actor_name}</td></tr>)}
@@ -260,11 +260,11 @@ export function FuelInventoryPage({onOpenStockOpening,canOpenStockOpening}:{onOp
     {tab==='receive'?<Truck size={17}/>:tab==='transfer'?<ArrowLeftRight size={17}/>:<ClipboardCheck size={17}/>}
     {saving?'Memproses...':tab==='opname'?'Ajukan Stock Opname':'Simpan Mutasi Stok'}
    </button>
-   {tab==='opname'&&!proposable.length&&<p className="approval-caption">Hanya Admin Logistik Site aktif dengan tangki yang telah memiliki saldo awal dapat mengajukan opname.</p>}
+   {tab==='opname'&&!proposable.length&&<p className="approval-caption">Belum ada tangki yang bisa diajukan opname.</p>}
   </form>}
   {tab==='rules'&&canOpenStockOpening&&<form className="panel approval-form" onSubmit={e=>void saveFrequency(e)}>
     <h3>Penetapan Frekuensi Stock Opname</h3>
-    <p className="approval-caption">Kepala Logistik mengatur interval dalam hari per tangki. Perubahan tercatat dalam audit dan tidak otomatis mengubah saldo.</p>
+    <p className="approval-caption">Interval opname dalam hari, per tangki.</p>
     <div className="approval-fields">
      {selectTank(records.tanks,'Tangki *',tank,v=>{setTank(v);resetToken()})}
      <label>Interval Stock Opname (hari) *

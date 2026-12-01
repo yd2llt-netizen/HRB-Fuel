@@ -255,7 +255,7 @@ export function NotaBbmPage({data,userId}:{data:DataMap;userId:string}){
  return <div className="page-content fl-page">
   <div className="fl-hero">
    <div className="fl-hero-row"><span className="fl-logo"><Receipt size={22}/></span>
-    <div><h1>Beli BBM · Nota</h1><p>Isi BBM di SPBU / Pertamini / kios — bukan dari tangki perusahaan</p></div></div>
+    <div><h1>Beli BBM · Nota</h1><p>SPBU, Pertamini, atau kios</p></div></div>
    <div className="fl-k3">
     <div><small>Nota bulan ini</small><b>{monthTotal.n}</b></div>
     <div><small>Liter</small><b>{lt(monthTotal.l)}</b></div>
@@ -323,7 +323,7 @@ export function NotaBbmPage({data,userId}:{data:DataMap;userId:string}){
       <label className="fl-field"><span>Longitude</span><input inputMode="decimal" value={mLng} onChange={e=>setMLng(e.target.value)} placeholder="115.61234"/></label>
      </div>}
     <button type="button" className="fl-link" onClick={()=>setManual(m=>!m)}>{manual?'Pakai GPS otomatis':'Sinyal buruk? Isi lokasi manual'}</button>
-    {manual&&<small className="fl-muted">Lokasi manual / kosong akan ditandai untuk dicek admin.</small>}
+    {manual&&<small className="fl-muted">Lokasi manual akan ditandai untuk admin.</small>}
    </section>
 
    <label className="fl-field fl-card"><span>Catatan</span><input value={note} maxLength={500} onChange={e=>setNote(e.target.value)} placeholder="Opsional, mis. isi untuk perjalanan besok pagi"/></label>
@@ -473,8 +473,8 @@ export function NotaAdminPage({data}:{data:DataMap}){
  }
 
  return <div className="page-content">
-  <div className="page-title"><div><div className="eyebrow">HRB FUEL · FITUR TERSEMBUNYI</div><h1>Nota BBM & Peta Isi</h1>
-   <p>Pembelian BBM driver di luar tangki perusahaan (SPBU / Pertamini) beserta peta lokasi pengisian. Tidak memengaruhi stok tangki.</p></div>
+  <div className="page-title"><div><div className="eyebrow">HRB FAST · FITUR TERSEMBUNYI</div><h1>Nota BBM & Peta Isi</h1>
+   <p>Pembelian BBM di luar tangki perusahaan. Tidak memengaruhi stok.</p></div>
    <div className="tool-actions"><button className="btn outline" onClick={()=>void load()} disabled={loading}><RefreshCw size={16} className={loading?'spin':''}/> Muat ulang</button>
     <button className="btn primary" onClick={exportCsv} disabled={!shown.length}><Download size={16}/> Unduh CSV</button></div>
   </div>
@@ -491,7 +491,7 @@ export function NotaAdminPage({data}:{data:DataMap}){
    <div className="metric"><div className="metric-icon blue"><Receipt size={21}/></div><div className="metric-value">{rp(sum.t)}</div><div className="metric-label">Total belanja · rata {sum.avg?rp(sum.avg)+'/L':'—'}</div></div>
    <div className="metric"><div className="metric-icon violet"><MapPin size={21}/></div><div className="metric-value">{sum.noGps}<span>nota</span></div><div className="metric-label">Lokasi manual / kosong</div></div>
   </div>
-  <div className="panel"><div className="panel-head"><div><h3><MapIcon size={16}/> Peta lokasi isi BBM</h3><p>Oranye = nota driver (GPS). Hijau = tangki perusahaan, ukuran sesuai liter tersalur pada periode ini.</p></div></div>
+  <div className="panel"><div className="panel-head"><div><h3><MapIcon size={16}/> Peta lokasi isi BBM</h3><p>Oranye: nota driver. Hijau: tangki perusahaan.</p></div></div>
    <FillMap map={map} onOpenNota={id=>{const r=rows.find(x=>x.id===id);if(r)setViewing(r)}}/>
   </div>
   <div className="panel master-panel" style={{marginTop:18}}>

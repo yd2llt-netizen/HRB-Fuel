@@ -36,10 +36,10 @@ export function UnitQrScanner({onDecoded}:{onDecoded:(payload:string)=>void}){
  },[id])
  return <div>
   <div className="info-note" style={{marginBottom:14}}>
-   <Camera size={18}/><p>Arahkan kamera HP ke QR Code yang terpasang pada kendaraan/mesin. Jangan memindai QR voucher atau QR unit lain. Izinkan akses kamera jika diminta.</p>
+   <Camera size={18}/><p>Arahkan kamera ke QR unit di kendaraan/mesin.</p>
   </div>
   {error&&<div className="error" role="alert"><AlertTriangle size={17}/>{error}</div>}
   <div id={id} style={{maxWidth:540,margin:'0 auto',width:'100%'}}/>
-  <p className="approval-caption">Jika kamera gagal terbuka, pastikan HTTPS dan izin kamera aktif. Gunakan browser HP yang mendukung kamera. Pengisian tidak dapat dilanjutkan tanpa verifikasi QR.</p>
+  <p className="approval-caption">Kamera tidak terbuka? Izinkan akses kamera di browser.</p>
  </div>
 }

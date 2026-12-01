@@ -11,7 +11,7 @@ import { InstallButton } from './pwa'
 import { importable } from './masterImport'
 import type { User } from '@supabase/supabase-js'
 import {
-  Activity, AlertCircle, ArrowRight, ArrowUpRight, Bell, Building2, CarFront, Check,
+  AlertCircle, ArrowRight, ArrowUpRight, Bell, Building2, CarFront, Check,
   ChevronRight, CircleHelp, ClipboardList, Database, FileClock, Fuel,
   Gauge, Layers3, LockKeyhole, LogOut, Map as MapIcon, MapPin, Menu, Plus, Receipt, RefreshCw, Search,
   Settings2, ShieldCheck, SlidersHorizontal, Truck, Users, Warehouse, X
@@ -242,8 +242,7 @@ function Dashboard({data,roles,onNavigate,error}: {data:DataMap;roles:string[];o
       </div>
     </div>
     <div className="dashboard-grid lower">
-      <div className="panel"><div className="panel-head"><div><h3>Akses Anda</h3><p>Role terverifikasi dari akun Supabase</p></div><Users size={19}/></div><div className="role-pills">{roles.map(r=><span key={r}>{roleLabels[r]||r}</span>)}</div><p className="subcopy">Akses penambahan/perubahan dibatasi oleh kebijakan database sesuai role.</p></div>
-      <div className="panel"><div className="panel-head"><div><h3>Modul Berikutnya</h3><p>Ringkasan modul lanjutan</p></div><Gauge size={19}/></div><div className="next-list"><span><FileClock size={17}/> Voucher & Approval</span><span><Truck size={17}/> Transaksi dan Mutasi Stok</span><span><Activity size={17}/> Fuel Efficiency km/L & L/HM</span></div><div className="note-strip">Dashboard ini menampilkan data master. Stok awal dan realisasi pengisian dikelola pada menu Saldo Awal Tangki dan Antrean Pengisian BBM; tidak ada angka simulasi.</div></div>
+      <div className="panel"><div className="panel-head"><div><h3>Akses Anda</h3><p>Role akun Anda</p></div><Users size={19}/></div><div className="role-pills">{roles.map(r=><span key={r}>{roleLabels[r]||r}</span>)}</div></div>
     </div>
   </div>
 }
@@ -706,9 +705,9 @@ function AccountsPage({data, currentId}: {data:DataMap;currentId:string}) {
     finally{setWorking('')}
   }
   return <div className="page-content">
-    <div className="page-title"><div><div className="eyebrow">ADMINISTRATOR PORTAL</div><h1>Manajemen Akun</h1><p>Kelola undangan akun dan status pengguna. Otorisasi diproses di server.</p></div>
+    <div className="page-title"><div><div className="eyebrow">ADMINISTRATOR PORTAL</div><h1>Manajemen Akun</h1><p>Undang karyawan dan atur role akun.</p></div>
       <button className="btn primary" onClick={()=>{setError('');setRepairTarget(null);setEditTarget(null);setForm({email:'',full_name:'',employee_code:'',role_code:'DRIVER_OPERATOR',site_id:'',department_id:'',station_id:''});setShowInvite(true)}}><Plus size={18}/>Tambah Karyawan</button></div>
-    <div className="info-note"><ShieldCheck size={18}/><p>Hanya Administrator dapat mengakses operasi akun. Gunakan <strong>Tampilkan Arsip</strong> untuk menemukan email yang belum hilang dari Supabase Auth. Hapus Permanen hanya boleh untuk akun tanpa histori dan memerlukan backend hrb-user-delete; jika masih ada relasi database, operasi akan ditolak.</p></div>
+    <div className="info-note"><ShieldCheck size={18}/><p>Akun nonaktif ada di <strong>Tampilkan Arsip</strong>. Hapus permanen hanya untuk akun tanpa riwayat transaksi.</p></div>
     {error&&<div className="error" style={{marginTop:15}}><AlertCircle size={17}/>{error}</div>}
     {success&&<div className="notice-banner" style={{borderRadius:9,marginTop:15}}><Check size={16}/>{success}</div>}
     <div className="panel master-panel" style={{marginTop:18}}>
@@ -730,8 +729,8 @@ function AccountsPage({data, currentId}: {data:DataMap;currentId:string}) {
         <label className="form-field"><span>Role / Hak Akses *</span><select value={form.role_code} onChange={e=>setForm(f=>({...f,role_code:e.target.value,station_id:'',site_id:'',department_id:['HEAD_LOGISTICS','DEPARTMENT_APPROVER'].includes(e.target.value)?'':f.department_id}))}>{Object.entries(roleLabels).filter(([key])=>key!=='APP_ADMIN').map(([key,value])=><option key={key} value={key}>{value}</option>)}</select></label>
         {!isHeadLogistics&&<label className="form-field"><span>{isSiteApprover?'Site Pengisian / Tugas':'Site Karyawan'} {canSite?'*':''}</span><select value={form.site_id} required={canSite} onChange={e=>setForm(f=>({...f,site_id:e.target.value}))} disabled={canStation}><option value="">— Pilih Site —</option>{data.sites.filter(x=>x.is_active).map(s=><option key={String(s.id)} value={String(s.id)}>{String(s.name)}</option>)}</select></label>}
         {!isHeadLogistics&&!isSiteApprover&&<label className="form-field"><span>Departemen</span><select value={form.department_id} onChange={e=>setForm(f=>({...f,department_id:e.target.value}))}><option value="">— Pilih Departemen —</option>{data.departments.filter(x=>x.is_active).map(d=><option key={String(d.id)} value={String(d.id)}>{String(d.name)}</option>)}</select></label>}
-        {isHeadLogistics&&<div className="info-note form-field wide" role="status"><ShieldCheck size={18}/><p><strong>Lingkup: Seluruh Perusahaan.</strong> Kepala Logistik memiliki akses global ke semua site dan departemen. Penetapan Site Karyawan, Departemen, dan Stasiun BBM tidak diperlukan.</p></div>}
-        {isSiteApprover&&<div className="info-note form-field wide" role="status"><ShieldCheck size={18}/><p><strong>Lingkup Atasan Site.</strong> Pilih satu site pengisian sebagai lokasi kewenangan. Tidak diperlukan departemen. Administrator selanjutnya menetapkan atasan pada menu Pemetaan Atasan Site.</p></div>}
+        {isHeadLogistics&&<div className="info-note form-field wide" role="status"><ShieldCheck size={18}/><p><strong>Lingkup: Seluruh Perusahaan.</strong> Kepala Logistik berlaku untuk semua site; site, departemen, dan stasiun tidak perlu diisi.</p></div>}
+        {isSiteApprover&&<div className="info-note form-field wide" role="status"><ShieldCheck size={18}/><p><strong>Lingkup Atasan Site.</strong> Pilih satu site pengisian. Atasan ditetapkan di menu Pemetaan Atasan Site.</p></div>}
         {canStation&&<label className="form-field wide"><span>Stasiun BBM Tugas *</span><select required value={form.station_id} onChange={e=>setForm(f=>({...f,station_id:e.target.value}))}><option value="">— Pilih Stasiun —</option>{data.fuel_stations.filter(x=>x.is_active).map(s=><option key={String(s.id)} value={String(s.id)}>{String(s.name)}</option>)}</select></label>}
       </div><div className="info-note"><CircleHelp size={18}/><p>{editTarget?'Perubahan disimpan ke profil dan role akun yang sama. Email dan password tidak berubah. Jika role atau penempatan atasan berubah, pemetaan approval lama akan dinonaktifkan untuk ditinjau ulang.':repairTarget?'Akun Auth sudah ada. Form ini hanya melengkapi profil dan role pada akun yang sama, tanpa membuat email/akun baru. Pastikan data identitas benar.':'Email baru akan menerima undangan.  Email yang pernah diarsipkan dapat diaktifkan kembali untuk orang yang sama setelah konfirmasi. Gunakan nama dan kode karyawan lama; role dan lingkup dapat dipilih ulang. Atasan wajib dipetakan kembali. Password tidak disimpan oleh Administrator.'}</p></div></div>
       {error&&<div className="error" role="alert" style={{margin:'0 20px 12px'}}><AlertCircle size={16}/>{error}</div>}
@@ -740,7 +739,7 @@ function AccountsPage({data, currentId}: {data:DataMap;currentId:string}) {
   </div>
 }
 
-function Roadmap({roles}:{roles:string[]}) {return <div className="page-content"><div className="page-title"><div><div className="eyebrow">ROADMAP</div><h1>Modul Tahap Berikutnya</h1><p>Modul lanjutan setelah pengajuan dan persetujuan v0.5.</p></div></div><div className="roadmap-grid">
+function Roadmap({roles}:{roles:string[]}) {return <div className="page-content"><div className="page-title"><div><div className="eyebrow">ROADMAP</div><h1>Modul Tahap Berikutnya</h1><p>Rencana pengembangan berikutnya.</p></div></div><div className="roadmap-grid">
   {[{icon:ClipboardList,title:'Pengajuan & Approval',detail:'Driver → Atasan Site Pengisian → Admin Logistik Site → Kepala Logistik.'},
     {icon:FileClock,title:'Voucher & Tanda Tangan',detail:'Voucher berlaku 24 jam, tanda tangan profil dan versi dokumen.'},
     {icon:Truck,title:'Pengisian BBM',detail:'Scan unit, batas realisasi ≤ persetujuan, pengurangan stok sekali.'},
@@ -850,7 +849,7 @@ function Application({session,onLogout}:{session:SessionData;onLogout:()=>Promis
     workspaceRole==='DEPARTMENT_APPROVER'?'Beranda Atasan Site':
     workspaceRole==='FUEL_ATTENDANT'?'Beranda Petugas Pengisian':
     workspaceRole==='CENTRAL_LOGISTICS_ADMIN'?'Beranda Logistik Pusat':'Beranda'
-  const appVersion='HRB FAST v0.9.0'
+  const appVersion='HRB FAST v0.9.1'
   return <div className={'app-shell'+(flMode?' fl-mode':'')}>
     {mobileNav&&<div className="sidebar-shade" onClick={()=>setMobileNav(false)}/>}
     <aside className={'sidebar '+(mobileNav?'show':'')}><div className="sidebar-brand"><Brand light/><button className="sidebar-close" onClick={()=>setMobileNav(false)}><X size={18}/></button></div>
@@ -955,6 +954,6 @@ export default function App(){
   if(checking || (user && !sessionData && !sessionError))return <div className="boot"><Brand/><div className="boot-spinner"/><p>Memverifikasi sesi pengguna...</p></div>
   if(!user)return <Login onLogin={login} onReset={resetPassword} initialMessage={authLinkError}/>
   if(passwordFlow !== 'none')return <PasswordSetup mode={passwordFlow} onDone={()=>setPasswordFlow('none')}/>
-  if(sessionError)return <div className="setup-screen"><div className="setup-card"><Brand/><div className="setup-divider"/><AlertCircle size={35} color="#ce6847"/><h1>Akses belum tersedia</h1><p>{sessionError}</p><p className="hint">Pastikan Administrator telah membuat profil, memberikan role aktif, dan kebijakan RLS telah diuji.</p><button className="btn primary" onClick={()=>void logout()}>Keluar akun <LogOut size={16}/></button></div></div>
+  if(sessionError)return <div className="setup-screen"><div className="setup-card"><Brand/><div className="setup-divider"/><AlertCircle size={35} color="#ce6847"/><h1>Akses belum tersedia</h1><p>{sessionError}</p><p className="hint">Hubungi Administrator untuk mengaktifkan profil dan role akun Anda.</p><button className="btn primary" onClick={()=>void logout()}>Keluar akun <LogOut size={16}/></button></div></div>
   return sessionData?<Application session={sessionData} onLogout={logout}/>:null
 }
