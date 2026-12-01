@@ -1,8 +1,8 @@
 {
-  "app": "HRB FUEL",
-  "ui": "v0.8.1",
-  "feature": "Tema Navy korporat (navy, biru royal, aksen emas) + ikon baru; Nota BBM tersembunyi (beli BBM di SPBU/Pertamini + foto nota + GPS), peta isi BBM admin, beranda mobile driver/petugas gaya FuelLog; PWA lengkap (service worker, ikon PNG, tombol Pasang aplikasi)",
+  "app": "HRB FAST",
+  "ui": "v0.9.0",
+  "feature": "Rebranding HRB FAST (Fuel Administration & Stock Tracking) + logo PT HRB, halaman login sederhana, UI lebih rapi (eyebrow/teks berlebih dihapus, font Plus Jakarta Sans), ikon PWA logo HRB; tetap tema Navy korporat",
   "requires_sql": "database/HRB_FUEL_v0.8_nota_bbm.sql",
   "sql_change": false,
-  "note": "Tidak ada SQL baru (v0.8 sudah terpasang). Fitur Nota: ketuk tulisan versi 5x cepat."
+  "note": "Tidak ada SQL baru. Fitur Nota: ketuk tulisan versi 5x cepat."
 }
