@@ -1,10 +1,10 @@
-/* HRB FUEL service worker — v0.8.0
+/* HRB FUEL service worker — v0.8.1
  * - Halaman (navigasi): network-first → selalu versi terbaru saat online, cadangan cache saat offline.
  * - /assets/* (file hash Vite): cache-first (aman karena nama file berubah tiap build).
  * - Peta (Leaflet unpkg + tile OSM) & font Google: stale-while-revalidate, dibatasi jumlahnya.
  * - Supabase (data, login, foto) TIDAK pernah di-cache.
  */
-const VERSION = 'hrb-fuel-v0.8.0'
+const VERSION = 'hrb-fuel-v0.8.1'
 const SHELL = VERSION + '-shell'
 const ASSETS = 'hrb-fuel-assets'
 const EXTRA = 'hrb-fuel-extra'
