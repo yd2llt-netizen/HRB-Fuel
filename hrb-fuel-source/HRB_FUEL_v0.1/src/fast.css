@@ -63,3 +63,13 @@ h1,h2,h3,.brand-title,.metric-value,.fl-home h1,.fl-hero h1{font-family:'Plus Ja
  .fast-login-card{padding:30px 22px 22px;border-radius:18px}
 }
 .dashboard-grid.lower:has(>.panel:only-child){grid-template-columns:1fr}
+
+
+/* PWA release prompt: users control when to refresh, preserving unsaved forms. */
+.hrb-update-banner{display:flex;gap:14px;align-items:center;justify-content:space-between;margin:12px 20px;padding:13px 16px;background:#e8f1ff;border:1px solid #a6c8ff;border-radius:14px;color:#14386d;box-shadow:0 4px 15px #0f1e3a0c}
+.hrb-update-banner>div{display:grid;gap:4px;min-width:0}
+.hrb-update-banner strong{font-size:13px}
+.hrb-update-banner small{font-size:11px;color:#385c87;line-height:1.5}
+.hrb-update-banner button{display:inline-flex;align-items:center;justify-content:center;gap:7px;flex-shrink:0;background:#1d4ed8;border:0;border-radius:9px;padding:11px 13px;color:#fff;font:inherit;font-weight:700;font-size:12px;cursor:pointer}
+.hrb-update-banner button:hover{background:#1e40af}
+@media(max-width:760px){.hrb-update-banner{margin:10px 12px;padding:11px;align-items:stretch;flex-direction:column;gap:10px}.hrb-update-banner button{width:100%;min-height:42px}}
