@@ -1,8 +1,8 @@
 {
-  "app": "HRB FUEL",
-  "ui": "v0.8.1",
-  "feature": "Tema Navy korporat (navy, biru royal, emas) pada aplikasi live desktop dan HP; Nota BBM, mobile Driver/Petugas, PWA tetap tersedia",
+  "app": "HRB FAST",
+  "ui": "v0.9.0",
+  "feature": "Rebranding HRB FAST (Fuel Administration & Stock Tracking) + logo PT HRB, halaman login sederhana, UI lebih rapi (eyebrow/teks berlebih dihapus, font Plus Jakarta Sans), ikon PWA logo HRB; tetap tema Navy korporat",
   "requires_sql": "database/HRB_FUEL_v0.8_nota_bbm.sql",
   "sql_change": false,
-  "note": "Sinkronisasi tema frontend; tidak ada SQL baru dan tidak mengubah transaksi"
-}
+  "note": "Tidak ada SQL baru. Fitur Nota: ketuk tulisan versi 5x cepat."
+}

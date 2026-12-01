@@ -111,8 +111,8 @@ const pretty = (key: string) => ({
 
 function Brand({ light = false }: { light?: boolean }) {
   return <div className={'brand ' + (light ? 'brand-light' : '')}>
-    <div className="brand-icon"><Fuel size={22} strokeWidth={2.35}/></div>
-    <div><div className="brand-title">HRB <span>FUEL</span></div><div className="brand-subtitle">FUEL MANAGEMENT SYSTEM</div></div>
+    <img className="brand-logo" src="/hrb-logo.png" alt="PT Hutan Rindang Banua" width={44} height={44}/>
+    <div><div className="brand-title">HRB <span>FAST</span></div><div className="brand-subtitle">Fuel Administration &amp; Stock Tracking</div></div>
   </div>
 }
 
@@ -120,7 +120,7 @@ function SetupScreen() {
   return <div className="setup-screen"><div className="setup-card">
     <Brand /><div className="setup-divider"/><div className="setup-icon"><Settings2 size={26}/></div>
     <h1>Hubungkan project Supabase</h1>
-    <p>Aplikasi React sudah disiapkan. Agar login dan data Master HRB FUEL aktif, isi konfigurasi pada file <code>.env.local</code> di komputer Anda.</p>
+    <p>Aplikasi React sudah disiapkan. Agar login dan data Master HRB FAST aktif, isi konfigurasi pada file <code>.env.local</code> di komputer Anda.</p>
     <div className="code-sample">VITE_SUPABASE_URL=https://PROJECT_REF.supabase.co<br/>VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...</div>
     <p className="hint">Gunakan <b>Publishable Key</b>, bukan <b>Secret / service_role key</b>. Key dapat ditemukan pada Project Settings → API Keys. Restart server setelah mengubah file.</p>
   </div></div>
@@ -161,7 +161,7 @@ function PasswordSetup({ mode, onDone }: { mode: Exclude<PasswordFlow, 'none'>; 
   }
   return <div className="setup-screen"><div className="setup-card">
     <Brand/><div className="setup-divider"/><div className="setup-icon"><LockKeyhole size={26}/></div>
-    <h1>{mode === 'invite' ? 'Aktivasi akun HRB FUEL' : 'Buat password baru'}</h1>
+    <h1>{mode === 'invite' ? 'Aktivasi akun HRB FAST' : 'Buat password baru'}</h1>
     <p>{mode === 'invite' ? 'Undangan berhasil diverifikasi. Tetapkan password pribadi untuk akun Anda.' : 'Tautan pemulihan berhasil diverifikasi. Masukkan password baru.'}</p>
     <form className="login-form" onSubmit={submit}>
       <label>Password Baru<input type="password" autoComplete="new-password" value={password} onChange={e=>setPassword(e.target.value)} required minLength={10} placeholder="Minimal 10 karakter"/></label>
@@ -195,27 +195,21 @@ function Login({ onLogin, onReset, initialMessage = '' }: { onLogin: (e: string,
     if (result) setError(result)
     setPending(false)
   }
-  return <div className="login-layout">
-    <section className="login-side"><Brand light/><div className="login-side-content">
-      <div className="eyebrow light">PT HUTAN RINDANG BANUA</div>
-      <h1>Fuel operations,<br/><em>under control.</em></h1>
-      <p>Satu sistem terintegrasi untuk identitas unit, stasiun, persediaan, dan pengendalian solar perusahaan.</p>
-      <div className="side-line"/><div className="side-stat"><div><span>06</span><small>Lokasi Operasional</small></div><div><span>07</span><small>Jenis Pengguna</small></div><div><span>01</span><small>Pusat Kendali</small></div></div>
-    </div><div className="login-foot">INTERNAL ENTERPRISE SYSTEM <span>•</span> DEVELOPMENT v0.6</div></section>
-    <section className="login-main"><div className="login-card">
-      <div className="login-lock"><LockKeyhole size={24}/></div>
-      <div className="eyebrow">SECURE ACCESS</div><h2>Masuk ke HRB FUEL</h2>
-      <p>Gunakan akun yang telah dibuat oleh Administrator melalui Supabase Authentication.</p>
+  return <div className="fast-login">
+    <div className="fast-login-card">
+      <img src="/hrb-logo.png" alt="PT Hutan Rindang Banua" className="fast-login-logo" width={76} height={76}/>
+      <h1>HRB FAST</h1>
+      <p className="fast-login-sub">Fuel Administration &amp; Stock Tracking</p>
       <form onSubmit={submit} className="login-form">
-        <label>Email Perusahaan<input type="email" autoComplete="username" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="nama@perusahaan.com"/></label>
-        <label>Password<input type="password" autoComplete="current-password" required value={password} onChange={e=>setPassword(e.target.value)} placeholder="Masukkan password"/></label>
+        <label>Email<input type="email" autoComplete="username" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="nama@perusahaan.com"/></label>
+        <label>Password<input type="password" autoComplete="current-password" required value={password} onChange={e=>setPassword(e.target.value)} placeholder="Password"/></label>
         {error && <div className="error"><AlertCircle size={16}/>{error}</div>}
         {info && <p className="hint" role="status">{info}</p>}
-        <button type="button" className="inline-action" onClick={()=>void resetPassword()} disabled={resetPending}>{resetPending?'Mengirim...':'Lupa password / tautan undangan kedaluwarsa?'}</button>
-        <button type="submit" className="btn primary login-submit" disabled={pending}>{pending?'Memverifikasi...':'Masuk ke Dashboard'}<ArrowRight size={17}/></button>
+        <button type="submit" className="btn primary login-submit" disabled={pending}>{pending?'Memverifikasi...':'Masuk'}</button>
+        <button type="button" className="fast-link" onClick={()=>void resetPassword()} disabled={resetPending}>{resetPending?'Mengirim...':'Lupa password?'}</button>
       </form>
-      <div className="secure-note"><ShieldCheck size={17}/> Akses aplikasi dilindungi Authentication dan RLS Supabase.</div>
-    </div></section>
+    </div>
+    <div className="fast-login-foot">© 2026 PT Hutan Rindang Banua</div>
   </div>
 }
 
@@ -236,7 +230,7 @@ function Dashboard({data,roles,onNavigate,error}: {data:DataMap;roles:string[];o
   }))
   const maxUnits = Math.max(1,...bySite.map(d=>d.units))
   return <div className="page-content">
-    <div className="page-title"><div><div className="eyebrow">OPERATIONAL OVERVIEW</div><h1>Dashboard Pusat</h1><p>Ringkasan data master berdasarkan database HRB FUEL Anda.</p></div><span className="stage-label"><span className="stage-dot"/> DEVELOPMENT v0.6</span></div>
+    <div className="page-title"><div><h1>Dashboard Pusat</h1><p>Ringkasan data master seluruh site.</p></div></div>
     {error && <div className="error"><AlertCircle size={18}/>{error}</div>}
     <div className="metric-grid">{stats.map(s=><div className="metric" key={s.label}><div className={'metric-icon '+s.shade}><s.icon size={21}/></div><div className="metric-value">{shortNumber(s.v)}<span>{s.suffix}</span></div><div className="metric-label">{s.label}</div><div className="metric-line"/></div>)}</div>
     <div className="dashboard-grid">
@@ -856,11 +850,11 @@ function Application({session,onLogout}:{session:SessionData;onLogout:()=>Promis
     workspaceRole==='DEPARTMENT_APPROVER'?'Beranda Atasan Site':
     workspaceRole==='FUEL_ATTENDANT'?'Beranda Petugas Pengisian':
     workspaceRole==='CENTRAL_LOGISTICS_ADMIN'?'Beranda Logistik Pusat':'Beranda'
-  const appVersion='HRB FUEL v0.8.1 · TEMA NAVY KORPORAT'
+  const appVersion='HRB FAST v0.9.0'
   return <div className={'app-shell'+(flMode?' fl-mode':'')}>
     {mobileNav&&<div className="sidebar-shade" onClick={()=>setMobileNav(false)}/>}
     <aside className={'sidebar '+(mobileNav?'show':'')}><div className="sidebar-brand"><Brand light/><button className="sidebar-close" onClick={()=>setMobileNav(false)}><X size={18}/></button></div>
-      <div className="sidebar-workspace"><span className="workspace-dot"/><div><strong>HRB FUEL</strong><small>{roleLabels[workspaceRole]||'Role belum ditetapkan'}</small></div></div>
+      <div className="sidebar-workspace"><span className="workspace-dot"/><div><small>Mode kerja</small><strong>{roleLabels[workspaceRole]||'Role belum ditetapkan'}</strong></div></div>
       {activeWorkspaces.length>1&&<div className="role-workspace-switch">
        <label htmlFor="hrb-workspace-role">Pilih mode kerja</label>
        <select id="hrb-workspace-role" aria-label="Pilih mode kerja aktif" value={workspaceRole}
@@ -870,7 +864,7 @@ function Application({session,onLogout}:{session:SessionData;onLogout:()=>Promis
        </select>
       </div>}
       <nav className="sidebar-nav">{items.map(group=><div className="nav-section" key={group.heading}><div className="nav-heading">{group.heading}</div>{group.entries.map(e=><button key={e.id} className={'nav-link '+(active===e.id?'active':'')} onClick={()=>navigate(e.id)}><e.icon size={18}/><span>{e.label}</span>{active===e.id&&<ChevronRight size={15}/>}</button>)}</div>)}</nav>
-      <div className="sidebar-bottom"><div className="sidebar-help"><ShieldCheck size={19}/><div><strong>Protected Workspace</strong><small>Supabase Authentication + RLS</small></div></div><InstallButton/><div className="sidebar-version" onClick={versionTap} role="presentation">{appVersion}</div></div>
+      <div className="sidebar-bottom"><InstallButton/><div className="sidebar-version" onClick={versionTap} role="presentation">{appVersion}</div></div>
     </aside>
     <div className="main-layout"><header className="topbar"><div className="topbar-left"><button className="hamburger icon-button" onClick={()=>setMobileNav(true)} aria-label="Buka menu"><Menu size={20}/></button><span className="breadcrumb-start">Workspace</span><ChevronRight size={15}/><strong>{active==='overview'?workspaceHomeLabel:active==='roadmap'?'Pengembangan':active==='accounts'?'Manajemen Akun':active==='approval-map'?'Pemetaan Atasan Site':active==='my-signature'?'Tanda Tangan Saya':active==='fuel-requests'?'Pengajuan & Approval':active==='fuel-attendant'?'Antrean Pengisian BBM':active==='fuel-opening'?'Saldo Awal Tangki':active==='fuel-inventory'?'Manajemen Stok Solar':active==='nota-bbm'?'Beli BBM (Nota)':active==='nota-admin'?'Nota BBM & Peta':names[active as TableKey]}</strong></div><div className="topbar-actions">
       <button onClick={()=>void refresh()} className="icon-button" aria-label="Muat ulang data" title="Refresh" disabled={loading}><RefreshCw size={18} className={loading?'spin':''}/></button>
@@ -895,7 +889,7 @@ function Application({session,onLogout}:{session:SessionData;onLogout:()=>Promis
       {mobileShortcuts.map(entry=><button type="button" key={entry.id} className={active===entry.id?'active':''}
         onClick={()=>navigate(entry.id)}><entry.icon size={20}/>{entry.label==='Pengajuan & Approval'?'Pengajuan':entry.label==='Antrean Pengisian BBM'?'Pengisian':entry.label==='Manajemen Stok Solar'?'Stok':entry.label==='Manajemen Akun'?'Akun':entry.label==='Pemetaan Atasan Site'?'Approval':entry.label==='Tanda Tangan Saya'?'TTD':entry.label==='Beli BBM (Nota)'?'Nota':entry.label}</button>)}
       <button type="button" onClick={()=>setMobileNav(true)} aria-label="Buka menu lainnya"><Menu size={20}/>Menu</button>
-      <button type="button" className="mobile-logout-action" disabled={logoutBusy} onClick={()=>void performLogout()} aria-label="Logout dari HRB FUEL"><LogOut size={20}/>Logout</button>
+      <button type="button" className="mobile-logout-action" disabled={logoutBusy} onClick={()=>void performLogout()} aria-label="Logout dari HRB FAST"><LogOut size={20}/>Logout</button>
     </nav>
     <footer className="footer"><span>© 2026 PT Hutan Rindang Banua</span><span>{loading?'Memuat data...':'Connected environment'} <span className="online-dot"/></span></footer>
     </div>
