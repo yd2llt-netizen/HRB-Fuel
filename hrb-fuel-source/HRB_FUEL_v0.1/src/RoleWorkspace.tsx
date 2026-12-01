@@ -71,10 +71,10 @@ export function RoleHome({
  const links=(homeShortcuts[role]||[]).filter(x=>allowed.has(x))
  const friendly=(fullName||'Pengguna').trim()
  return <div className="page-content">
-  <div className="page-title">
+  <div className="page-title role-home-title">
    <div>
     <h1>{friendly?('Selamat datang, '+friendly):'Beranda'}</h1>
-    <p>{roleLabels[role]||'Pengguna'}</p>
+    <p className="keep">{roleLabels[role]||'Pengguna'}</p>
    </div>
   </div>
   {['SITE_LOGISTICS_ADMIN','HEAD_LOGISTICS','CENTRAL_LOGISTICS_ADMIN'].includes(role)&&<StockLedgerDashboard mode="home"/>}

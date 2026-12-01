@@ -1,8 +1,0 @@
-{
-  "app": "HRB FAST",
-  "ui": "v0.9.2",
-  "feature": "Tampilan HP semua role: beranda ubin 2 kolom, tabel otomatis jadi kartu, dialog bottom sheet, paragraf penjelas disembunyikan di HP; Teks seluruh halaman dipersingkat (petunjuk ringkas, label versi pengembangan dihapus, panel Modul Berikutnya dihapus); Rebranding HRB FAST (Fuel Administration & Stock Tracking) + logo PT HRB, halaman login sederhana, UI lebih rapi (eyebrow/teks berlebih dihapus, font Plus Jakarta Sans), ikon PWA logo HRB; tetap tema Navy korporat",
-  "requires_sql": "database/HRB_FUEL_v0.8_nota_bbm.sql",
-  "sql_change": false,
-  "note": "Tidak ada SQL baru. Fitur Nota: ketuk tulisan versi 5x cepat."
-}

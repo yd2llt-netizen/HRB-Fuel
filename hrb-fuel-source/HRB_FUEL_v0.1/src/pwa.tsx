@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Download, Share, X } from 'lucide-react'
+import { Download, Share, X, RefreshCw } from 'lucide-react'
 
 /**
  * PWA HRB FUEL: daftar service worker (hanya build produksi) + tombol "Pasang aplikasi".
@@ -7,6 +7,7 @@ import { Download, Share, X } from 'lucide-react'
  */
 type InstallPromptEvent=Event&{prompt:()=>Promise<void>;userChoice:Promise<{outcome:'accepted'|'dismissed'}>}
 let deferred:InstallPromptEvent|null=null
+let updateAvailable=false
 const listeners=new Set<()=>void>()
 const emit=()=>listeners.forEach(f=>f())
 
@@ -15,6 +16,12 @@ export function initPwa(){
  window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e as InstallPromptEvent;emit()})
  window.addEventListener('appinstalled',()=>{deferred=null;emit()})
  if('serviceWorker' in navigator&&import.meta.env.PROD){
+  const hadController=Boolean(navigator.serviceWorker.controller)
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{
+   // Never reload an active voucher/stock form automatically.
+   // Notify only when an already-controlled app receives a newer worker.
+   if(hadController){updateAvailable=true;emit()}
+  })
   window.addEventListener('load',()=>{
    navigator.serviceWorker.register('/sw.js').then(reg=>{
     // Cek versi baru tiap 1 jam selama aplikasi terbuka.
@@ -74,4 +81,20 @@ export function InstallButton(){
  const p=useInstallPrompt()
  if(!p.canPrompt)return null
  return <button type="button" className="sidebar-install" onClick={()=>void p.install()}><Download size={16}/> Pasang aplikasi</button>
+}
+
+/** Safe update prompt for installed mobile PWA. User chooses when to reload
+ * so unsaved stock/approval/driver forms are never discarded automatically. */
+export function VersionUpdateNotice(){
+ const [,setTick]=useState(0)
+ useEffect(()=>{
+  const f=()=>setTick(n=>n+1)
+  listeners.add(f)
+  return()=>{listeners.delete(f)}
+ },[])
+ if(!updateAvailable)return null
+ return <div className="hrb-update-banner" role="status">
+  <div><strong>Versi baru HRB FAST tersedia</strong><small>Simpan pekerjaan Anda sebelum memuat ulang aplikasi.</small></div>
+  <button type="button" onClick={()=>window.location.reload()}><RefreshCw size={16}/> Muat versi baru</button>
+ </div>
 }
