@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "HRB FUEL Management System",
-  "short_name": "HRB FUEL",
-  "description": "Fuel operations management PT Hutan Rindang Banua",
+  "name": "HRB FAST · Fuel Administration & Stock Tracking",
+  "short_name": "HRB FAST",
+  "description": "Fuel Administration & Stock Tracking — PT Hutan Rindang Banua",
   "lang": "id",
   "dir": "ltr",
   "start_url": "/",
@@ -37,12 +37,6 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
-    },
-    {
-      "src": "/icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any"
     }
   ]
 }
