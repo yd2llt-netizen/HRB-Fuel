@@ -13,6 +13,18 @@ const errors = []
 if (existsSync('HRB_FUEL_v0.1')) {
   errors.push('Found duplicate HRB_FUEL_v0.1/ folder inside build directory. Move changes into this canonical folder.')
 }
+// Guard against a future update uploaded to root /package.json while Cloudflare
+// still builds the older nested app. Older root copies are tolerated for now.
+if (existsSync('../../package.json')) {
+  const oldVersion = JSON.parse(read('../../package.json')).version
+  const parts = s => String(s).split(/[.-]/).slice(0,3).map(x=>Number(x))
+  const [a,b,c] = parts(version)
+  const [x,y,z] = parts(oldVersion)
+  if ([a,b,c,x,y,z].every(Number.isFinite) &&
+      (x>a || (x===a && y>b) || (x===a && y===b && z>c))) {
+    errors.push('Root package.json is newer than the canonical app. Move the root changes into hrb-fuel-source/HRB_FUEL_v0.1/ before releasing.')
+  }
+}
 if (marker.app !== 'HRB FAST' || marker.ui !== 'v' + version) {
   errors.push('Deploy marker and package.json version must match HRB FAST v' + version)
 }
