@@ -1,8 +1,8 @@
 {
   "app": "HRB FUEL",
-  "ui": "v0.8.0",
-  "feature": "Nota BBM tersembunyi (beli BBM di SPBU/Pertamini + foto nota + GPS), peta isi BBM admin, beranda mobile driver/petugas gaya FuelLog; PWA lengkap (service worker, ikon PNG, tombol Pasang aplikasi)",
+  "ui": "v0.8.1",
+  "feature": "Tema Navy korporat (navy, biru royal, emas) pada aplikasi live desktop dan HP; Nota BBM, mobile Driver/Petugas, PWA tetap tersedia",
   "requires_sql": "database/HRB_FUEL_v0.8_nota_bbm.sql",
-  "sql_change": true,
-  "note": "Jalankan SQL v0.8 sebelum merge ke main. Fitur Nota dibuka: ketuk tulisan versi 5x cepat."
-}
+  "sql_change": false,
+  "note": "Sinkronisasi tema frontend; tidak ada SQL baru dan tidak mengubah transaksi"
+}

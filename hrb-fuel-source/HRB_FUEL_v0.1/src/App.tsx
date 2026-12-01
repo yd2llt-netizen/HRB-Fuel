@@ -856,7 +856,7 @@ function Application({session,onLogout}:{session:SessionData;onLogout:()=>Promis
     workspaceRole==='DEPARTMENT_APPROVER'?'Beranda Atasan Site':
     workspaceRole==='FUEL_ATTENDANT'?'Beranda Petugas Pengisian':
     workspaceRole==='CENTRAL_LOGISTICS_ADMIN'?'Beranda Logistik Pusat':'Beranda'
-  const appVersion='HRB FUEL v0.8.0 · NOTA BBM & MOBILE DRIVER'
+  const appVersion='HRB FUEL v0.8.1 · TEMA NAVY KORPORAT'
   return <div className={'app-shell'+(flMode?' fl-mode':'')}>
     {mobileNav&&<div className="sidebar-shade" onClick={()=>setMobileNav(false)}/>}
     <aside className={'sidebar '+(mobileNav?'show':'')}><div className="sidebar-brand"><Brand light/><button className="sidebar-close" onClick={()=>setMobileNav(false)}><X size={18}/></button></div>

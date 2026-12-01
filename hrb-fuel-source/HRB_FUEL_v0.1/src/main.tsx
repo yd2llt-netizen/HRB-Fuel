@@ -5,6 +5,7 @@ import { initPwa } from './pwa'
 import './styles.css'
 import './hrb-v06.css'
 import './fuellog-mobile.css'
+import './theme-navy.css'
 
 initPwa()
 
