@@ -7,7 +7,7 @@ import { RoleHome, workspaceOrder, workspacePaths, mobileShortcutOrder } from '.
 import { ImportDialog, QrDialog, GpsCapture } from './MasterTools'
 import { NotaAdminPage, NotaBbmPage, readNotaUnlock, useSecretTap, writeNotaUnlock } from './NotaBbm'
 import { FuelMobileHome } from './FuelMobileHome'
-import { InstallButton } from './pwa'
+import { InstallButton, VersionUpdateNotice } from './pwa'
 import { importable } from './masterImport'
 import type { User } from '@supabase/supabase-js'
 import {
@@ -872,6 +872,7 @@ function Application({session,onLogout}:{session:SessionData;onLogout:()=>Promis
       <button className="icon-button logout" title="Keluar akun" aria-label="Keluar akun" disabled={logoutBusy}
        onClick={()=>void performLogout()}><LogOut size={19}/></button>
     </div></header>
+    <VersionUpdateNotice/>
     {notice&&<div className="notice-banner"><Bell size={16}/>{notice}<button onClick={()=>setNotice('')}><X size={15}/></button></div>}
     {!allowedPaths.has(active)?<RoleHome role={workspaceRole} fullName={textValue(session.profile||{},'full_name')} onNavigate={navigate}/>
       : active==='overview'?workspaceRole==='APP_ADMIN'
