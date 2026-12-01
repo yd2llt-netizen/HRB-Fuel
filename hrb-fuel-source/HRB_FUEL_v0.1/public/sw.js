@@ -1,19 +1,19 @@
-/* HRB FUEL service worker — v0.8.1
+/* HRB FAST service worker — v0.9.0
  * - Halaman (navigasi): network-first → selalu versi terbaru saat online, cadangan cache saat offline.
  * - /assets/* (file hash Vite): cache-first (aman karena nama file berubah tiap build).
  * - Peta (Leaflet unpkg + tile OSM) & font Google: stale-while-revalidate, dibatasi jumlahnya.
  * - Supabase (data, login, foto) TIDAK pernah di-cache.
  */
-const VERSION = 'hrb-fuel-v0.8.1'
+const VERSION = 'hrb-fast-v0.9.0'
 const SHELL = VERSION + '-shell'
-const ASSETS = 'hrb-fuel-assets'
-const EXTRA = 'hrb-fuel-extra'
-const PRECACHE = ['/', '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png', '/favicon-32.png']
+const ASSETS = 'hrb-fast-assets'
+const EXTRA = 'hrb-fast-extra'
+const PRECACHE = ['/', '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png', '/favicon-32.png', '/hrb-logo.png']
 const OFFLINE_HTML = '<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
-  '<title>HRB FUEL · Offline</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;font-family:system-ui,sans-serif;background:#f7f9f9;color:#193334}' +
+  '<title>HRB FAST · Offline</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;font-family:system-ui,sans-serif;background:#f4f6fb;color:#0f1e3a}' +
   'div{max-width:340px;padding:28px;text-align:center}b{display:block;font-size:20px;margin:14px 0 8px}p{color:#647b7c;line-height:1.6;font-size:14px}' +
-  'button{margin-top:16px;border:0;border-radius:12px;background:#0e786e;color:#fff;font-weight:800;padding:13px 20px;font-size:14px}</style></head>' +
-  '<body><div><img src="/icon-192.png" width="72" height="72" alt=""><b>Tidak ada koneksi</b><p>HRB FUEL butuh internet untuk menyimpan pengajuan, pengisian dan nota. Periksa sinyal lalu coba lagi.</p>' +
+  'button{margin-top:16px;border:0;border-radius:12px;background:#1d4ed8;color:#fff;font-weight:800;padding:13px 20px;font-size:14px}</style></head>' +
+  '<body><div><img src="/hrb-logo.png" width="72" height="72" alt=""><b>Tidak ada koneksi</b><p>HRB FAST butuh internet untuk menyimpan pengajuan, pengisian dan nota. Periksa sinyal lalu coba lagi.</p>' +
   '<button onclick="location.reload()">Coba lagi</button></div></body></html>'
 
 self.addEventListener('install', event => {
@@ -23,7 +23,7 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
     const keys = await caches.keys()
-    await Promise.all(keys.filter(k => k.startsWith('hrb-fuel-v') && k !== SHELL).map(k => caches.delete(k)))
+    await Promise.all(keys.filter(k => (k.startsWith('hrb-fuel-') || k.startsWith('hrb-fast-v')) && k !== SHELL).map(k => caches.delete(k)))
     await trim(ASSETS, 80)
     await trim(EXTRA, 400)
     await self.clients.claim()
