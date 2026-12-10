@@ -29,13 +29,13 @@ export type NotaPurchase={
  site_id?:string|null;site_name?:string|null;fuel_type:string;liters:number;
  price_per_liter:number|null;total_rp:number;meter_type:string;meter_value:number|null;
  latitude:number|null;longitude:number|null;gps_accuracy_m?:number|null;location_manual:boolean;
- place_note:string;photo_path:string;note:string;purchased_at:string
+ place_note:string;photo_path:string;meter_photo_path?:string;note:string;purchased_at:string
 }
 type MapNota={kind:'NOTA';id:string;lat:number;lng:number;label:string;who:string;liters:number;total_rp:number;manual:boolean;at:string;site:string|null}
 type MapTank={kind:'TANGKI';id:string;lat:number;lng:number;label:string;site:string|null;fills:number;liters:number;last_at:string}
 type MapData={nota:MapNota[];tangki:MapTank[]}
 
-const fuelTypes=[
+export const fuelTypes=[
  {value:'SOLAR',label:'Solar',price:6800},
  {value:'DEXLITE',label:'Dexlite',price:13300},
  {value:'PERTAMINA_DEX',label:'Pertamina Dex',price:13600},
@@ -44,15 +44,15 @@ const fuelTypes=[
  {value:'LAINNYA',label:'Lainnya',price:0}
 ] as const
 const fuelLabel=(v:string)=>fuelTypes.find(f=>f.value===v)?.label||v
-const rp=(v:number|null|undefined)=>v==null?'—':'Rp '+Math.round(Number(v)).toLocaleString('id-ID')
-const lt=(v:number|null|undefined)=>v==null?'—':Number(v).toLocaleString('id-ID',{maximumFractionDigits:2})+' L'
+export const rp=(v:number|null|undefined)=>v==null?'—':'Rp '+Math.round(Number(v)).toLocaleString('id-ID')
+export const lt=(v:number|null|undefined)=>v==null?'—':Number(v).toLocaleString('id-ID',{maximumFractionDigits:2})+' L'
 const dt=(v:string)=>{const d=new Date(v);return Number.isNaN(d.getTime())?'—':d.toLocaleString('id-ID',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})}
-const num=(s:string)=>{const n=Number(String(s).replace(/\s/g,'').replace(',','.'));return Number.isFinite(n)?n:NaN}
+export const num=(s:string)=>{const n=Number(String(s).replace(/\s/g,'').replace(',','.'));return Number.isFinite(n)?n:NaN}
 const escMap:Record<string,string>={'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}
 const esc=(s:unknown)=>String(s??'').replace(/[&<>"']/g,c=>escMap[c]||c)
 const localNow=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16)}
 
-function errText(e:unknown){
+export function errText(e:unknown){
  if(e&&typeof e==='object'){
   const o=e as Record<string,unknown>
   if(o.code==='PGRST202')return 'SQL HRB_FUEL_v0.8_nota_bbm.sql belum terpasang di Supabase.'
@@ -66,7 +66,7 @@ function errText(e:unknown){
 }
 
 /** Perkecil foto (maks 1024 px, JPEG ±150 KB) dan beri stempel teks di bawah seperti FuelLog. */
-async function compressPhoto(file:File,stamp:string[]):Promise<Blob>{
+export async function compressPhoto(file:File,stamp:string[]):Promise<Blob>{
  const url=URL.createObjectURL(file)
  try{
   const img=await new Promise<HTMLImageElement>((resolve,reject)=>{
@@ -89,7 +89,7 @@ async function compressPhoto(file:File,stamp:string[]):Promise<Blob>{
  }finally{URL.revokeObjectURL(url)}
 }
 
-function unitLabel(u:DataRow){
+export function unitLabel(u:DataRow){
  return [textValue(u,'registration_plate'),textValue(u,'unit_code'),[textValue(u,'brand'),textValue(u,'model')].filter(Boolean).join(' ')]
   .filter(Boolean).join(' · ')
 }
