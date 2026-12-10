@@ -42,7 +42,7 @@ export const roleLabels: Record<string, string> = {
 /** Peran yang boleh dipilih saat menambah/mengedit karyawan (model 5 peran). */
 export const assignableRoles=['DRIVER_OPERATOR','SITE_LOGISTICS_ADMIN','DEPARTMENT_APPROVER','HEAD_LOGISTICS'] as const
 
-export const canWrite = (roles: string[], table: TableKey) => roles.includes('APP_ADMIN') || (roles.includes('HEAD_LOGISTICS') && ['fuel_stations','fuel_tanks','units'].includes(table))
+export const canWrite = (roles: string[], table: TableKey) => roles.includes('APP_ADMIN') || (roles.includes('HEAD_LOGISTICS') && ['fuel_stations','fuel_tanks','units'].includes(table)) || (roles.includes('SITE_LOGISTICS_ADMIN') && table === 'units')
 
 export function textValue(row: DataRow, key: string) {
   const value = row[key]

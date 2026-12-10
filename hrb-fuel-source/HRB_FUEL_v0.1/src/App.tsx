@@ -174,7 +174,7 @@ function PasswordSetup({ mode, onDone }: { mode: Exclude<PasswordFlow, 'none'>; 
   </div></div>
 }
 
-function Login({ onLogin, onReset, initialMessage = '' }: { onLogin: (e: string, p: string) => Promise<string | null>; onReset: (email: string) => Promise<string | null>; initialMessage?: string }) {
+function Login({ onLogin, onReset, initialMessage = '', title = 'HRB FAST', subtitle = 'Fuel Administration & Stock Tracking', onBack }: { onLogin: (e: string, p: string) => Promise<string | null>; onReset: (email: string) => Promise<string | null>; initialMessage?: string; title?: string; subtitle?: string; onBack?: () => void }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [pending, setPending] = useState(false)
@@ -199,8 +199,8 @@ function Login({ onLogin, onReset, initialMessage = '' }: { onLogin: (e: string,
   return <div className="fast-login">
     <div className="fast-login-card">
       <img src="/hrb-logo.png" alt="PT Hutan Rindang Banua" className="fast-login-logo" width={76} height={76}/>
-      <h1>HRB FAST</h1>
-      <p className="fast-login-sub">Fuel Administration &amp; Stock Tracking</p>
+      <h1>{title}</h1>
+      <p className="fast-login-sub">{subtitle}</p>
       <form onSubmit={submit} className="login-form">
         <label>Email<input type="email" autoComplete="username" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="nama@perusahaan.com"/></label>
         <label>Password<input type="password" autoComplete="current-password" required value={password} onChange={e=>setPassword(e.target.value)} placeholder="Password"/></label>
@@ -208,6 +208,7 @@ function Login({ onLogin, onReset, initialMessage = '' }: { onLogin: (e: string,
         {info && <p className="hint" role="status">{info}</p>}
         <button type="submit" className="btn primary login-submit" disabled={pending}>{pending?'Memverifikasi...':'Masuk'}</button>
         <button type="button" className="fast-link" onClick={()=>void resetPassword()} disabled={resetPending}>{resetPending?'Mengirim...':'Lupa password?'}</button>
+        {onBack&&<button type="button" className="fast-link" onClick={onBack}>Kembali</button>}
       </form>
     </div>
     <div className="fast-login-foot">© 2026 PT Hutan Rindang Banua</div>
@@ -238,7 +239,7 @@ function MasterPage({table,data,roles,onReload,loadError,loading,archiveReady}: 
   const [formError,setFormError]=useState('')
   const [form,setForm]=useState<Record<string,string|boolean>>({})
   const writing = canWrite(roles,table)
-  const qrAllowed = table==='units' && roles.some(r=>['APP_ADMIN','CENTRAL_LOGISTICS_ADMIN','HEAD_LOGISTICS'].includes(r))
+  const qrAllowed = table==='units' && roles.some(r=>['APP_ADMIN','CENTRAL_LOGISTICS_ADMIN','HEAD_LOGISTICS','SITE_LOGISTICS_ADMIN'].includes(r))
   const rows = data[table]
   const pageSize=table==='units'?10:50
   const unitKinds=[{value:'',label:'Semua'},{value:'LV',label:'Light Vehicle'},{value:'HEAVY_EQUIPMENT',label:'Alat Berat'},{value:'GENSET',label:'Genset'},{value:'OTHER',label:'Lainnya'}]
@@ -344,12 +345,12 @@ function MasterPage({table,data,roles,onReload,loadError,loading,archiveReady}: 
   async function archiveUnit(row:DataRow){
     const client=supabase
     if(!client||!canArchive||!archiveReady||archiveBusy)return
-    if(!window.confirm('Hapus kendaraan '+String(row.unit_code)+' dari daftar operasional? Unit akan dinonaktifkan dan disimpan dalam arsip audit. QR tidak berlaku untuk pengisian.'))return
+    if(!window.confirm('Hapus kendaraan '+String(row.unit_code)+'? Jika belum pernah dipakai transaksi, unit dihapus permanen. Jika sudah punya riwayat, unit diarsipkan (QR tidak berlaku).'))return
     setArchiveBusy(String(row.id));setArchiveError('');setArchiveMessage('')
     try{
-      const {error}=await client.rpc('hrb_archive_record',{p_kind:'unit',p_id:String(row.id)})
+      const {data:res,error}=await client.rpc('hrb_v10_delete_unit',{p_unit:String(row.id)})
       if(error)throw error
-      setArchiveMessage('Kendaraan berhasil diarsipkan.')
+      setArchiveMessage(res==='DELETED'?'Kendaraan dihapus permanen.':'Kendaraan punya riwayat transaksi, jadi diarsipkan.')
       await onReload()
     }catch(e){setArchiveError('Gagal menghapus kendaraan: '+readableError(e))}
     finally{setArchiveBusy('')}
@@ -718,6 +719,8 @@ function Roadmap({roles}:{roles:string[]}) {return <div className="page-content"
     {icon:Users,title:'Kelola Akun & Delegasi',detail:'Membutuhkan API otorisasi server terpisah; belum aman dibuka dari frontend.'}
   ].map(i=><div className="panel roadmap-card" key={i.title}><div className="metric-icon teal"><i.icon size={23}/></div><h3>{i.title}</h3><p>{i.detail}</p><span>Fase berikutnya <ArrowRight size={14}/></span></div>)}</div><div className="info-note"><CircleHelp size={18}/><p>Role login saat ini: {roles.map(r=>roleLabels[r]||r).join(' • ')}. Modul v0.6 membutuhkan SQL terbaru dan pengujian stok sebelum digunakan untuk pengisian aktual.</p></div></div>}
 
+const appVersion='HRB FAST v0.11.0'
+
 function Application({session,onLogout}:{session:SessionData;onLogout:()=>Promise<void>}){
   const activeWorkspaces=workspaceOrder.filter(r=>session.roles.includes(r)&&r!=='CENTRAL_LOGISTICS_ADMIN'&&!(r==='FUEL_ATTENDANT'&&session.roles.includes('SITE_LOGISTICS_ADMIN')))
   const [workspaceRole,setWorkspaceRole]=useState<string>(()=>activeWorkspaces[0]||'UNASSIGNED')
@@ -792,7 +795,7 @@ function Application({session,onLogout}:{session:SessionData;onLogout:()=>Promis
     }
   }
   const allItems: {heading:string; entries:{id:string;label:string;icon:typeof Database}[]}[]=[
-    {heading:'WORKSPACE',entries:[{id:'overview',label:workspaceRole==='SITE_LOGISTICS_ADMIN'?'Dashboard Admin Site':workspaceRole==='HEAD_LOGISTICS'?'Dashboard Kepala Logistik':workspaceRole==='CENTRAL_LOGISTICS_ADMIN'?'Dashboard Logistik Pusat':'Dashboard Pusat',icon:Layers3}]},
+    {heading:'WORKSPACE',entries:[...(['APP_ADMIN','HEAD_LOGISTICS','SITE_LOGISTICS_ADMIN'].includes(workspaceRole)?[{id:'home-go',label:'Beranda GO',icon:Truck}]:[]),{id:'overview',label:workspaceRole==='SITE_LOGISTICS_ADMIN'?'Dashboard Admin Site':workspaceRole==='HEAD_LOGISTICS'?'Dashboard Kepala Logistik':workspaceRole==='CENTRAL_LOGISTICS_ADMIN'?'Dashboard Logistik Pusat':'Dashboard Pusat',icon:Layers3}]},
     {heading:'AKUN & AKSES',entries:session.roles.includes('APP_ADMIN')?[{id:'accounts',label:'Manajemen Akun',icon:Users}]:[]},
     {heading:'PERSETUJUAN',entries:[...(session.roles.includes('APP_ADMIN')?[{id:'approval-map',label:'Pemetaan Atasan Site',icon:ShieldCheck}]:[]),...(session.roles.some(r=>signatureRoles.includes(r))?[{id:'my-signature',label:'Tanda Tangan Saya',icon:FileClock}]:[])]},
     {heading:'OPERASIONAL BBM',entries:[
@@ -821,7 +824,10 @@ function Application({session,onLogout}:{session:SessionData;onLogout:()=>Promis
     workspaceRole==='DEPARTMENT_APPROVER'?'Beranda Atasan Site':
     workspaceRole==='FUEL_ATTENDANT'?'Beranda Petugas Pengisian':
     workspaceRole==='CENTRAL_LOGISTICS_ADMIN'?'Beranda Logistik Pusat':'Beranda'
-  const appVersion='HRB FAST v0.10.0'
+  const isStaff=['APP_ADMIN','HEAD_LOGISTICS','SITE_LOGISTICS_ADMIN','FUEL_ATTENDANT'].includes(workspaceRole)
+  const goFront=<FuelFront role={workspaceRole} fullName={textValue(session.profile||{},'full_name')} notaUnlocked={notaUnlocked} version={appVersion}
+    onGo={()=>navigate('fuel-requests',{newRequest:!isStaff})} onFill={()=>navigate(isStaff?'fuel-attendant':'fuel-requests')}
+    onNota={()=>navigate('nota-bbm')} onVersionTap={versionTap}/>
   return <div className={'app-shell'+(flMode?' fl-mode':'')}>
     {mobileNav&&<div className="sidebar-shade" onClick={()=>setMobileNav(false)}/>}
     <aside className={'sidebar '+(mobileNav?'show':'')}><div className="sidebar-brand"><Brand light/><button className="sidebar-close" onClick={()=>setMobileNav(false)}><X size={18}/></button></div>
@@ -847,12 +853,13 @@ function Application({session,onLogout}:{session:SessionData;onLogout:()=>Promis
     <VersionUpdateNotice/>
     {notice&&<div className="notice-banner"><Bell size={16}/>{notice}<button onClick={()=>setNotice('')}><X size={15}/></button></div>}
     {!allowedPaths.has(active)?<RoleHome role={workspaceRole} fullName={textValue(session.profile||{},'full_name')} onNavigate={navigate}/>
-      : active==='overview'?['APP_ADMIN','HEAD_LOGISTICS'].includes(workspaceRole)
-        ?<TankMonitor canImport={workspaceRole==='APP_ADMIN'}/>
-        :flMode?<FuelFront role={workspaceRole} fullName={textValue(session.profile||{},'full_name')} notaUnlocked={notaUnlocked} version={appVersion} onNavigate={navigate} onVersionTap={versionTap}/>
+      : active==='overview'?['APP_ADMIN','HEAD_LOGISTICS','SITE_LOGISTICS_ADMIN'].includes(workspaceRole)
+        ?<TankMonitor canImport onNavigate={navigate} canRegister={workspaceRole==='APP_ADMIN'||workspaceRole==='HEAD_LOGISTICS'} isSuper={workspaceRole==='APP_ADMIN'}/>
+        :flMode?goFront
         :<RoleHome role={workspaceRole} fullName={textValue(session.profile||{},'full_name')} onNavigate={navigate}/>
+      : active==='home-go'?goFront
       : active==='nota-bbm'&&notaUnlocked&&['DRIVER_OPERATOR','FUEL_ATTENDANT'].includes(workspaceRole)?<NotaBbmPage data={data} userId={session.user.id}/>
-      : active==='tank-monitor'&&['APP_ADMIN','HEAD_LOGISTICS','SITE_LOGISTICS_ADMIN'].includes(workspaceRole)?<TankMonitor canImport={workspaceRole==='APP_ADMIN'}/>
+      : active==='tank-monitor'&&['APP_ADMIN','HEAD_LOGISTICS','SITE_LOGISTICS_ADMIN'].includes(workspaceRole)?<TankMonitor canImport onNavigate={navigate} canRegister={workspaceRole==='APP_ADMIN'||workspaceRole==='HEAD_LOGISTICS'} isSuper={workspaceRole==='APP_ADMIN'}/>
       : active==='nota-admin'&&['APP_ADMIN','HEAD_LOGISTICS','SITE_LOGISTICS_ADMIN'].includes(workspaceRole)?<NotaAdminPage data={data}/>
       : active==='roadmap'?<Roadmap roles={session.roles}/> : active==='accounts' && workspaceRole==='APP_ADMIN'?<AccountsPage data={data} currentId={session.user.id}/> : active==='approval-map' && workspaceRole==='APP_ADMIN'?<ApprovalAssignmentPage data={data}/> : active==='my-signature' && signatureRoles.includes(workspaceRole)?<SignaturePage key={session.user.id} userId={session.user.id}/> : active==='fuel-requests'?<FuelRequestPage data={data} roles={[workspaceRole]} userId={session.user.id} focusNew={newRequest}/> : active==='fuel-attendant' && ['FUEL_ATTENDANT','SITE_LOGISTICS_ADMIN','HEAD_LOGISTICS','APP_ADMIN'].includes(workspaceRole)?<FuelAttendantPage roles={[workspaceRole]}/> : active==='fuel-opening' && workspaceRole==='HEAD_LOGISTICS'?<FuelStockOpeningPage/> : active==='fuel-inventory' && ['APP_ADMIN','HEAD_LOGISTICS','SITE_LOGISTICS_ADMIN'].includes(workspaceRole)?<FuelInventoryPage onOpenStockOpening={()=>navigate('fuel-opening')} canOpenStockOpening={workspaceRole==='HEAD_LOGISTICS'}/> : allowedPaths.has(active)&&tableKeys.includes(active as TableKey)
         ?<MasterPage key={active} table={active as TableKey} data={data} roles={[workspaceRole]} onReload={refresh} loadError={loadError} loading={loading} archiveReady={archiveReady}/>
@@ -876,6 +883,7 @@ export default function App(){
   const [sessionError,setSessionError]=useState('')
   const [passwordFlow,setPasswordFlow]=useState<PasswordFlow>(passwordFlowFromUrl)
   const [authLinkError]=useState(emailLinkError)
+  const [screen,setScreen]=useState<'front'|'driver'|'admin'>(()=>emailLinkError()?'driver':'front')
   useEffect(()=>{
     if(!supabase){setChecking(false);return}
     let live=true
@@ -922,11 +930,14 @@ export default function App(){
     if(!supabase)throw new Error('Koneksi Supabase tidak tersedia')
     const {error}=await supabase.auth.signOut()
     if(error)throw error
-    setUser(null);setSessionData(null)
+    setUser(null);setSessionData(null);setScreen('front')
   }
   if(!configured)return <SetupScreen/>
   if(checking || (user && !sessionData && !sessionError))return <div className="boot"><Brand/><div className="boot-spinner"/><p>Memverifikasi sesi pengguna...</p></div>
-  if(!user)return <Login onLogin={login} onReset={resetPassword} initialMessage={authLinkError}/>
+  if(!user&&screen==='front')return <div className="ff-public"><FuelFront version={appVersion} onGo={()=>setScreen('driver')} onFill={()=>setScreen('driver')} onAdminTap={()=>setScreen('admin')}/></div>
+  if(!user)return screen==='admin'
+    ?<Login onLogin={login} onReset={resetPassword} initialMessage={authLinkError} title="Masuk Admin" subtitle="Admin Logistik · Super Admin" onBack={()=>setScreen('front')}/>
+    :<Login onLogin={login} onReset={resetPassword} initialMessage={authLinkError} title="Masuk" subtitle="Driver · Petugas · Atasan" onBack={()=>setScreen('front')}/>
   if(passwordFlow !== 'none')return <PasswordSetup mode={passwordFlow} onDone={()=>setPasswordFlow('none')}/>
   if(sessionError)return <div className="setup-screen"><div className="setup-card"><Brand/><div className="setup-divider"/><AlertCircle size={35} color="#ce6847"/><h1>Akses belum tersedia</h1><p>{sessionError}</p><p className="hint">Hubungi Administrator untuk mengaktifkan profil dan role akun Anda.</p><button className="btn primary" onClick={()=>void logout()}>Keluar akun <LogOut size={16}/></button></div></div>
   return sessionData?<Application session={sessionData} onLogout={logout}/>:null

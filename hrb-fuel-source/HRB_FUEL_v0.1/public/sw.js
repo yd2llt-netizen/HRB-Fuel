@@ -1,10 +1,10 @@
-/* HRB FAST service worker — v0.10.0
+/* HRB FAST service worker — v0.11.0
  * - Halaman (navigasi): network-first → selalu versi terbaru saat online, cadangan cache saat offline.
  * - /assets/* (file hash Vite): cache-first (aman karena nama file berubah tiap build).
  * - Peta (Leaflet unpkg + tile OSM) & font Google: stale-while-revalidate, dibatasi jumlahnya.
  * - Supabase (data, login, foto) TIDAK pernah di-cache.
  */
-const VERSION = 'hrb-fast-v0.10.0'
+const VERSION = 'hrb-fast-v0.11.0'
 const SHELL = VERSION + '-shell'
 const ASSETS = 'hrb-fast-assets'
 const EXTRA = 'hrb-fast-extra'

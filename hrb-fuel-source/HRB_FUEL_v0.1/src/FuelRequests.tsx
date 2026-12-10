@@ -21,9 +21,8 @@ const explainSubmitError=(e:unknown)=>{
  return message
 }
 const date=(s:string)=>new Date(s).toLocaleString('id-ID',{timeZone:'Asia/Makassar'})+' WITA'
-const driverFullName=(r:RequestRow)=>r.requester_profile_name?.trim()||r.requester_name?.trim()||'Nama driver belum diisi'
 const driverIdentity=(r:RequestRow)=>r.requester_employee_code?.trim()||r.requester_id?.slice(0,8).toUpperCase()||'—'
-const genericDriverName=(name:string)=>['DRIVER','OPERATOR','DRIVER / OPERATOR','PETUGAS','USER'].includes(name.trim().toUpperCase())
+const driverFullName=(r:RequestRow)=>r.requester_profile_name?.trim()||r.requester_name?.trim()||'Nama driver belum diisi'
 export function FuelRequestPage({data,roles,userId,focusNew=0}:{data:DataMap;roles:string[];userId:string;focusNew?:number}){
  useEffect(()=>{
   if(!focusNew)return
@@ -256,11 +255,21 @@ export function FuelRequestPage({data,roles,userId,focusNew=0}:{data:DataMap;rol
    {working?'Mengirim pengajuan...':'Kirim Pengajuan'}
   </button>
  </form>}
- <div className="panel master-panel" style={{marginTop:18}}><div className="master-toolbar"><input aria-label="Cari pengajuan" placeholder="Cari unit, status, pemohon" value={search} onChange={e=>setSearch(e.target.value)}/><span className="results-count">{filtered.length} pengajuan pada halaman ini</span></div>
- <div className="table-scroll"><table className="data-table"><thead><tr><th>Driver / Pemohon</th><th>Unit / stasiun</th><th>Liter</th><th>Status</th><th>Aksi</th></tr></thead><tbody>{filtered.map(r=><tr key={r.id}><td className="primary-cell"><strong>{driverFullName(r)}</strong>
-  <div>ID: {driverIdentity(r)} · {date(r.created_at)}</div>
-  {genericDriverName(driverFullName(r))&&<div style={{color:'#ad6428'}}>Nama profil masih generik; Administrator perlu melengkapi nama karyawan.</div>}
- </td><td>{r.unit_label}<div>{r.station_label}</div></td><td>{r.current_liters} L</td><td>{r.status==='APPROVED'&&r.expires_at&&Date.parse(r.expires_at)<=Date.now()?'Persetujuan kedaluwarsa':stageLabel(r)}</td><td><button type="button" className="small-action" onClick={()=>{setDetail(r.id);setNote('');setCorrection('');setError('')}} aria-label={(canDecideInWorkspace(r)?'Proses':'Lihat detail')+' pengajuan '+r.unit_label}>{canDecideInWorkspace(r)?'Proses':'Detail'}</button>{r.status==='APPROVED'&&r.approved_at&&r.expires_at&&<button type="button" className="small-action" style={{marginLeft:8}} onClick={()=>setVoucherId(r.id)}><Ticket size={14}/> Voucher</button>}{r.can_cancel===true&&<button type="button" className="small-action" style={{marginLeft:8,color:'#ae433b',borderColor:'#e4aaa6'}} onClick={()=>{setCancelId(r.id);setCancelReason('');setError('')}}>Batalkan</button>}</td></tr>)}</tbody></table>{!filtered.length&&<p style={{padding:16}}>{busy?'Memuat...':'Belum ada pengajuan.'}</p>}</div>
+ <div className="panel master-panel" style={{marginTop:18}}><div className="master-toolbar"><input aria-label="Cari pengajuan" placeholder="Cari unit, status, pemohon" value={search} onChange={e=>setSearch(e.target.value)}/><span className="results-count">{filtered.length}</span></div>
+ <ul className="rq-list">{filtered.map(r=>{
+  const expired=r.status==='APPROVED'&&r.expires_at&&Date.parse(r.expires_at)<=Date.now()
+  const tone=expired?'bad':r.status==='APPROVED'?'ok':r.status==='REJECTED'||r.status==='CANCELLED'?'bad':'wait'
+  return <li key={r.id} className={'rq-card '+tone}>
+   <div className="rq-top"><h3>{r.unit_label}</h3><span className={'rq-chip '+tone}>{expired?'Kedaluwarsa':stageLabel(r)}</span></div>
+   <div className="rq-mid"><span className="rq-station">{r.station_label}</span><span className="rq-liter">{literValue(r.current_liters)}<small> L</small></span></div>
+   <div className="rq-meta"><span>{driverFullName(r)}</span><span>{date(r.created_at).replace(' WITA','')}</span></div>
+   <div className="rq-act">
+    <button type="button" className="rq-btn main" onClick={()=>{setDetail(r.id);setNote('');setCorrection('');setError('')}} aria-label={(canDecideInWorkspace(r)?'Proses':'Lihat detail')+' pengajuan '+r.unit_label}>{canDecideInWorkspace(r)?'Proses':'Detail'}</button>
+    {r.status==='APPROVED'&&r.approved_at&&r.expires_at&&<button type="button" className="rq-btn" onClick={()=>setVoucherId(r.id)}><Ticket size={15}/>Voucher</button>}
+    {r.can_cancel===true&&<button type="button" className="rq-btn danger" onClick={()=>{setCancelId(r.id);setCancelReason('');setError('')}}>Batalkan</button>}
+   </div>
+  </li>})}</ul>
+ {!filtered.length&&<p className="rq-empty">{busy?'Memuat...':'Belum ada pengajuan.'}</p>}
  <div className="master-toolbar"><button className="btn outline" disabled={busy||working||page===0} onClick={()=>{setDetail('');setPage(p=>p-1)}}>Sebelumnya</button><span>Halaman {page+1}</span><button className="btn outline" disabled={busy||working||rows.length<50} onClick={()=>{setDetail('');setPage(p=>p+1)}}>Berikutnya</button></div></div>
  {rows.filter(r=>r.id===detail).map(r=>
    <div className="modal-backdrop" key={r.id} role="presentation">

@@ -1,9 +1,9 @@
 {
   "app": "HRB FAST",
-  "ui": "v0.10.0",
+  "ui": "v0.11.0",
   "feature": "Layar depan GO + geser, monitoring tangki ala DashLog (impor/ekspor Excel berumus), peta BBM untuk admin, model 5 peran (tampilan), UI mobile ringkas.",
   "requires_sql": "database/HRB_FUEL_v0.8_nota_bbm.sql",
-  "optional_sql": "database/HRB_FAST_v0.10_import_riwayat.sql",
+  "optional_sql": "database/HRB_FAST_v0.11_akses_tangki_impor.sql",
   "sql_change": false,
   "note": "Frontend. Impor riwayat butuh SQL opsional. Peran lama di database tidak diubah."
 }

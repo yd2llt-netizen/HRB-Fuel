@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Download, Share, X, RefreshCw } from 'lucide-react'
+import { Download, Share, X, RefreshCw, MoreVertical } from 'lucide-react'
 
 /**
  * PWA HRB FUEL: daftar service worker (hanya build produksi) + tombol "Pasang aplikasi".
@@ -97,4 +97,27 @@ export function VersionUpdateNotice(){
   <div><strong>Versi baru HRB FAST tersedia</strong><small>Simpan pekerjaan Anda sebelum memuat ulang aplikasi.</small></div>
   <button type="button" onClick={()=>window.location.reload()}><RefreshCw size={16}/> Muat versi baru</button>
  </div>
+}
+
+/** Tombol "Pasang" kompak di layar depan. Selalu terjangkau: bila browser tidak
+ * memberi prompt otomatis, tampilkan petunjuk manual (menu browser / Bagikan). */
+export function InstallChip(){
+ const p=useInstallPrompt()
+ const [open,setOpen]=useState(false)
+ if(isStandalone())return null
+ async function click(){
+  if(p.canPrompt){await p.install();return}
+  setOpen(true)
+ }
+ return <>
+  <button type="button" className="ff-install" onClick={()=>void click()} aria-label="Pasang aplikasi"><Download size={15}/>Pasang</button>
+  {open&&<div className="modal-backdrop" onClick={()=>setOpen(false)}><div className="modal ff-sheet" role="dialog" aria-modal="true" aria-label="Pasang aplikasi" onClick={e=>e.stopPropagation()}>
+   <div className="modal-header"><h2>Pasang HRB FAST</h2><button className="icon-button" onClick={()=>setOpen(false)} aria-label="Tutup"><X size={18}/></button></div>
+   <div className="modal-body">
+    {p.iosHint
+     ?<ol className="ff-steps"><li>Buka di <b>Safari</b>.</li><li>Ketuk <Share size={14}/> <b>Bagikan</b>.</li><li>Pilih <b>Tambah ke Layar Utama</b>.</li></ol>
+     :<ol className="ff-steps"><li>Buka di <b>Chrome</b> atau Edge (bukan di dalam WhatsApp/Instagram).</li><li>Ketuk <MoreVertical size={14}/> menu browser.</li><li>Pilih <b>Instal aplikasi</b> atau <b>Tambahkan ke layar utama</b>.</li></ol>}
+   </div>
+  </div></div>}
+ </>
 }
