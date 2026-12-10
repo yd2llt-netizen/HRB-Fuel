@@ -28,7 +28,7 @@ export function FuelRequestPage({data,roles,userId}:{data:DataMap;roles:string[]
  const [rows,setRows]=useState<RequestRow[]>([])
  const [page,setPage]=useState(0),[busy,setBusy]=useState(false),[ready,setReady]=useState(false)
  const [error,setError]=useState(''),[notice,setNotice]=useState(''),[search,setSearch]=useState('')
- const [unitSearch,setUnitSearch]=useState(''),[site,setSite]=useState(''),[dept,setDept]=useState(''),[location,setLocation]=useState('')
+ const [unitSearch,setUnitSearch]=useState(''),[fillingSite,setFillingSite]=useState('')
  const [unit,setUnit]=useState(''),[station,setStation]=useState(''),[liters,setLiters]=useState(''),[purpose,setPurpose]=useState('')
  const [meterStart,setMeterStart]=useState('')
  const [meterState,setMeterState]=useState<UnitMeterState|null>(null)
@@ -85,7 +85,20 @@ export function FuelRequestPage({data,roles,userId}:{data:DataMap;roles:string[]
   })()
   return()=>{live=false}
  },[isDriver,unit])
- const units=data.units.filter(u=>u.is_active===true&&(!site||u.site_id===site)&&(!dept||u.department_id===dept)&&(!location||u.current_location===location)&&[u.unit_code,u.registration_plate,u.unit_number].join(' ').toLowerCase().includes(unitSearch.toLowerCase()))
+ // Kendaraan boleh berasal dari site mana pun. Site pengisian dipilih terpisah
+ // dan menentukan jalur persetujuan melalui station.site_id di server.
+ const units=data.units.filter(u=>u.is_active===true&&
+  [u.unit_code,u.registration_plate,u.unit_number,u.brand,u.model].join(' ').toLowerCase().includes(unitSearch.trim().toLowerCase()))
+ const fillingSites=data.sites.filter(s=>s.is_active===true&&data.fuel_stations.some(st=>
+  st.is_active===true&&String(st.site_id)===String(s.id)))
+ const siteStations=data.fuel_stations.filter(st=>st.is_active===true&&String(st.site_id)===fillingSite)
+ const selectedStation=siteStations.find(st=>String(st.id)===station)
+ const selectedFillingSite=fillingSites.find(s=>String(s.id)===fillingSite)
+ function chooseFillingSite(nextSite:string){
+  setFillingSite(nextSite)
+  const matching=data.fuel_stations.filter(st=>st.is_active===true&&String(st.site_id)===nextSite)
+  setStation(matching.length===1?String(matching[0].id):'')
+ }
  const selectedUnit=data.units.find(u=>u.id===unit)
  const selectedMeterType=String(selectedUnit?.meter_type||'').toUpperCase()
  const meterSupported=['KM','HM'].includes(selectedMeterType)
@@ -136,7 +149,7 @@ export function FuelRequestPage({data,roles,userId}:{data:DataMap;roles:string[]
    (r.status==='HEAD'&&roles.includes('HEAD_LOGISTICS'))
  ))
  async function submit(e:FormEvent){
-   e.preventDefault();const c=supabase;if(!c||!ready||working||!units.some(u=>u.id===unit)||!canSubmitMeter)return
+   e.preventDefault();const c=supabase;if(!c||!ready||working||!units.some(u=>String(u.id)===unit)||!selectedStation||!canSubmitMeter)return
    setWorking(true);setError('');setNotice('')
    try{
     const res=await c.rpc('hrb_v072_submit',{
@@ -184,26 +197,60 @@ export function FuelRequestPage({data,roles,userId}:{data:DataMap;roles:string[]
    </div>
   </div>)}
  </section>}
- {isDriver&&<form className="panel approval-form" onSubmit={submit} style={{marginTop:18}}><h3>Pengajuan baru</h3><div className="approval-fields">
- <label>Cari unit<input value={unitSearch} onChange={e=>{setUnitSearch(e.target.value);setUnit('')}} placeholder="Kode unit / nomor polisi"/></label>
- <label>Site unit<select value={site} onChange={e=>{setSite(e.target.value);setUnit('')}}><option value="">Semua site</option>{data.sites.filter(s=>s.is_active).map(s=><option key={String(s.id)} value={String(s.id)}>{String(s.name)}</option>)}</select></label>
- <label>Departemen<select value={dept} onChange={e=>{setDept(e.target.value);setUnit('')}}><option value="">Semua departemen</option>{data.departments.filter(d=>d.is_active).map(d=><option key={String(d.id)} value={String(d.id)}>{String(d.name)}</option>)}</select></label>
- <label>Lokasi unit<select value={location} onChange={e=>{setLocation(e.target.value);setUnit('')}}><option value="">Semua lokasi</option>{Array.from(new Set(data.units.filter(u=>u.is_active&&u.current_location).map(u=>String(u.current_location)))).sort().map(l=><option key={l}>{l}</option>)}</select></label>
- <label>Kendaraan / mesin<select required value={unit} onChange={e=>setUnit(e.target.value)}><option value="">Pilih unit aktif</option>{units.map(u=><option key={String(u.id)} value={String(u.id)}>{String(u.unit_code)} — {String(u.registration_plate||u.unit_number||'')} — {String(u.current_location||'')}</option>)}</select></label>
- <label>Stasiun pengisian<select required value={station} onChange={e=>setStation(e.target.value)}><option value="">Pilih stasiun</option>{data.fuel_stations.filter(s=>s.is_active).map(s=><option key={String(s.id)} value={String(s.id)}>{String(s.name)}</option>)}</select></label>
- <label>Jumlah liter<input type="number" min="0.01" max="100000" step="0.01" required value={liters} onChange={e=>setLiters(e.target.value)}/></label>
- <label>Keperluan<input required minLength={3} maxLength={500} value={purpose} onChange={e=>setPurpose(e.target.value)}/></label>
- <label>{meterSupported?selectedMeterType:'KM/HM'} Awal * (sesuai meter unit)
-  <input required type="number" min="0" max="999999999999.99" step="0.01"
-   disabled={!unit||!meterSupported} value={meterStart}
-   onChange={e=>setMeterStart(e.target.value)} placeholder="Baca angka aktual pada meter kendaraan/mesin"/>
- </label>
- </div>
- {unit&&<div className="approval-caption">
-   {meterChecking?'Memeriksa penggunaan sebelumnya...':meterStateError||(!meterSupported?'Jenis meter unit tidak tersedia/valid; periksa Master Unit.':meterState?.blocked?meterState.message:'Unit siap diajukan jika KM/HM Awal diisi sesuai angka fisik.')}
+ {isDriver&&<form className="panel approval-form" onSubmit={submit} style={{marginTop:18}}>
+  <h3>Pengajuan Pengisian BBM</h3>
+  <p className="approval-caption">Pilih kendaraan dari seluruh site, lalu tentukan lokasi pengisian. Persetujuan otomatis mengikuti lokasi pengisian, bukan site kendaraan.</p>
+  <div className="approval-fields">
+   <label>Cari kendaraan / mesin
+    <input value={unitSearch} onChange={e=>{setUnitSearch(e.target.value);setUnit('')}} placeholder="Cari kode unit, nomor polisi, merek atau model"/>
+   </label>
+   <label>Kendaraan / mesin *
+    <select required value={unit} onChange={e=>setUnit(e.target.value)}>
+     <option value="">Pilih kendaraan aktif (semua site)</option>
+     {units.map(u=><option key={String(u.id)} value={String(u.id)}>
+      {String(u.unit_code||'Tanpa kode')} — {String(u.registration_plate||u.unit_number||'Tanpa plat')} — {String(data.sites.find(s=>String(s.id)===String(u.site_id))?.name||'Site unit tidak tercatat')}
+     </option>)}
+    </select>
+   </label>
+   <label>Site Pengisian BBM *
+    <select required value={fillingSite} onChange={e=>chooseFillingSite(e.target.value)}>
+     <option value="">Pilih site tempat BBM akan diisi</option>
+     {fillingSites.map(s=><option key={String(s.id)} value={String(s.id)}>{String(s.name)}</option>)}
+    </select>
+   </label>
+   <label>Stasiun Pengisian BBM *
+    <select required value={station} disabled={!fillingSite} onChange={e=>setStation(e.target.value)}>
+     <option value="">{fillingSite?'Pilih stasiun pada site ini':'Pilih site pengisian dahulu'}</option>
+     {siteStations.map(st=><option key={String(st.id)} value={String(st.id)}>{String(st.name)}</option>)}
+    </select>
+   </label>
+   <label>Jumlah liter *
+    <input type="number" min="0.01" max="100000" step="0.01" required value={liters} onChange={e=>setLiters(e.target.value)}/>
+   </label>
+   <label>Keperluan *
+    <input required minLength={3} maxLength={500} value={purpose} onChange={e=>setPurpose(e.target.value)} placeholder="Contoh: operasional kendaraan"/>
+   </label>
+   <label>{meterSupported?selectedMeterType:'KM/HM'} Awal * (sesuai meter kendaraan / mesin)
+    <input required type="number" min="0" max="999999999999.99" step="0.01"
+     disabled={!unit||!meterSupported} value={meterStart} onChange={e=>setMeterStart(e.target.value)}
+     placeholder="Angka aktual pada meter"/>
+   </label>
+  </div>
+  {!fillingSites.length&&<div className="error" role="alert">Belum ada site pengisian yang memiliki stasiun aktif. Hubungi Administrator.</div>}
+  {unit&&<div className="approval-caption">
+   {meterChecking?'Memeriksa penggunaan sebelumnya...':meterStateError||(!meterSupported?'Jenis meter kendaraan tidak tersedia/valid. Periksa Master Unit.':meterState?.blocked?meterState.message:'Kendaraan siap diajukan jika KM/HM Awal diisi sesuai angka fisik.')}
    {meterState?.last_meter_end!=null&&<div>{selectedMeterType} Akhir terakhir: <strong>{literValue(meterState.last_meter_end)}</strong></div>}
- </div>}
- <button className="btn primary" disabled={!ready||busy||working||!unit||!station||!canSubmitMeter}>Kirim Pengajuan</button></form>}
+  </div>}
+  {selectedStation&&selectedFillingSite&&<div className="info-note" role="status">
+   <ClipboardList size={18}/>
+   <p>Persetujuan untuk <strong>{String(selectedFillingSite.name)}</strong>:
+    <strong> Admin Logistik Site → Atasan/Kepala Site → Kepala Logistik (final)</strong>.
+    Lokasi asal kendaraan tidak mengubah jalur persetujuan.</p>
+  </div>}
+  <button className="btn primary" disabled={!ready||busy||working||!unit||!selectedStation||!canSubmitMeter}>
+   {working?'Mengirim pengajuan...':'Kirim Pengajuan'}
+  </button>
+ </form>}
  <div className="panel master-panel" style={{marginTop:18}}><div className="master-toolbar"><input aria-label="Cari pengajuan" placeholder="Cari unit, status, pemohon" value={search} onChange={e=>setSearch(e.target.value)}/><span className="results-count">{filtered.length} pengajuan pada halaman ini</span></div>
  <div className="table-scroll"><table className="data-table"><thead><tr><th>Driver / Pemohon</th><th>Unit / stasiun</th><th>Liter</th><th>Status</th><th>Aksi</th></tr></thead><tbody>{filtered.map(r=><tr key={r.id}><td className="primary-cell"><strong>{driverFullName(r)}</strong>
   <div>ID: {driverIdentity(r)} · {date(r.created_at)}</div>
