@@ -1,8 +1,8 @@
 {
   "app": "HRB FAST",
-  "ui": "v0.9.2",
-  "feature": "Tampilan HP semua role: beranda ubin 2 kolom, tabel otomatis jadi kartu, dialog bottom sheet, paragraf penjelas disembunyikan di HP; Teks seluruh halaman dipersingkat (petunjuk ringkas, label versi pengembangan dihapus, panel Modul Berikutnya dihapus); Rebranding HRB FAST (Fuel Administration & Stock Tracking) + logo PT HRB, halaman login sederhana, UI lebih rapi (eyebrow/teks berlebih dihapus, font Plus Jakarta Sans), ikon PWA logo HRB; tetap tema Navy korporat",
+  "ui": "v0.9.3",
+  "feature": "Voucher digital yang dapat dilihat dan dicetak setelah persetujuan final, QR identitas transaksi terpisah dari QR unit; tampilan HP semua role dan tema Navy FAST",
   "requires_sql": "database/HRB_FUEL_v0.8_nota_bbm.sql",
   "sql_change": false,
-  "note": "Tidak ada SQL baru. Fitur Nota: ketuk tulisan versi 5x cepat."
-}
+  "note": "Frontend-only. Scan QR unit, validasi masa berlaku, maksimal liter, stok, dan hak akses tetap dijalankan server saat pengisian. Gambar tanda tangan pejabat belum ditampilkan dalam voucher."
+}

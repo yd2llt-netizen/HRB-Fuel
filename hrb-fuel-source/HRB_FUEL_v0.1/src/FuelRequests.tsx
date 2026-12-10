@@ -1,9 +1,10 @@
 import { useEffect, useState, useCallback, type FormEvent } from 'react'
-import { RefreshCw, ClipboardList } from 'lucide-react'
+import { RefreshCw, ClipboardList, Ticket } from 'lucide-react'
+import { FuelVoucherPreview } from './FuelVoucher'
 import { supabase, type DataMap } from './lib'
 
 type EventRow={actor:string;stage:string;action:string;revision:number;liters:number;note:string;created_at:string}
-type RequestRow={id:string;unit_id:string;version:number;revision:number;unit_label:string;station_label:string;requester_name:string;requester_profile_name?:string|null;requester_employee_code?:string|null;requester_id:string;purpose:string;requested_liters:number;current_liters:number;status:string;created_at:string;expires_at:string|null;can_act:boolean;can_cancel?:boolean;events:EventRow[];workflow_version:number;meter_type:string|null;meter_start:number|null;meter_end:number|null;meter_ended_at:string|null}
+type RequestRow={id:string;unit_id:string;version:number;revision:number;unit_label:string;station_label:string;requester_name:string;requester_profile_name?:string|null;requester_employee_code?:string|null;requester_id:string;purpose:string;requested_liters:number;current_liters:number;status:string;created_at:string;approved_at:string|null;expires_at:string|null;can_act:boolean;can_cancel?:boolean;events:EventRow[];workflow_version:number;meter_type:string|null;meter_start:number|null;meter_end:number|null;meter_ended_at:string|null}
 type UnitMeterState={blocked:boolean;message:string;last_meter_end:number|null}
 type OpenMeterRow={request_id:string;unit_id:string;unit_label:string;station_label:string;meter_type:string;meter_start:number;completed_at:string;actual_liters:number}
 const stages:Record<string,string>={REQUEST:'Pengajuan',DEPT:'Atasan/Kepala Site',SITE:'Admin Logistik Site',HEAD:'Kepala Logistik',APPROVED:'Disetujui final',REJECTED:'Ditolak',CANCELLED:'Dibatalkan',FILL:'Realisasi Pengisian BBM'}
@@ -40,6 +41,7 @@ export function FuelRequestPage({data,roles,userId}:{data:DataMap;roles:string[]
  const [detail,setDetail]=useState(''),[note,setNote]=useState(''),[correction,setCorrection]=useState('')
  const [working,setWorking]=useState(false)
  const [cancelId,setCancelId]=useState(''),[cancelReason,setCancelReason]=useState('')
+  const [voucherId,setVoucherId]=useState('')
  const reload=useCallback(async()=>{
    const c=supabase;if(!c)return
    setBusy(true);setReady(false);setError('')
@@ -206,7 +208,7 @@ export function FuelRequestPage({data,roles,userId}:{data:DataMap;roles:string[]
  <div className="table-scroll"><table className="data-table"><thead><tr><th>Driver / Pemohon</th><th>Unit / stasiun</th><th>Liter</th><th>Status</th><th>Aksi</th></tr></thead><tbody>{filtered.map(r=><tr key={r.id}><td className="primary-cell"><strong>{driverFullName(r)}</strong>
   <div>ID: {driverIdentity(r)} · {date(r.created_at)}</div>
   {genericDriverName(driverFullName(r))&&<div style={{color:'#ad6428'}}>Nama profil masih generik; Administrator perlu melengkapi nama karyawan.</div>}
- </td><td>{r.unit_label}<div>{r.station_label}</div></td><td>{r.current_liters} L</td><td>{r.status==='APPROVED'&&r.expires_at&&Date.parse(r.expires_at)<=Date.now()?'Persetujuan kedaluwarsa':stageLabel(r)}</td><td><button className="small-action" onClick={()=>{setDetail(r.id);setNote('');setCorrection('')}} >{canDecideInWorkspace(r)?'Proses':'Detail'}</button>{r.can_cancel===true&&<button type="button" className="small-action" style={{marginLeft:8,color:'#ae433b',borderColor:'#e4aaa6'}} onClick={()=>{setCancelId(r.id);setCancelReason('');setError('')}}>Batalkan</button>}</td></tr>)}</tbody></table>{!filtered.length&&<p style={{padding:16}}>{busy?'Memuat...':'Belum ada pengajuan.'}</p>}</div>
+ </td><td>{r.unit_label}<div>{r.station_label}</div></td><td>{r.current_liters} L</td><td>{r.status==='APPROVED'&&r.expires_at&&Date.parse(r.expires_at)<=Date.now()?'Persetujuan kedaluwarsa':stageLabel(r)}</td><td><button className="small-action" onClick={()=>{setDetail(r.id);setNote('');setCorrection('')}} >{canDecideInWorkspace(r)?'Proses':'Detail'}</button>{r.status==='APPROVED'&&r.approved_at&&r.expires_at&&<button type="button" className="small-action" style={{marginLeft:8}} onClick={()=>setVoucherId(r.id)}><Ticket size={14}/> Voucher</button>}{r.can_cancel===true&&<button type="button" className="small-action" style={{marginLeft:8,color:'#ae433b',borderColor:'#e4aaa6'}} onClick={()=>{setCancelId(r.id);setCancelReason('');setError('')}}>Batalkan</button>}</td></tr>)}</tbody></table>{!filtered.length&&<p style={{padding:16}}>{busy?'Memuat...':'Belum ada pengajuan.'}</p>}</div>
  <div className="master-toolbar"><button className="btn outline" disabled={busy||working||page===0} onClick={()=>{setDetail('');setPage(p=>p-1)}}>Sebelumnya</button><span>Halaman {page+1}</span><button className="btn outline" disabled={busy||working||rows.length<50} onClick={()=>{setDetail('');setPage(p=>p+1)}}>Berikutnya</button></div></div>
  {rows.filter(r=>r.id===detail).map(r=><div className="panel approval-form" key={r.id} style={{marginTop:18}}><h3>Detail pengajuan {r.id.slice(0,8).toUpperCase()}</h3><div className="info-note" style={{margin:'8px 0 13px'}}><ClipboardList size={18}/><p>
  <strong>Nama Driver / Operator: {driverFullName(r)}</strong> · ID: {driverIdentity(r)}
@@ -223,7 +225,8 @@ export function FuelRequestPage({data,roles,userId}:{data:DataMap;roles:string[]
  {r.status==='SITE'&&<><label className="form-field"><span>Usulan koreksi liter</span><input type="number" min="0.01" max="100000" step="0.01" value={correction} onChange={e=>setCorrection(e.target.value)}/></label><button className="btn outline" disabled={!ready||working} onClick={()=>void decide(r,'CORRECT')}>{r.workflow_version===2?'Catat Koreksi Liter':'Koreksi & ajukan ulang ke atasan'}</button></>}</>}
  <button className="btn outline" disabled={working} onClick={()=>setDetail('')}>Tutup detail</button></div>)}
 
- {rows.filter(r=>r.id===cancelId).map(r=><div className="modal-backdrop" key={r.id} role="presentation">
+ {rows.filter(r=>r.id===voucherId&&r.status==='APPROVED'&&r.approved_at&&r.expires_at).map(r=><FuelVoucherPreview key={r.id} voucher={r} onClose={()=>setVoucherId('')}/>)}
+  {rows.filter(r=>r.id===cancelId).map(r=><div className="modal-backdrop" key={r.id} role="presentation">
   <div className="modal" role="dialog" aria-modal="true" aria-labelledby="hrb-cancel-title">
    <div className="modal-header"><div><div className="eyebrow">HRB FAST · AUDIT PEMBATALAN</div>
     <h2 id="hrb-cancel-title">Batalkan Pengajuan BBM</h2></div>
