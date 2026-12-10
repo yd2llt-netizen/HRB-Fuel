@@ -65,7 +65,7 @@ export function FuelVoucherPreview({voucher,onClose}:{voucher:VoucherRecord;onCl
    doc.head.append(css)
    const main=doc.createElement('main')
    const header=doc.createElement('header')
-   const logo=doc.createElement('img');logo.src='/hrb-logo.png';logo.alt='PT Hutan Rindang Banua'
+   const logo=doc.createElement('img');logo.src=new URL('/hrb-logo.png',window.location.href).href;logo.alt='PT Hutan Rindang Banua'
    const titleBox=doc.createElement('div')
    const title=doc.createElement('h1');title.textContent='HRB FAST — VOUCHER PENGISIAN BBM'
    const subtitle=doc.createElement('div');subtitle.className='subtitle';subtitle.textContent='PT Hutan Rindang Banua · Dokumen elektronik berdasarkan persetujuan tercatat'
@@ -89,8 +89,7 @@ export function FuelVoucherPreview({voucher,onClose}:{voucher:VoucherRecord;onCl
    const note=doc.createElement('div');note.className='note';note.textContent='Maksimum realisasi sesuai liter disetujui, dapat lebih sedikit, tidak boleh lebih banyak. Masa berlaku 24 jam sejak persetujuan final. Voucher yang sudah digunakan/dibatalkan/kedaluwarsa ditolak oleh server. Petugas wajib memindai QR unit resmi saat pengisian.';main.append(note)
    const foot=doc.createElement('div');foot.className='foot';foot.textContent='Dibuat dari data persetujuan HRB FAST pada '+fmtDate(new Date().toISOString())+'. Status pemakaian harus diperiksa kembali pada aplikasi saat pengisian. Dokumen ini tidak menyertakan gambar tanda tangan tersimpan.';main.append(foot)
    doc.body.append(main)
-   popup.focus()
-   popup.print()
+   void Promise.all([image.decode(),logo.decode()]).catch(()=>undefined).then(()=>{popup.focus();popup.print()})
   }catch(e){popup.close();setError('Tidak dapat mencetak voucher: '+String(e instanceof Error?e.message:e))}
  }
  return <div className="modal-backdrop" role="presentation">
