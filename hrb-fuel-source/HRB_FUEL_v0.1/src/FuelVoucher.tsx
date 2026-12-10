@@ -27,9 +27,16 @@ const qrPayload=(id:string)=>'HRBFAST:VOUCHER:'+id
 export function FuelVoucherPreview({voucher,onClose}:{voucher:VoucherRecord;onClose:()=>void}){
  const [qr,setQr]=useState('')
  const [error,setError]=useState('')
- const expired=!voucher.expires_at||!Number.isFinite(Date.parse(voucher.expires_at))||Date.parse(voucher.expires_at)<=Date.now()
+ const [clock,setClock]=useState(Date.now())
+ useEffect(()=>{
+  const interval=window.setInterval(()=>setClock(Date.now()),30000)
+  return()=>window.clearInterval(interval)
+ },[])
+ const expired=!voucher.expires_at||!Number.isFinite(Date.parse(voucher.expires_at))||Date.parse(voucher.expires_at)<=clock
  const validApproval=voucher.status==='APPROVED'&&Boolean(voucher.approved_at)&&Boolean(voucher.expires_at)
  const approvals=(voucher.events||[]).filter(e=>e.action==='APPROVE'&&e.revision===voucher.revision)
+ const minutesRemaining=expired?0:Math.max(0,Math.ceil((Date.parse(voucher.expires_at||'')-clock)/60000))
+ const remainingLabel=minutesRemaining>=60?Math.floor(minutesRemaining/60)+' jam '+minutesRemaining%60+' menit':minutesRemaining+' menit'
  useEffect(()=>{
   let live=true
   setQr('');setError('')
@@ -100,7 +107,7 @@ export function FuelVoucherPreview({voucher,onClose}:{voucher:VoucherRecord;onCl
    </div>
    <div className="modal-body">
     <div className={'fuel-voucher-status'+(expired?' expired':'')}><ShieldCheck size={19}/>
-     <span>{expired?'Kedaluwarsa — tidak bisa digunakan':'Disetujui final · status pemakaian diverifikasi petugas saat pengisian'}</span>
+     <span>{expired?'Kedaluwarsa — tidak bisa digunakan':'Disetujui final · sisa waktu '+remainingLabel+' · status pemakaian diperiksa saat pengisian'}</span>
     </div>
     <div className="fuel-voucher-layout">
      <div className="fuel-voucher-rows">
