@@ -1,8 +1,8 @@
 {
   "app": "HRB FAST",
-  "ui": "v0.9.3",
-  "feature": "Voucher digital yang dapat dilihat dan dicetak setelah persetujuan final, QR identitas transaksi terpisah dari QR unit; tampilan HP semua role dan tema Navy FAST",
+  "ui": "v0.9.3.1",
+  "feature": "Perbaikan tombol Detail dan Proses pada Pengajuan & Approval: dialog terlihat langsung, riwayat dapat digulir, tombol validasi/persetujuan tersedia, error ditampilkan di dialog; voucher digital v0.9.3 tetap tersedia",
   "requires_sql": "database/HRB_FUEL_v0.8_nota_bbm.sql",
   "sql_change": false,
-  "note": "Frontend-only. Scan QR unit, validasi masa berlaku, maksimal liter, stok, dan hak akses tetap dijalankan server saat pengisian. Gambar tanda tangan pejabat belum ditampilkan dalam voucher."
+  "note": "Frontend-only. Tidak menjalankan approval, mengubah data, stok, atau SQL. Pengguna tetap harus menyetujui tindakan dalam aplikasi."
 }
