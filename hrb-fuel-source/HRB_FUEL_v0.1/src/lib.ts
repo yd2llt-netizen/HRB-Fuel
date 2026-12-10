@@ -34,10 +34,13 @@ export const safeColumns: Record<TableKey, string> = {
 }
 
 export const roleLabels: Record<string, string> = {
-  APP_ADMIN: 'Administrator Aplikasi', HEAD_LOGISTICS: 'Kepala Logistik', CENTRAL_LOGISTICS_ADMIN: 'Admin Logistik Pusat',
-  SITE_LOGISTICS_ADMIN: 'Admin Logistik Site', DRIVER_OPERATOR: 'Driver / Operator',
-  FUEL_ATTENDANT: 'Petugas Pengisian BBM', DEPARTMENT_APPROVER: 'Atasan Site Pengisian'
+  APP_ADMIN: 'Super Admin', HEAD_LOGISTICS: 'Kepala Logistik', CENTRAL_LOGISTICS_ADMIN: 'Admin Logistik Pusat (lama)',
+  SITE_LOGISTICS_ADMIN: 'Admin Logistik', DRIVER_OPERATOR: 'Driver',
+  FUEL_ATTENDANT: 'Admin Logistik (pengisian)', DEPARTMENT_APPROVER: 'Kepala Site'
 }
+
+/** Peran yang boleh dipilih saat menambah/mengedit karyawan (model 5 peran). */
+export const assignableRoles=['DRIVER_OPERATOR','SITE_LOGISTICS_ADMIN','DEPARTMENT_APPROVER','HEAD_LOGISTICS'] as const
 
 export const canWrite = (roles: string[], table: TableKey) => roles.includes('APP_ADMIN') || (roles.includes('HEAD_LOGISTICS') && ['fuel_stations','fuel_tanks','units'].includes(table))
 

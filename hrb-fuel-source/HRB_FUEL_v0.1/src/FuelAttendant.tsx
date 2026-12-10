@@ -20,7 +20,7 @@ const dateText=formatFuelDate
 const literText=(n:number)=>Number(n).toLocaleString('id-ID',{maximumFractionDigits:2})+' L'
 
 export function FuelAttendantPage({roles}:{roles:string[]}){
- const canComplete=roles.includes('FUEL_ATTENDANT')
+ const canComplete=roles.includes('FUEL_ATTENDANT')||roles.includes('SITE_LOGISTICS_ADMIN')
  const [rows,setRows]=useState<Approval[]>([])
  const [tanks,setTanks]=useState<Stock[]>([])
  const [page,setPage]=useState(0)

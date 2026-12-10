@@ -8,6 +8,7 @@ import './fuellog-mobile.css'
 import './theme-navy.css'
 import './fast.css'
 import './mobile.css'
+import './ui2.css'
 import { initMobileTables } from './mobileTables'
 
 initPwa()

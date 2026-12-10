@@ -1,6 +1,5 @@
-import { ArrowRight, BookUser, ClipboardCheck, ClipboardList, Database, Fuel, House, MapPin, ShieldCheck, Truck, Users, Warehouse } from 'lucide-react'
+import { ArrowRight, BookUser, ClipboardCheck, ClipboardList, Database, Fuel, Gauge, House, MapPin, ShieldCheck, Truck, Users, Warehouse } from 'lucide-react'
 import { roleLabels } from './lib'
-import { StockLedgerDashboard } from './StockLedgerDashboard'
 
 /**
  * Only presentation preferences. All mutations and reads are still authorized
@@ -14,14 +13,14 @@ export const workspaceOrder=[
 export const workspacePaths:Record<string,readonly string[]>={
  APP_ADMIN:[
   'overview','accounts','approval-map','fuel-requests','fuel-attendant',
-  'fuel-inventory','sites','departments','site_departments',
-  'fuel_stations','fuel_tanks','units','roadmap','nota-admin'
+  'tank-monitor','fuel-inventory','sites','departments','site_departments',
+  'fuel_stations','fuel_tanks','units','nota-admin'
  ],
  HEAD_LOGISTICS:[
-  'overview','fuel-requests','my-signature','fuel-inventory',
+  'overview','fuel-requests','my-signature','tank-monitor','fuel-inventory',
   'fuel-opening','fuel-attendant','fuel_stations','fuel_tanks','units','nota-admin'
  ],
- SITE_LOGISTICS_ADMIN:['overview','fuel-requests','my-signature','fuel-inventory','nota-admin'],
+ SITE_LOGISTICS_ADMIN:['overview','fuel-requests','fuel-attendant','my-signature','tank-monitor','fuel-inventory','nota-admin'],
  DEPARTMENT_APPROVER:['overview','fuel-requests','my-signature'],
  FUEL_ATTENDANT:['overview','fuel-attendant','fuel-requests','nota-bbm'],
  DRIVER_OPERATOR:['overview','fuel-requests','nota-bbm'],
@@ -29,9 +28,9 @@ export const workspacePaths:Record<string,readonly string[]>={
 }
 
 export const homeShortcuts:Record<string,readonly string[]>={
- APP_ADMIN:['accounts','approval-map','fuel-inventory','units'],
- HEAD_LOGISTICS:['fuel-requests','fuel-inventory','fuel-opening','fuel-attendant'],
- SITE_LOGISTICS_ADMIN:['fuel-requests','fuel-inventory','my-signature'],
+ APP_ADMIN:['tank-monitor','accounts','approval-map','nota-admin'],
+ HEAD_LOGISTICS:['fuel-requests','tank-monitor','fuel-inventory','fuel-opening'],
+ SITE_LOGISTICS_ADMIN:['fuel-requests','fuel-attendant','tank-monitor','my-signature'],
  DEPARTMENT_APPROVER:['fuel-requests','my-signature'],
  FUEL_ATTENDANT:['fuel-attendant','fuel-requests'],
  DRIVER_OPERATOR:['fuel-requests'],
@@ -39,9 +38,9 @@ export const homeShortcuts:Record<string,readonly string[]>={
 }
 
 export const mobileShortcutOrder:Record<string,readonly string[]>={
- APP_ADMIN:['accounts','approval-map'],
- HEAD_LOGISTICS:['fuel-requests','fuel-inventory'],
- SITE_LOGISTICS_ADMIN:['fuel-requests','fuel-inventory'],
+ APP_ADMIN:['tank-monitor','accounts'],
+ HEAD_LOGISTICS:['fuel-requests','tank-monitor'],
+ SITE_LOGISTICS_ADMIN:['fuel-requests','fuel-attendant'],
  DEPARTMENT_APPROVER:['fuel-requests','my-signature'],
  FUEL_ATTENDANT:['fuel-attendant','fuel-requests'],
  DRIVER_OPERATOR:['fuel-requests','nota-bbm'],
@@ -49,6 +48,8 @@ export const mobileShortcutOrder:Record<string,readonly string[]>={
 }
 
 export const shortcutMeta={
+ 'tank-monitor':{label:'Monitoring Tangki',detail:'',icon:Gauge},
+ 'nota-admin':{label:'Peta BBM',detail:'',icon:MapPin},
  'accounts':{label:'Manajemen Akun',detail:'Kelola karyawan, akses dan role yang diizinkan.',icon:Users},
  'approval-map':{label:'Pemetaan Atasan Site',detail:'Tentukan pejabat persetujuan berdasarkan site pengisian.',icon:ShieldCheck},
  'fuel-requests':{label:'Pengajuan & Persetujuan',detail:'Lihat pengajuan dan tindak lanjut sesuai kewenangan Anda.',icon:ClipboardList},
@@ -77,7 +78,6 @@ export function RoleHome({
     <p className="keep">{roleLabels[role]||'Pengguna'}</p>
    </div>
   </div>
-  {['SITE_LOGISTICS_ADMIN','HEAD_LOGISTICS','CENTRAL_LOGISTICS_ADMIN'].includes(role)&&<StockLedgerDashboard mode="home"/>}
   <h2 className="role-home-heading">Akses cepat</h2>
   <div className="role-home-grid">
    {links.map(id=>{

@@ -6,7 +6,8 @@ import { FuelInventoryPage } from './FuelInventory'
 import { RoleHome, workspaceOrder, workspacePaths, mobileShortcutOrder } from './RoleWorkspace'
 import { ImportDialog, QrDialog, GpsCapture } from './MasterTools'
 import { NotaAdminPage, NotaBbmPage, readNotaUnlock, useSecretTap, writeNotaUnlock } from './NotaBbm'
-import { FuelMobileHome } from './FuelMobileHome'
+import { FuelFront } from './FuelFront'
+import { TankMonitor } from './TankMonitor'
 import { InstallButton, VersionUpdateNotice } from './pwa'
 import { importable } from './masterImport'
 import type { User } from '@supabase/supabase-js'
@@ -17,7 +18,7 @@ import {
   Settings2, ShieldCheck, SlidersHorizontal, Truck, Users, Warehouse, X
 } from 'lucide-react'
 import {
-  canWrite, configured, descriptions, emptyData, names, roleLabels,
+  assignableRoles, canWrite, configured, descriptions, emptyData, names, roleLabels,
   safeColumns, shortNumber, supabase, tableKeys, textValue, type DataMap, type DataRow, type TableKey
 } from './lib'
 
@@ -215,37 +216,6 @@ function Login({ onLogin, onReset, initialMessage = '' }: { onLogin: (e: string,
 
 type SessionData = {user: User; profile: DataRow | null; roles: string[]}
 
-function Dashboard({data,roles,onNavigate,error}: {data:DataMap;roles:string[];onNavigate:(key:string)=>void;error:string}) {
-  const activeUnits = data.units.filter(u=>u.is_active).length
-  const stats = [
-    {label:'Site Operasional',v:data.sites.filter(r=>r.is_active).length,icon:Building2,shade:'teal',suffix:'site'},
-    {label:'Unit Terdaftar',v:data.units.length,icon:CarFront,shade:'blue',suffix:'unit'},
-    {label:'Stasiun BBM',v:data.fuel_stations.length,icon:Fuel,shade:'violet',suffix:'stasiun'},
-    {label:'Tangki Tercatat',v:data.fuel_tanks.length,icon:Database,shade:'amber',suffix:'tangki'},
-  ]
-  const bySite = data.sites.map(s=>({
-    name: textValue(s,'name').replace('Site ',''),
-    units: data.units.filter(u=>u.site_id===s.id).length,
-    stations: data.fuel_stations.filter(f=>f.site_id===s.id).length
-  }))
-  const maxUnits = Math.max(1,...bySite.map(d=>d.units))
-  return <div className="page-content">
-    <div className="page-title"><div><h1>Dashboard Pusat</h1><p>Ringkasan data master seluruh site.</p></div></div>
-    {error && <div className="error"><AlertCircle size={18}/>{error}</div>}
-    <div className="metric-grid">{stats.map(s=><div className="metric" key={s.label}><div className={'metric-icon '+s.shade}><s.icon size={21}/></div><div className="metric-value">{shortNumber(s.v)}<span>{s.suffix}</span></div><div className="metric-label">{s.label}</div><div className="metric-line"/></div>)}</div>
-    <div className="dashboard-grid">
-      <div className="panel distribution"><div className="panel-head"><div><h3>Distribusi Unit per Site</h3><p>Komposisi unit berdasarkan site administratif</p></div><Layers3 size={19}/></div>
-      {bySite.length ? <div className="distribution-list">{bySite.map(site=><div className="dist-item" key={site.name}><div className="dist-label"><span>{site.name}</span><b>{site.units} unit</b></div><div className="track"><div className="track-fill" style={{width:`${site.units/maxUnits*100}%`}}/></div></div>)}</div> : <EmptyText text="Master site belum tersedia."/>}</div>
-      <div className="panel coverage"><div className="panel-head"><div><h3>Ringkasan Database</h3><p>Kelengkapan tahap fondasi aplikasi</p></div><ShieldCheck size={19}/></div>
-        <div className="coverage-list"><div><span><Check size={16}/> Master Site</span><strong>{data.sites.length} data</strong></div><div><span><Check size={16}/> Departemen</span><strong>{data.departments.length} data</strong></div><div><span><Check size={16}/> Unit Aktif</span><strong>{activeUnits} unit</strong></div><div><span><Check size={16}/> Stasiun & Tangki</span><strong>{data.fuel_stations.length} / {data.fuel_tanks.length}</strong></div></div>
-        <button className="inline-action" onClick={()=>onNavigate('units')}>Kelola Master Unit <ArrowRight size={15}/></button>
-      </div>
-    </div>
-    <div className="dashboard-grid lower">
-      <div className="panel"><div className="panel-head"><div><h3>Akses Anda</h3><p>Role akun Anda</p></div><Users size={19}/></div><div className="role-pills">{roles.map(r=><span key={r}>{roleLabels[r]||r}</span>)}</div></div>
-    </div>
-  </div>
-}
 function EmptyText({text}:{text:string}){return <div className="empty"><Database size={27}/><strong>Belum ada data</strong><p>{text}</p></div>}
 
 function MasterPage({table,data,roles,onReload,loadError,loading,archiveReady}: {table:TableKey; data:DataMap; roles:string[];onReload:()=>Promise<void>;loadError:string;loading:boolean;archiveReady:boolean}) {
@@ -726,7 +696,7 @@ function AccountsPage({data, currentId}: {data:DataMap;currentId:string}) {
         <label className="form-field"><span>Nama Lengkap *</span><input required value={form.full_name} onChange={e=>setForm(f=>({...f,full_name:e.target.value}))}/></label>
         <label className="form-field"><span>Email {editTarget||repairTarget?'(tidak dapat diubah)':'*'}</span><input type="email" required disabled={Boolean(repairTarget||editTarget)} value={form.email} onChange={e=>setForm(f=>({...f,email:e.target.value}))}/></label>
         <label className="form-field"><span>Kode Karyawan</span><input value={form.employee_code} onChange={e=>setForm(f=>({...f,employee_code:e.target.value}))}/></label>
-        <label className="form-field"><span>Role / Hak Akses *</span><select value={form.role_code} onChange={e=>setForm(f=>({...f,role_code:e.target.value,station_id:'',site_id:'',department_id:['HEAD_LOGISTICS','DEPARTMENT_APPROVER'].includes(e.target.value)?'':f.department_id}))}>{Object.entries(roleLabels).filter(([key])=>key!=='APP_ADMIN').map(([key,value])=><option key={key} value={key}>{value}</option>)}</select></label>
+        <label className="form-field"><span>Role / Hak Akses *</span><select value={form.role_code} onChange={e=>setForm(f=>({...f,role_code:e.target.value,station_id:'',site_id:'',department_id:['HEAD_LOGISTICS','DEPARTMENT_APPROVER'].includes(e.target.value)?'':f.department_id}))}>{Object.entries(roleLabels).filter(([key])=>(assignableRoles as readonly string[]).includes(key)).map(([key,value])=><option key={key} value={key}>{value}</option>)}</select></label>
         {!isHeadLogistics&&<label className="form-field"><span>{isSiteApprover?'Site Pengisian / Tugas':'Site Karyawan'} {canSite?'*':''}</span><select value={form.site_id} required={canSite} onChange={e=>setForm(f=>({...f,site_id:e.target.value}))} disabled={canStation}><option value="">— Pilih Site —</option>{data.sites.filter(x=>x.is_active).map(s=><option key={String(s.id)} value={String(s.id)}>{String(s.name)}</option>)}</select></label>}
         {!isHeadLogistics&&!isSiteApprover&&<label className="form-field"><span>Departemen</span><select value={form.department_id} onChange={e=>setForm(f=>({...f,department_id:e.target.value}))}><option value="">— Pilih Departemen —</option>{data.departments.filter(x=>x.is_active).map(d=><option key={String(d.id)} value={String(d.id)}>{String(d.name)}</option>)}</select></label>}
         {isHeadLogistics&&<div className="info-note form-field wide" role="status"><ShieldCheck size={18}/><p><strong>Lingkup: Seluruh Perusahaan.</strong> Kepala Logistik berlaku untuk semua site; site, departemen, dan stasiun tidak perlu diisi.</p></div>}
@@ -749,7 +719,7 @@ function Roadmap({roles}:{roles:string[]}) {return <div className="page-content"
   ].map(i=><div className="panel roadmap-card" key={i.title}><div className="metric-icon teal"><i.icon size={23}/></div><h3>{i.title}</h3><p>{i.detail}</p><span>Fase berikutnya <ArrowRight size={14}/></span></div>)}</div><div className="info-note"><CircleHelp size={18}/><p>Role login saat ini: {roles.map(r=>roleLabels[r]||r).join(' • ')}. Modul v0.6 membutuhkan SQL terbaru dan pengujian stok sebelum digunakan untuk pengisian aktual.</p></div></div>}
 
 function Application({session,onLogout}:{session:SessionData;onLogout:()=>Promise<void>}){
-  const activeWorkspaces=workspaceOrder.filter(r=>session.roles.includes(r))
+  const activeWorkspaces=workspaceOrder.filter(r=>session.roles.includes(r)&&r!=='CENTRAL_LOGISTICS_ADMIN'&&!(r==='FUEL_ATTENDANT'&&session.roles.includes('SITE_LOGISTICS_ADMIN')))
   const [workspaceRole,setWorkspaceRole]=useState<string>(()=>activeWorkspaces[0]||'UNASSIGNED')
   const [active,setActive]=useState<string>('overview')
   const [logoutBusy,setLogoutBusy]=useState(false)
@@ -768,7 +738,8 @@ function Application({session,onLogout}:{session:SessionData;onLogout:()=>Promis
     if(!next)setActive(a=>a.startsWith('nota-')?'overview':a)
   },[])
   const versionTap=useSecretTap(toggleNota)
-  const flMode=['DRIVER_OPERATOR','FUEL_ATTENDANT'].includes(workspaceRole)
+  const flMode=['DRIVER_OPERATOR','FUEL_ATTENDANT','SITE_LOGISTICS_ADMIN'].includes(workspaceRole)
+  const [newRequest,setNewRequest]=useState(0)
   const refresh = useCallback(async()=>{
     // Keep a non-null client reference for use inside Promise callbacks.
     const client = supabase
@@ -807,8 +778,9 @@ function Application({session,onLogout}:{session:SessionData;onLogout:()=>Promis
   },[])
   useEffect(()=>{void refresh()},[refresh])
   const allowedPaths=new Set(workspacePaths[workspaceRole]||['overview'])
-  function navigate(p:string){
-    if(!allowedPaths.has(p)||(p.startsWith('nota-')&&!notaUnlocked)){setNotice('Menu tidak tersedia pada mode kerja ini.');return}
+  function navigate(p:string,opts?:{newRequest?:boolean}){
+    if(!allowedPaths.has(p)||(p==='nota-bbm'&&!notaUnlocked)){setNotice('Menu tidak tersedia pada mode kerja ini.');return}
+    if(opts?.newRequest)setNewRequest(n=>n+1)
     setActive(p);setMobileNav(false);setNotice('')
   }
   async function performLogout(){
@@ -825,11 +797,11 @@ function Application({session,onLogout}:{session:SessionData;onLogout:()=>Promis
     {heading:'PERSETUJUAN',entries:[...(session.roles.includes('APP_ADMIN')?[{id:'approval-map',label:'Pemetaan Atasan Site',icon:ShieldCheck}]:[]),...(session.roles.some(r=>signatureRoles.includes(r))?[{id:'my-signature',label:'Tanda Tangan Saya',icon:FileClock}]:[])]},
     {heading:'OPERASIONAL BBM',entries:[
        ...(session.roles.some(r=>['APP_ADMIN','CENTRAL_LOGISTICS_ADMIN','DRIVER_OPERATOR','DEPARTMENT_APPROVER','SITE_LOGISTICS_ADMIN','HEAD_LOGISTICS'].includes(r))?[{id:'fuel-requests',label:'Pengajuan & Approval',icon:ClipboardList}]:[]),
-       ...(session.roles.some(r=>['FUEL_ATTENDANT','HEAD_LOGISTICS','APP_ADMIN'].includes(r))?[{id:'fuel-attendant',label:'Antrean Pengisian BBM',icon:Fuel}]:[]),
+       ...(session.roles.some(r=>['FUEL_ATTENDANT','SITE_LOGISTICS_ADMIN','HEAD_LOGISTICS','APP_ADMIN'].includes(r))?[{id:'fuel-attendant',label:'Antrean Pengisian BBM',icon:Fuel}]:[]),
        ...(session.roles.includes('HEAD_LOGISTICS')?[{id:'fuel-opening',label:'Saldo Awal Tangki',icon:Warehouse}]:[]),
-       ...(session.roles.some(r=>['APP_ADMIN','HEAD_LOGISTICS','SITE_LOGISTICS_ADMIN','CENTRAL_LOGISTICS_ADMIN'].includes(r))?[{id:'fuel-inventory',label:'Monitoring Stok Solar',icon:Database}]:[]),
+       ...(session.roles.some(r=>['APP_ADMIN','HEAD_LOGISTICS','SITE_LOGISTICS_ADMIN'].includes(r))?[{id:'tank-monitor',label:'Monitoring Tangki',icon:Gauge},{id:'fuel-inventory',label:'Stok & Mutasi',icon:Database}]:[]),
        ...(notaUnlocked&&session.roles.some(r=>['DRIVER_OPERATOR','FUEL_ATTENDANT'].includes(r))?[{id:'nota-bbm',label:'Beli BBM (Nota)',icon:Receipt}]:[]),
-       ...(notaUnlocked&&session.roles.some(r=>['APP_ADMIN','HEAD_LOGISTICS','SITE_LOGISTICS_ADMIN','CENTRAL_LOGISTICS_ADMIN'].includes(r))?[{id:'nota-admin',label:'Nota BBM & Peta',icon:MapIcon}]:[])
+       ...(session.roles.some(r=>['APP_ADMIN','HEAD_LOGISTICS','SITE_LOGISTICS_ADMIN'].includes(r))?[{id:'nota-admin',label:'Peta BBM',icon:MapIcon}]:[])
      ]},
     {heading:'MASTER DATA',entries:[{id:'sites',label:'Site Operasional',icon:MapPin},{id:'departments',label:'Departemen',icon:Building2},{id:'site_departments',label:'Relasi Site & Dept',icon:SlidersHorizontal},{id:'fuel_stations',label:'Stasiun BBM',icon:Fuel},{id:'fuel_tanks',label:'Tangki Solar',icon:Database},{id:'units',label:'Kendaraan & Mesin',icon:CarFront}]},
     {heading:'PENGEMBANGAN',entries:[{id:'roadmap',label:'Modul Berikutnya',icon:ClipboardList}]}
@@ -849,7 +821,7 @@ function Application({session,onLogout}:{session:SessionData;onLogout:()=>Promis
     workspaceRole==='DEPARTMENT_APPROVER'?'Beranda Atasan Site':
     workspaceRole==='FUEL_ATTENDANT'?'Beranda Petugas Pengisian':
     workspaceRole==='CENTRAL_LOGISTICS_ADMIN'?'Beranda Logistik Pusat':'Beranda'
-  const appVersion='HRB FAST v0.9.3.2'
+  const appVersion='HRB FAST v0.10.0'
   return <div className={'app-shell'+(flMode?' fl-mode':'')}>
     {mobileNav&&<div className="sidebar-shade" onClick={()=>setMobileNav(false)}/>}
     <aside className={'sidebar '+(mobileNav?'show':'')}><div className="sidebar-brand"><Brand light/><button className="sidebar-close" onClick={()=>setMobileNav(false)}><X size={18}/></button></div>
@@ -865,7 +837,7 @@ function Application({session,onLogout}:{session:SessionData;onLogout:()=>Promis
       <nav className="sidebar-nav">{items.map(group=><div className="nav-section" key={group.heading}><div className="nav-heading">{group.heading}</div>{group.entries.map(e=><button key={e.id} className={'nav-link '+(active===e.id?'active':'')} onClick={()=>navigate(e.id)}><e.icon size={18}/><span>{e.label}</span>{active===e.id&&<ChevronRight size={15}/>}</button>)}</div>)}</nav>
       <div className="sidebar-bottom"><InstallButton/><div className="sidebar-version" onClick={versionTap} role="presentation">{appVersion}</div></div>
     </aside>
-    <div className="main-layout"><header className="topbar"><div className="topbar-left"><button className="hamburger icon-button" onClick={()=>setMobileNav(true)} aria-label="Buka menu"><Menu size={20}/></button><span className="breadcrumb-start">Workspace</span><ChevronRight size={15}/><strong>{active==='overview'?workspaceHomeLabel:active==='roadmap'?'Pengembangan':active==='accounts'?'Manajemen Akun':active==='approval-map'?'Pemetaan Atasan Site':active==='my-signature'?'Tanda Tangan Saya':active==='fuel-requests'?'Pengajuan & Approval':active==='fuel-attendant'?'Antrean Pengisian BBM':active==='fuel-opening'?'Saldo Awal Tangki':active==='fuel-inventory'?'Manajemen Stok Solar':active==='nota-bbm'?'Beli BBM (Nota)':active==='nota-admin'?'Nota BBM & Peta':names[active as TableKey]}</strong></div><div className="topbar-actions">
+    <div className="main-layout"><header className="topbar"><div className="topbar-left"><button className="hamburger icon-button" onClick={()=>setMobileNav(true)} aria-label="Buka menu"><Menu size={20}/></button><span className="breadcrumb-start">Workspace</span><ChevronRight size={15}/><strong>{active==='overview'?workspaceHomeLabel:active==='roadmap'?'Pengembangan':active==='accounts'?'Manajemen Akun':active==='approval-map'?'Pemetaan Atasan Site':active==='my-signature'?'Tanda Tangan Saya':active==='fuel-requests'?'Pengajuan & Approval':active==='fuel-attendant'?'Antrean Pengisian BBM':active==='fuel-opening'?'Saldo Awal Tangki':active==='fuel-inventory'?'Manajemen Stok Solar':active==='nota-bbm'?'Beli BBM (Nota)':active==='nota-admin'?'Peta BBM':active==='tank-monitor'?'Monitoring Tangki':names[active as TableKey]}</strong></div><div className="topbar-actions">
       <button onClick={()=>void refresh()} className="icon-button" aria-label="Muat ulang data" title="Refresh" disabled={loading}><RefreshCw size={18} className={loading?'spin':''}/></button>
       <button onClick={()=>setNotice(notice?'':'Notifikasi transaksi akan tersedia pada fase berikutnya.')} className="icon-button" aria-label="Notifikasi"><Bell size={19}/></button>
       <div className="topbar-divider"/><div className="user-avatar">{textValue(session.profile||{},'full_name').slice(0,1)||'A'}</div><div className="user-desc"><strong>{textValue(session.profile||{},'full_name')||'Pengguna'}</strong><small>{roleLabels[session.roles[0]]||'User'}</small></div>
@@ -875,13 +847,14 @@ function Application({session,onLogout}:{session:SessionData;onLogout:()=>Promis
     <VersionUpdateNotice/>
     {notice&&<div className="notice-banner"><Bell size={16}/>{notice}<button onClick={()=>setNotice('')}><X size={15}/></button></div>}
     {!allowedPaths.has(active)?<RoleHome role={workspaceRole} fullName={textValue(session.profile||{},'full_name')} onNavigate={navigate}/>
-      : active==='overview'?workspaceRole==='APP_ADMIN'
-        ?<Dashboard data={data} roles={[workspaceRole]} onNavigate={navigate} error={loadError}/>
-        :flMode?<FuelMobileHome role={workspaceRole} fullName={textValue(session.profile||{},'full_name')} notaUnlocked={notaUnlocked} version={appVersion} onNavigate={navigate} onVersionTap={versionTap}/>
+      : active==='overview'?['APP_ADMIN','HEAD_LOGISTICS'].includes(workspaceRole)
+        ?<TankMonitor canImport={workspaceRole==='APP_ADMIN'}/>
+        :flMode?<FuelFront role={workspaceRole} fullName={textValue(session.profile||{},'full_name')} notaUnlocked={notaUnlocked} version={appVersion} onNavigate={navigate} onVersionTap={versionTap}/>
         :<RoleHome role={workspaceRole} fullName={textValue(session.profile||{},'full_name')} onNavigate={navigate}/>
       : active==='nota-bbm'&&notaUnlocked&&['DRIVER_OPERATOR','FUEL_ATTENDANT'].includes(workspaceRole)?<NotaBbmPage data={data} userId={session.user.id}/>
-      : active==='nota-admin'&&notaUnlocked&&['APP_ADMIN','HEAD_LOGISTICS','SITE_LOGISTICS_ADMIN','CENTRAL_LOGISTICS_ADMIN'].includes(workspaceRole)?<NotaAdminPage data={data}/>
-      : active==='roadmap'?<Roadmap roles={session.roles}/> : active==='accounts' && workspaceRole==='APP_ADMIN'?<AccountsPage data={data} currentId={session.user.id}/> : active==='approval-map' && workspaceRole==='APP_ADMIN'?<ApprovalAssignmentPage data={data}/> : active==='my-signature' && signatureRoles.includes(workspaceRole)?<SignaturePage key={session.user.id} userId={session.user.id}/> : active==='fuel-requests'?<FuelRequestPage data={data} roles={[workspaceRole]} userId={session.user.id}/> : active==='fuel-attendant' && ['FUEL_ATTENDANT','HEAD_LOGISTICS','APP_ADMIN'].includes(workspaceRole)?<FuelAttendantPage roles={[workspaceRole]}/> : active==='fuel-opening' && workspaceRole==='HEAD_LOGISTICS'?<FuelStockOpeningPage/> : active==='fuel-inventory' && ['APP_ADMIN','HEAD_LOGISTICS','SITE_LOGISTICS_ADMIN','CENTRAL_LOGISTICS_ADMIN'].includes(workspaceRole)?<FuelInventoryPage onOpenStockOpening={()=>navigate('fuel-opening')} canOpenStockOpening={workspaceRole==='HEAD_LOGISTICS'}/> : allowedPaths.has(active)&&tableKeys.includes(active as TableKey)
+      : active==='tank-monitor'&&['APP_ADMIN','HEAD_LOGISTICS','SITE_LOGISTICS_ADMIN'].includes(workspaceRole)?<TankMonitor canImport={workspaceRole==='APP_ADMIN'}/>
+      : active==='nota-admin'&&['APP_ADMIN','HEAD_LOGISTICS','SITE_LOGISTICS_ADMIN'].includes(workspaceRole)?<NotaAdminPage data={data}/>
+      : active==='roadmap'?<Roadmap roles={session.roles}/> : active==='accounts' && workspaceRole==='APP_ADMIN'?<AccountsPage data={data} currentId={session.user.id}/> : active==='approval-map' && workspaceRole==='APP_ADMIN'?<ApprovalAssignmentPage data={data}/> : active==='my-signature' && signatureRoles.includes(workspaceRole)?<SignaturePage key={session.user.id} userId={session.user.id}/> : active==='fuel-requests'?<FuelRequestPage data={data} roles={[workspaceRole]} userId={session.user.id} focusNew={newRequest}/> : active==='fuel-attendant' && ['FUEL_ATTENDANT','SITE_LOGISTICS_ADMIN','HEAD_LOGISTICS','APP_ADMIN'].includes(workspaceRole)?<FuelAttendantPage roles={[workspaceRole]}/> : active==='fuel-opening' && workspaceRole==='HEAD_LOGISTICS'?<FuelStockOpeningPage/> : active==='fuel-inventory' && ['APP_ADMIN','HEAD_LOGISTICS','SITE_LOGISTICS_ADMIN'].includes(workspaceRole)?<FuelInventoryPage onOpenStockOpening={()=>navigate('fuel-opening')} canOpenStockOpening={workspaceRole==='HEAD_LOGISTICS'}/> : allowedPaths.has(active)&&tableKeys.includes(active as TableKey)
         ?<MasterPage key={active} table={active as TableKey} data={data} roles={[workspaceRole]} onReload={refresh} loadError={loadError} loading={loading} archiveReady={archiveReady}/>
         :<RoleHome role={workspaceRole} fullName={textValue(session.profile||{},'full_name')} onNavigate={navigate}/>}
     <nav className="v06-mobile-bottom-nav role-mobile-nav" aria-label="Navigasi cepat berdasarkan role">

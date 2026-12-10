@@ -24,7 +24,12 @@ const date=(s:string)=>new Date(s).toLocaleString('id-ID',{timeZone:'Asia/Makass
 const driverFullName=(r:RequestRow)=>r.requester_profile_name?.trim()||r.requester_name?.trim()||'Nama driver belum diisi'
 const driverIdentity=(r:RequestRow)=>r.requester_employee_code?.trim()||r.requester_id?.slice(0,8).toUpperCase()||'—'
 const genericDriverName=(name:string)=>['DRIVER','OPERATOR','DRIVER / OPERATOR','PETUGAS','USER'].includes(name.trim().toUpperCase())
-export function FuelRequestPage({data,roles,userId}:{data:DataMap;roles:string[];userId:string}){
+export function FuelRequestPage({data,roles,userId,focusNew=0}:{data:DataMap;roles:string[];userId:string;focusNew?:number}){
+ useEffect(()=>{
+  if(!focusNew)return
+  const t=setTimeout(()=>document.querySelector('form.approval-form')?.scrollIntoView({behavior:'smooth',block:'start'}),250)
+  return()=>clearTimeout(t)
+ },[focusNew])
  const [rows,setRows]=useState<RequestRow[]>([])
  const [page,setPage]=useState(0),[busy,setBusy]=useState(false),[ready,setReady]=useState(false)
  const [error,setError]=useState(''),[notice,setNotice]=useState(''),[search,setSearch]=useState('')
