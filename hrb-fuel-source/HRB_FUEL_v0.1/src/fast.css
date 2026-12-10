@@ -73,3 +73,32 @@ h1,h2,h3,.brand-title,.metric-value,.fl-home h1,.fl-hero h1{font-family:'Plus Ja
 .hrb-update-banner button{display:inline-flex;align-items:center;justify-content:center;gap:7px;flex-shrink:0;background:#1d4ed8;border:0;border-radius:9px;padding:11px 13px;color:#fff;font:inherit;font-weight:700;font-size:12px;cursor:pointer}
 .hrb-update-banner button:hover{background:#1e40af}
 @media(max-width:760px){.hrb-update-banner{margin:10px 12px;padding:11px;align-items:stretch;flex-direction:column;gap:10px}.hrb-update-banner button{width:100%;min-height:42px}}
+
+
+/* Digital fuel voucher — print-ready preview without granting filling rights. */
+.fuel-voucher-modal{width:min(92vw,890px);max-width:890px;max-height:90dvh;overflow:hidden}
+.fuel-voucher-modal .modal-body{overflow:auto}
+.fuel-voucher-status{display:flex;gap:9px;align-items:center;background:#eaf2ff;border:1px solid #cbdcf8;border-radius:11px;padding:11px 13px;color:#153f7f;font-size:12px;font-weight:700}
+.fuel-voucher-status.expired{background:#fff3e8;border-color:#f5d5b8;color:#9a4514}
+.fuel-voucher-layout{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:17px;margin-top:14px}
+.fuel-voucher-rows{border:1px solid #e1e6f0;border-radius:12px;overflow:hidden}
+.fuel-voucher-row{display:grid;grid-template-columns:38% minmax(0,1fr);gap:10px;padding:10px 12px;border-bottom:1px solid #edf0f5;font-size:12px;overflow-wrap:anywhere}
+.fuel-voucher-row:last-child{border:0}
+.fuel-voucher-row span{color:#6d7a93}
+.fuel-voucher-row strong{font-weight:700;color:#182b4c}
+.fuel-voucher-qr{display:flex;align-items:center;flex-direction:column;gap:7px;padding:13px 8px;border:1px solid #d9e2f1;border-radius:12px;text-align:center}
+.fuel-voucher-qr img{max-width:100%;height:auto;aspect-ratio:1}
+.fuel-voucher-qr small{line-height:1.5;color:#6a7890;font-size:11px}
+.fuel-voucher-section{font-size:14px;margin:19px 0 9px}
+.fuel-voucher-approvals{display:grid;gap:7px}
+.fuel-voucher-approvals>div{display:flex;justify-content:space-between;gap:12px;background:#f5f7fb;padding:9px 12px;border-radius:8px;font-size:12px}
+.fuel-voucher-approvals span{color:#5b6880}
+.fuel-voucher-disclaimer{font-size:11px;line-height:1.65;color:#64748b;margin:15px 0 0}
+@media(max-width:760px){
+ .fuel-voucher-modal{width:100%;max-height:94dvh;border-radius:20px 20px 0 0}
+ .fuel-voucher-layout{grid-template-columns:1fr}
+ .fuel-voucher-qr{max-width:none}
+ .fuel-voucher-qr img{width:160px;height:160px}
+ .fuel-voucher-row{grid-template-columns:38% minmax(0,1fr);padding:9px;font-size:11px}
+ .fuel-voucher-approvals>div{flex-direction:column;gap:3px}
+}
