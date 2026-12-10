@@ -1,8 +1,8 @@
 {
   "app": "HRB FAST",
-  "ui": "v0.9.3.1",
-  "feature": "Perbaikan tombol Detail dan Proses pada Pengajuan & Approval: dialog terlihat langsung, riwayat dapat digulir, tombol validasi/persetujuan tersedia, error ditampilkan di dialog; voucher digital v0.9.3 tetap tersedia",
+  "ui": "v0.9.3.2",
+  "feature": "Driver bebas memilih unit aktif lintas site dan Site Pengisian BBM; stasiun difilter menurut site pengisian; persetujuan otomatis mengikuti lokasi pengisian (Admin Site → Atasan/Kepala Site → Kepala Logistik final). Voucher dan QR tetap sesuai versi sebelumnya.",
   "requires_sql": "database/HRB_FUEL_v0.8_nota_bbm.sql",
   "sql_change": false,
-  "note": "Frontend-only. Tidak menjalankan approval, mengubah data, stok, atau SQL. Pengguna tetap harus menyetujui tindakan dalam aplikasi."
+  "note": "Frontend-only. Server tetap menentukan alur dari fuel_stations.site_id; tidak ada perubahan schema/role atau transaksi. Akses master data lintas site bergantung kebijakan RLS, perlu UAT."
 }
