@@ -849,7 +849,7 @@ function Application({session,onLogout}:{session:SessionData;onLogout:()=>Promis
     workspaceRole==='DEPARTMENT_APPROVER'?'Beranda Atasan Site':
     workspaceRole==='FUEL_ATTENDANT'?'Beranda Petugas Pengisian':
     workspaceRole==='CENTRAL_LOGISTICS_ADMIN'?'Beranda Logistik Pusat':'Beranda'
-  const appVersion='HRB FAST v0.9.3'
+  const appVersion='HRB FAST v0.9.3.1'
   return <div className={'app-shell'+(flMode?' fl-mode':'')}>
     {mobileNav&&<div className="sidebar-shade" onClick={()=>setMobileNav(false)}/>}
     <aside className={'sidebar '+(mobileNav?'show':'')}><div className="sidebar-brand"><Brand light/><button className="sidebar-close" onClick={()=>setMobileNav(false)}><X size={18}/></button></div>
