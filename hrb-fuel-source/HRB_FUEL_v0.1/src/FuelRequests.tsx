@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback, type FormEvent } from 'react'
-import { RefreshCw, ClipboardList, Ticket } from 'lucide-react'
+import { RefreshCw, ClipboardList, Ticket, X } from 'lucide-react'
 import { FuelVoucherPreview } from './FuelVoucher'
 import { supabase, type DataMap } from './lib'
 
@@ -159,7 +159,7 @@ export function FuelRequestPage({data,roles,userId}:{data:DataMap;roles:string[]
    if(action==='CORRECT'&&(!correction||Number(correction)<=0||Number(correction)===Number(r.current_liters))){setError('Isi jumlah liter koreksi yang berbeda dan lebih besar dari nol.');return}
    if(!window.confirm(action==='APPROVE'?'Setujui '+r.current_liters+' liter pada tahap '+stageLabel(r)+' menggunakan tanda tangan tersimpan?':action==='CORRECT'?(r.workflow_version===2?'Catat koreksi dan ulangi validasi Admin Logistik Site?':'Kirim koreksi ke Atasan Site untuk persetujuan ulang?'):'Tolak pengajuan ini?'))return
    setWorking(true);setError('');setNotice('')
-   try{const res=await c.rpc('hrb_v05_decide',{p_id:r.id,p_version:r.version,p_action:action,p_liters:action==='CORRECT'?Number(correction):null,p_note:note});if(res.error)throw res.error;setNotice('Keputusan berhasil disimpan.');setNote('');setCorrection('');await reload()}
+   try{const res=await c.rpc('hrb_v05_decide',{p_id:r.id,p_version:r.version,p_action:action,p_liters:action==='CORRECT'?Number(correction):null,p_note:note});if(res.error)throw res.error;if(res.data!==true)throw new Error('Database belum mengonfirmasi keputusan.');setNotice('Keputusan berhasil disimpan.');setNote('');setCorrection('');await reload();setDetail('')}
    catch(e){setError(fmt(e))}
    finally{setWorking(false)}
  }
@@ -208,24 +208,68 @@ export function FuelRequestPage({data,roles,userId}:{data:DataMap;roles:string[]
  <div className="table-scroll"><table className="data-table"><thead><tr><th>Driver / Pemohon</th><th>Unit / stasiun</th><th>Liter</th><th>Status</th><th>Aksi</th></tr></thead><tbody>{filtered.map(r=><tr key={r.id}><td className="primary-cell"><strong>{driverFullName(r)}</strong>
   <div>ID: {driverIdentity(r)} · {date(r.created_at)}</div>
   {genericDriverName(driverFullName(r))&&<div style={{color:'#ad6428'}}>Nama profil masih generik; Administrator perlu melengkapi nama karyawan.</div>}
- </td><td>{r.unit_label}<div>{r.station_label}</div></td><td>{r.current_liters} L</td><td>{r.status==='APPROVED'&&r.expires_at&&Date.parse(r.expires_at)<=Date.now()?'Persetujuan kedaluwarsa':stageLabel(r)}</td><td><button className="small-action" onClick={()=>{setDetail(r.id);setNote('');setCorrection('')}} >{canDecideInWorkspace(r)?'Proses':'Detail'}</button>{r.status==='APPROVED'&&r.approved_at&&r.expires_at&&<button type="button" className="small-action" style={{marginLeft:8}} onClick={()=>setVoucherId(r.id)}><Ticket size={14}/> Voucher</button>}{r.can_cancel===true&&<button type="button" className="small-action" style={{marginLeft:8,color:'#ae433b',borderColor:'#e4aaa6'}} onClick={()=>{setCancelId(r.id);setCancelReason('');setError('')}}>Batalkan</button>}</td></tr>)}</tbody></table>{!filtered.length&&<p style={{padding:16}}>{busy?'Memuat...':'Belum ada pengajuan.'}</p>}</div>
+ </td><td>{r.unit_label}<div>{r.station_label}</div></td><td>{r.current_liters} L</td><td>{r.status==='APPROVED'&&r.expires_at&&Date.parse(r.expires_at)<=Date.now()?'Persetujuan kedaluwarsa':stageLabel(r)}</td><td><button type="button" className="small-action" onClick={()=>{setDetail(r.id);setNote('');setCorrection('');setError('')}} aria-label={(canDecideInWorkspace(r)?'Proses':'Lihat detail')+' pengajuan '+r.unit_label}>{canDecideInWorkspace(r)?'Proses':'Detail'}</button>{r.status==='APPROVED'&&r.approved_at&&r.expires_at&&<button type="button" className="small-action" style={{marginLeft:8}} onClick={()=>setVoucherId(r.id)}><Ticket size={14}/> Voucher</button>}{r.can_cancel===true&&<button type="button" className="small-action" style={{marginLeft:8,color:'#ae433b',borderColor:'#e4aaa6'}} onClick={()=>{setCancelId(r.id);setCancelReason('');setError('')}}>Batalkan</button>}</td></tr>)}</tbody></table>{!filtered.length&&<p style={{padding:16}}>{busy?'Memuat...':'Belum ada pengajuan.'}</p>}</div>
  <div className="master-toolbar"><button className="btn outline" disabled={busy||working||page===0} onClick={()=>{setDetail('');setPage(p=>p-1)}}>Sebelumnya</button><span>Halaman {page+1}</span><button className="btn outline" disabled={busy||working||rows.length<50} onClick={()=>{setDetail('');setPage(p=>p+1)}}>Berikutnya</button></div></div>
- {rows.filter(r=>r.id===detail).map(r=><div className="panel approval-form" key={r.id} style={{marginTop:18}}><h3>Detail pengajuan {r.id.slice(0,8).toUpperCase()}</h3><div className="info-note" style={{margin:'8px 0 13px'}}><ClipboardList size={18}/><p>
- <strong>Nama Driver / Operator: {driverFullName(r)}</strong> · ID: {driverIdentity(r)}
- {r.requester_profile_name&&r.requester_profile_name.trim()!==r.requester_name.trim()&&
-   <span> · Nama saat pengajuan: {r.requester_name}</span>}
- </p></div>
- <p>{r.unit_label} · {r.purpose}</p><p>Liter awal: {r.requested_liters} L | Liter terakhir: {r.current_liters} L | Revisi {r.revision}</p><p>Alur: <strong>{r.workflow_version===2?'Baru (Admin Site lebih dulu)':'Lama (Atasan Site lebih dulu)'}</strong></p>
- {r.workflow_version===2&&<p>{r.meter_type} Awal: <strong>{r.meter_start!=null?literValue(r.meter_start):'—'}</strong> · {r.meter_type} Akhir: <strong>{r.meter_end!=null?literValue(r.meter_end):'Belum diisi setelah realisasi'}</strong></p>}
- {isDriver&&r.requester_id===userId&&r.workflow_version===2&&r.meter_end==null&&
-  <p className="approval-caption">KM/HM akhir belum dicatat.</p>}
- <p>Status: {stageLabel(r)} {r.expires_at?'· Persetujuan berlaku hingga '+date(r.expires_at):''}</p>
- <div className="table-scroll"><table className="data-table"><thead><tr><th>Waktu</th><th>Pelaku</th><th>Aksi</th><th>Liter</th><th>Catatan</th></tr></thead><tbody>{r.events.map((e,i)=><tr key={i}><td>{date(e.created_at)}</td><td>{e.actor}</td><td>{stages[e.stage]||e.stage} — {actions[e.action]||e.action} (R{e.revision})</td><td>{e.liters}</td><td>{e.note||'—'}</td></tr>)}</tbody></table></div>
- {canDecideInWorkspace(r)&&<><label className="form-field"><span>Catatan (wajib untuk koreksi / penolakan)</span><input value={note} maxLength={500} onChange={e=>setNote(e.target.value)}/></label><div style={{display:'flex',gap:8,flexWrap:'wrap'}}><button className="btn primary" disabled={!ready||working} onClick={()=>void decide(r,'APPROVE')}>{r.status==='SITE'?'Validasi':'Setujui'}</button><button className="btn outline" disabled={!ready||working} onClick={()=>void decide(r,'REJECT')}>Tolak</button></div>
- {r.status==='SITE'&&<><label className="form-field"><span>Usulan koreksi liter</span><input type="number" min="0.01" max="100000" step="0.01" value={correction} onChange={e=>setCorrection(e.target.value)}/></label><button className="btn outline" disabled={!ready||working} onClick={()=>void decide(r,'CORRECT')}>{r.workflow_version===2?'Catat Koreksi Liter':'Koreksi & ajukan ulang ke atasan'}</button></>}</>}
- <button className="btn outline" disabled={working} onClick={()=>setDetail('')}>Tutup detail</button></div>)}
+ {rows.filter(r=>r.id===detail).map(r=>
+   <div className="modal-backdrop" key={r.id} role="presentation">
+    <section className="modal approval-detail-modal" role="dialog" aria-modal="true" aria-labelledby={'hrb-approval-detail-title-'+r.id}
+     onKeyDown={e=>{if(e.key==='Escape'&&!working)setDetail('')}}>
+     <div className="modal-header">
+      <div>
+       <div className="eyebrow">HRB FAST · PERSETUJUAN BBM</div>
+       <h2 id={'hrb-approval-detail-title-'+r.id}>{canDecideInWorkspace(r)?'Proses Pengajuan':'Detail Pengajuan'} {r.id.slice(0,8).toUpperCase()}</h2>
+      </div>
+      <button type="button" className="icon-button" autoFocus disabled={working} onClick={()=>setDetail('')} aria-label="Tutup detail pengajuan"><X size={20}/></button>
+     </div>
+     <div className="modal-body">
+      <div className="info-note" style={{margin:'0 0 13px'}}>
+       <ClipboardList size={18}/><p>
+        <strong>Driver / Operator: {driverFullName(r)}</strong> · ID: {driverIdentity(r)}
+        {r.requester_profile_name&&r.requester_profile_name.trim()!==(r.requester_name||'').trim()&&
+         <span> · Nama saat pengajuan: {r.requester_name}</span>}
+       </p>
+      </div>
+      <div className="approval-detail-facts">
+       <div><span>Unit / Stasiun</span><strong>{r.unit_label} · {r.station_label}</strong></div>
+       <div><span>Keperluan</span><strong>{r.purpose}</strong></div>
+       <div><span>Liter Disetujui / Diajukan</span><strong>{literValue(r.current_liters)} / {literValue(r.requested_liters)}</strong></div>
+       <div><span>Status</span><strong>{r.status==='APPROVED'&&r.expires_at&&Date.parse(r.expires_at)<=Date.now()?'Persetujuan kedaluwarsa':stageLabel(r)}</strong></div>
+       <div><span>Revisi / Alur</span><strong>R{r.revision} · {r.workflow_version===2?'Admin Site → Atasan Site → Kepala Logistik':'Atasan Site → Admin Site → Kepala Logistik'}</strong></div>
+       {r.expires_at&&<div><span>Voucher berlaku hingga</span><strong>{date(r.expires_at)}</strong></div>}
+       {r.workflow_version===2&&<div><span>KM/HM Awal / Akhir</span><strong>{r.meter_start!=null?literValue(r.meter_start):'—'} / {r.meter_end!=null?literValue(r.meter_end):'Belum diisi'}</strong></div>}
+      </div>
+      {isDriver&&r.requester_id===userId&&r.workflow_version===2&&r.meter_end==null&&
+       <p className="approval-caption">KM/HM akhir belum dicatat.</p>}
+      {canDecideInWorkspace(r)&&<div className="approval-detail-decision">
+       <h3>Keputusan Persetujuan</h3>
+       <label className="form-field"><span>Catatan (wajib untuk koreksi / penolakan)</span>
+        <input value={note} maxLength={500} onChange={e=>setNote(e.target.value)} disabled={working} placeholder="Masukkan alasan atau catatan persetujuan"/>
+       </label>
+       {r.status==='SITE'&&<label className="form-field"><span>Usulan koreksi liter</span>
+        <input type="number" min="0.01" max="100000" step="0.01" value={correction} onChange={e=>setCorrection(e.target.value)} disabled={working}/>
+       </label>}
+      </div>}
+      {error&&<div className="error" role="alert" style={{marginTop:12}}>{error}</div>}
+      <h3 className="approval-detail-history-title">Riwayat Persetujuan</h3>
+      <div className="table-scroll"><table className="data-table"><thead><tr>
+       <th>Waktu</th><th>Pelaku</th><th>Aksi</th><th>Liter</th><th>Catatan</th>
+      </tr></thead><tbody>{(r.events||[]).map((e,i)=><tr key={i}>
+       <td>{date(e.created_at)}</td><td>{e.actor}</td><td>{stages[e.stage]||e.stage} — {actions[e.action]||e.action} (R{e.revision})</td><td>{e.liters}</td><td>{e.note||'—'}</td>
+      </tr>)}</tbody></table></div>
+     </div>
+     <div className="modal-footer approval-detail-footer">
+      <button type="button" className="btn outline" disabled={working} onClick={()=>setDetail('')}>Tutup</button>
+      {canDecideInWorkspace(r)&&<>
+       <button type="button" className="btn primary" disabled={!ready||working} onClick={()=>void decide(r,'APPROVE')}>{working?'Memproses...':r.status==='SITE'?'Validasi':'Setujui'}</button>
+       <button type="button" className="btn outline" disabled={!ready||working} onClick={()=>void decide(r,'REJECT')}>Tolak</button>
+       {r.status==='SITE'&&<button type="button" className="btn outline" disabled={!ready||working} onClick={()=>void decide(r,'CORRECT')}>{r.workflow_version===2?'Koreksi Liter':'Koreksi & Validasi Ulang'}</button>}
+      </>}
+     </div>
+    </section>
+   </div>
+  )}
 
- {rows.filter(r=>r.id===voucherId&&r.status==='APPROVED'&&r.approved_at&&r.expires_at).map(r=><FuelVoucherPreview key={r.id} voucher={r} onClose={()=>setVoucherId('')}/>)}
+  {rows.filter(r=>r.id===voucherId&&r.status==='APPROVED'&&r.approved_at&&r.expires_at).map(r=><FuelVoucherPreview key={r.id} voucher={r} onClose={()=>setVoucherId('')}/>)}
   {rows.filter(r=>r.id===cancelId).map(r=><div className="modal-backdrop" key={r.id} role="presentation">
   <div className="modal" role="dialog" aria-modal="true" aria-labelledby="hrb-cancel-title">
    <div className="modal-header"><div><div className="eyebrow">HRB FAST · AUDIT PEMBATALAN</div>
