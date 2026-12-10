@@ -32,7 +32,7 @@ export function SimpleShell({name,roleText,currentId,version,nav,sheet,sheetIcon
  const NavBtn=({i}:{i:NavItem})=><button className={cur.id===i.id?'on':''} onClick={()=>setTab(i.id)}><i.icon size={21}/><span>{i.label}</span></button>
  return <div className="fl2 enter">
   <header className="fl2-hdr">
-   <button className="fl2-logo" onClick={()=>setView('front')} aria-label="Layar GO"><img src="/hrb-logo.png" alt="" draggable={false}/></button>
+   <button className="fl2-logo" onClick={()=>setView('front')} aria-label="Layar GO"><img src="/fast-logo.svg" alt="" draggable={false}/></button>
    <div className="fl2-who"><b>HRB FAST</b><small>Halo, {first||roleText}</small></div>
    <button className="fl2-ib" onClick={onRefresh} disabled={loading} aria-label="Muat ulang"><RefreshCw size={18} className={loading?'spin':''}/></button>
    <ThemeToggle className="fl2-ib"/>

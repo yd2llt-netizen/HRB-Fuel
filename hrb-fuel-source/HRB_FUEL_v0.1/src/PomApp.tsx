@@ -27,6 +27,8 @@ export function Pager({pages,onPage}:{pages:{label:string;node:ReactNode}[];onPa
   const i=Math.round(el.scrollLeft/Math.max(1,el.clientWidth))
   if(i!==cur){setCur(i);onPage(i)}
  }
+ useEffect(()=>{document.documentElement.dataset.fmode=cur===1?'tank':'pom'},[cur])
+ useEffect(()=>()=>{document.documentElement.dataset.fmode='pom'},[])
  const to=(i:number)=>ref.current?.scrollTo({left:i*(ref.current?.clientWidth||0),behavior:'smooth'})
  return <div className="pg">
   <div className="pg-tabs" role="tablist">{pages.map((p,i)=><button key={p.label} role="tab" aria-selected={cur===i} className={cur===i?'on':''} onClick={()=>to(i)}>{p.label}</button>)}</div>
@@ -173,11 +175,7 @@ export { ChevronRight }
 
 /** Riwayat gabungan: nota di pom dan pengajuan tangki, dipilih lewat dua tab. */
 export function HistoryPane({pom,tank}:{pom:ReactNode;tank:ReactNode}){
- const [t,setT]=useState<'pom'|'tank'>('pom')
- return <div className="pg">
-  <div className="pg-tabs"><button className={t==='pom'?'on':''} onClick={()=>setT('pom')}>Isi di Pom</button><button className={t==='tank'?'on':''} onClick={()=>setT('tank')}>Isi Tangki</button></div>
-  {t==='pom'?pom:tank}
- </div>
+ return <Pager onPage={()=>{}} pages={[{label:'Isi di Pom',node:pom},{label:'Isi Tangki',node:tank}]}/>
 }
 
 export function PomList({rows,err}:{rows:NotaPurchase[];err:string}){

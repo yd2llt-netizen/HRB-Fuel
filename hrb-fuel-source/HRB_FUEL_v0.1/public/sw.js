@@ -1,14 +1,14 @@
-/* HRB FAST service worker — v0.14.0
+/* HRB FAST service worker — v0.14.1
  * - Halaman (navigasi): network-first → selalu versi terbaru saat online, cadangan cache saat offline.
  * - /assets/* (file hash Vite): cache-first (aman karena nama file berubah tiap build).
  * - Peta (Leaflet unpkg + tile OSM) & font Google: stale-while-revalidate, dibatasi jumlahnya.
  * - Supabase (data, login, foto) TIDAK pernah di-cache.
  */
-const VERSION = 'hrb-fast-v0.14.0'
+const VERSION = 'hrb-fast-v0.14.1'
 const SHELL = VERSION + '-shell'
 const ASSETS = 'hrb-fast-assets'
 const EXTRA = 'hrb-fast-extra'
-const PRECACHE = ['/', '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png', '/favicon-32.png', '/hrb-logo.png']
+const PRECACHE = ['/', '/manifest.webmanifest', '/icon.svg', '/fast-logo.svg', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png', '/favicon-32.png', '/hrb-logo.png']
 const OFFLINE_HTML = '<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
   '<title>HRB FAST · Offline</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;font-family:system-ui,sans-serif;background:#f4f6fb;color:#0f1e3a}' +
   'div{max-width:340px;padding:28px;text-align:center}b{display:block;font-size:20px;margin:14px 0 8px}p{color:#647b7c;line-height:1.6;font-size:14px}' +

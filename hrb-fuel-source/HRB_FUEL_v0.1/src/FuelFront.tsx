@@ -26,7 +26,7 @@ export function FuelFront({version,onGo,onAdminTap,onVersionTap}:{version:string
  return <div className={'ff ff-solo'+(burst?' bursting':'')}>
   <div className="ff-aura"/>
   <div className="ff-corner"><InstallChip/><ThemeToggle/></div>
-  <button type="button" className={'ff-logo-big'+(pop?' pop':'')} onClick={logoTap} aria-label="HRB FAST"><img src="/hrb-logo.png" alt="" draggable={false}/></button>
+  <button type="button" className={'ff-logo-big'+(pop?' pop':'')} onClick={logoTap} aria-label="HRB FAST"><img src="/fast-logo.svg" alt="" draggable={false}/></button>
   <button type="button" className={'ff-go'+(burst?' burst':'')} onClick={go} aria-label="GO">
    <span className="ff-go-spin"/><span className="ff-go-wave"/><span className="ff-go-wave w2"/><span className="ff-go-ring"/><span className="ff-go-text">GO</span>
   </button>
