@@ -14,17 +14,17 @@ export const workspacePaths:Record<string,readonly string[]>={
  APP_ADMIN:[
   'overview','home-go','accounts','approval-map','fuel-requests','fuel-attendant',
   'tank-monitor','fuel-inventory','sites','departments','site_departments',
-  'fuel_stations','fuel_tanks','units','nota-admin'
+  'tank-station','units','nota-admin'
  ],
  HEAD_LOGISTICS:[
   'overview','home-go','fuel-requests','my-signature','tank-monitor','fuel-inventory',
-  'fuel-opening','fuel-attendant','fuel_stations','fuel_tanks','units','nota-admin'
+  'fuel-opening','fuel-attendant','tank-station','units','nota-admin'
  ],
  SITE_LOGISTICS_ADMIN:['overview','home-go','fuel-requests','fuel-attendant','my-signature','tank-monitor','fuel-inventory','units','nota-admin'],
  DEPARTMENT_APPROVER:['overview','fuel-requests','my-signature'],
  FUEL_ATTENDANT:['overview','fuel-attendant','fuel-requests','nota-bbm'],
  DRIVER_OPERATOR:['overview','fuel-requests','nota-bbm'],
- CENTRAL_LOGISTICS_ADMIN:['overview','fuel-inventory','fuel-requests','units','fuel_tanks','nota-admin']
+ CENTRAL_LOGISTICS_ADMIN:['overview','fuel-inventory','fuel-requests','units','tank-station','nota-admin']
 }
 
 export const homeShortcuts:Record<string,readonly string[]>={
@@ -58,7 +58,7 @@ export const shortcutMeta={
  'fuel-opening':{label:'Saldo Awal Tangki',detail:'Verifikasi dan tetapkan saldo awal tangki sekali saja.',icon:Warehouse},
  'my-signature':{label:'Tanda Tangan Saya',detail:'Kelola tanda tangan untuk proses approval.',icon:ClipboardCheck},
  'units':{label:'Data Kendaraan & Mesin',detail:'Cari informasi unit dan identitas QR.',icon:Truck},
- 'fuel_tanks':{label:'Master Tangki',detail:'Lihat detail tangki dan kapasitas solar.',icon:Warehouse},
+ 'tank-station':{label:'Master Tangki',detail:'Lihat detail tangki dan kapasitas solar.',icon:Warehouse},
  'fuel_stations':{label:'Stasiun Pengisian',detail:'Periksa lokasi stasiun BBM.',icon:MapPin},
  'sites':{label:'Master Site',detail:'Kelola lokasi operasional.',icon:House},
  'roadmap':{label:'Tahapan Pengembangan',detail:'Tinjau rencana modul berikutnya.',icon:BookUser}

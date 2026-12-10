@@ -29,13 +29,24 @@ Deno.serve(async (req) => {
   try { body = await req.json() } catch { return respond({ error: 'Payload tidak valid' }, 400) }
   if (body.action !== 'delete' || !isUuid(body.user_id)) return respond({ error: 'Permintaan tidak valid' }, 400)
   const target = body.user_id as string
+  if (target === user.id) return respond({ error: 'Akun sendiri tidak dapat dihapus' }, 403)
   const { data: tu } = await admin.auth.admin.getUserById(target)
   const email = tu?.user?.email?.toLowerCase()
   if (!email || String(body.confirm_email || '').trim().toLowerCase() !== email)
     return respond({ error: 'Konfirmasi email tidak cocok' }, 400)
   // Pemeriksaan histori dijalankan sebagai pemanggil (RPC memerlukan auth.uid() Super Admin).
   const caller = createClient(url, anon, { global: { headers: { Authorization: `Bearer ${jwt}` } }, auth: { persistSession: false } })
-  const { data: chk, error: ce } = await caller.rpc('hrb_can_delete_auth_user', { p_target: target })
+  const { data: chk, error: ce } = await caller.rpc('hrb_v12_purge_account', { p_target: target })
+  if (ce) return respond({ error: ce.message }, 400)
+  if (!chk?.allowed) return respond({ error: 'Akun punya histori transaksi atau dilindungi (' + (chk?.reasons || []).join(', ') + '). Gunakan Arsipkan.' }, 409)
+  const { error: de } = await admin.auth.admin.deleteUser(target)
+  if (de) {
+    await admin.from('hrb_deleted_user_audit').update({ status: 'FAILED', error_note: de.message }).eq('deleted_user_id', target).eq('status', 'PENDING')
+    return respond({ error: de.message }, 500)
+  }
+  await admin.from('hrb_deleted_user_audit').update({ status: 'DELETED', completed_at: new Date().toISOString() }).eq('deleted_user_id', target).eq('status', 'PENDING')
+  return respond({ success: true, message: 'Akun dihapus permanen.' })
+})
   if (ce) return respond({ error: ce.message }, 400)
   if (!chk?.allowed) return respond({ error: 'Akun memiliki histori/dilindungi: ' + (chk?.reasons || []).join(', ') + '. Gunakan Arsipkan.' }, 409)
   const { error: de } = await admin.auth.admin.deleteUser(target)

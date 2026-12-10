@@ -2,6 +2,7 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App'
 import { initPwa } from './pwa'
+import { initTheme } from './theme'
 import './styles.css'
 import './hrb-v06.css'
 import './fuellog-mobile.css'
@@ -9,8 +10,10 @@ import './theme-navy.css'
 import './fast.css'
 import './mobile.css'
 import './ui2.css'
+import './pro.css'
 import { initMobileTables } from './mobileTables'
 
+initTheme()
 initPwa()
 initMobileTables()
 

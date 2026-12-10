@@ -225,7 +225,7 @@ export function TankMonitor({canImport,onNavigate,canRegister,isSuper}:{canImpor
   <div className="page-title"><div><h1>Stok Tangki</h1></div>
    <div className="tm-actions">
     <button className="btn outline" onClick={()=>void load()} disabled={loading} aria-label="Muat ulang"><RefreshCw size={16} className={loading?'spin':''}/></button>
-    {canRegister&&onNavigate&&<button className="btn outline" onClick={()=>onNavigate('fuel_tanks')}><Plus size={16}/><span>Tangki</span></button>}
+    {canRegister&&onNavigate&&<button className="btn outline" onClick={()=>onNavigate('tank-station')}><Plus size={16}/><span>Tangki</span></button>}
     {canImport&&<>
      <button className="btn outline" aria-label="Unduh template impor" onClick={()=>void downloadTemplate()} disabled={busy}><ArrowDownToLine size={16}/><span>Template</span></button>
      <button className="btn outline" aria-label="Impor dari Excel" onClick={()=>file.current?.click()} disabled={busy||!levels.length}><FileUp size={16}/><span>Impor</span></button>

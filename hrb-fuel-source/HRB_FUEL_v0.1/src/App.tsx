@@ -7,6 +7,11 @@ import { RoleHome, workspaceOrder, workspacePaths, mobileShortcutOrder } from '.
 import { ImportDialog, QrDialog, GpsCapture } from './MasterTools'
 import { NotaAdminPage, NotaBbmPage, readNotaUnlock, useSecretTap, writeNotaUnlock } from './NotaBbm'
 import { FuelFront } from './FuelFront'
+import { AccountsAdmin } from './AccountsAdmin'
+import { TankStationPage } from './TankStationPage'
+import { SimpleShell, type SimpleTab } from './SimpleShell'
+import { ThemeToggle } from './theme'
+import { forgetAccount, listAccounts, refreshToken, rememberAccount, switchAccount } from './accounts'
 import { TankMonitor } from './TankMonitor'
 import { InstallButton, VersionUpdateNotice } from './pwa'
 import { importable } from './masterImport'
@@ -18,7 +23,7 @@ import {
   Settings2, ShieldCheck, SlidersHorizontal, Truck, Users, Warehouse, X
 } from 'lucide-react'
 import {
-  assignableRoles, canWrite, configured, descriptions, emptyData, names, roleLabels,
+  canWrite, configured, descriptions, emptyData, names, roleLabels,
   safeColumns, shortNumber, supabase, tableKeys, textValue, type DataMap, type DataRow, type TableKey
 } from './lib'
 
@@ -30,21 +35,6 @@ function readableError(error: unknown): string {
     if (parts.length) return [...new Set(parts)].join(' | ')
   }
   return typeof error === 'string' ? error : 'Terjadi kesalahan. Periksa koneksi atau log server.'
-}
-async function accountApiError(error: unknown): Promise<string> {
-  if (error && typeof error === 'object' && 'context' in error && error.context instanceof Response) {
-    const response = error.context
-    try {
-      const body: unknown = await response.clone().json()
-      if (body && typeof body === 'object') {
-        const e = body as Record<string, unknown>
-        const detail = typeof e.error === 'string' ? e.error : readableError(e)
-        return 'HTTP ' + response.status + ': ' + detail
-      }
-    } catch { /* fallback to status */ }
-    return 'HTTP ' + response.status + ': ' + readableError(error)
-  }
-  return readableError(error)
 }
 type Field = {name: string; label: string; kind?: 'text'|'number'|'boolean'|'select'; required?: boolean; choices?: {value: string; label: string}[]; ref?: TableKey; locked?: boolean; hint?: string}
 const fieldSets: Record<TableKey, Field[]> = {
@@ -174,13 +164,21 @@ function PasswordSetup({ mode, onDone }: { mode: Exclude<PasswordFlow, 'none'>; 
   </div></div>
 }
 
-function Login({ onLogin, onReset, initialMessage = '', title = 'HRB FAST', subtitle = 'Fuel Administration & Stock Tracking', onBack }: { onLogin: (e: string, p: string) => Promise<string | null>; onReset: (email: string) => Promise<string | null>; initialMessage?: string; title?: string; subtitle?: string; onBack?: () => void }) {
+function Login({ onLogin, onReset, initialMessage = '', title = 'HRB FAST', subtitle = 'Fuel Administration & Stock Tracking', onBack, showSaved }: { onLogin: (e: string, p: string) => Promise<string | null>; onReset: (email: string) => Promise<string | null>; initialMessage?: string; title?: string; subtitle?: string; onBack?: () => void; showSaved?: boolean }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [pending, setPending] = useState(false)
   const [error, setError] = useState(initialMessage)
   const [resetPending, setResetPending] = useState(false)
   const [info, setInfo] = useState('')
+  const [saved, setSaved] = useState(() => showSaved ? listAccounts() : [])
+  const [pickBusy, setPickBusy] = useState('')
+  async function pick(id: string) {
+    setError(''); setPickBusy(id)
+    const e = await switchAccount(id)
+    if (e) { setError(e); setSaved(listAccounts()) }
+    setPickBusy('')
+  }
   async function resetPassword() {
     setError(''); setInfo('')
     if (!email.trim()) { setError('Isi email akun terlebih dahulu untuk meminta tautan pemulihan.'); return }
@@ -197,10 +195,12 @@ function Login({ onLogin, onReset, initialMessage = '', title = 'HRB FAST', subt
     setPending(false)
   }
   return <div className="fast-login">
+    <div className="fast-corner"><ThemeToggle/></div>
     <div className="fast-login-card">
       <img src="/hrb-logo.png" alt="PT Hutan Rindang Banua" className="fast-login-logo" width={76} height={76}/>
       <h1>{title}</h1>
       <p className="fast-login-sub">{subtitle}</p>
+      {saved.length>0&&<div className="saved-acc"><ul>{saved.map(a=><li key={a.id}><button type="button" onClick={()=>void pick(a.id)} disabled={Boolean(pickBusy)}><span className="ss-av">{(a.name||a.email).slice(0,1).toUpperCase()}</span><span><b>{a.name||a.email}</b><small>{a.role}</small></span></button></li>)}</ul><div className="saved-or"><span>atau</span></div></div>}
       <form onSubmit={submit} className="login-form">
         <label>Email<input type="email" autoComplete="username" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="nama@perusahaan.com"/></label>
         <label>Password<input type="password" autoComplete="current-password" required value={password} onChange={e=>setPassword(e.target.value)} placeholder="Password"/></label>
@@ -436,280 +436,6 @@ function MasterPage({table,data,roles,onReload,loadError,loading,archiveReady}: 
 }
 
 
-type AdminAccount = {
-  id: string; email: string; created_at: string
-  profile: {full_name:string;employee_code:string|null;is_active:boolean;site_id:string|null;department_id:string|null}|null
-  roles: {role_code:string;site_id:string|null;station_id:string|null;is_active:boolean}[]
-}
-
-function AccountsPage({data, currentId}: {data:DataMap;currentId:string}) {
-  const [records,setRecords]=useState<AdminAccount[]>([])
-  const [accountArchiveReady,setAccountArchiveReady]=useState(false)
-  const [archivedIds,setArchivedIds]=useState<string[]>([])
-  const [showArchived,setShowArchived]=useState(false)
-  const [page,setPage]=useState(1)
-  const [hasMore,setHasMore]=useState(false)
-  const [busy,setBusy]=useState(false)
-  const [working,setWorking]=useState('')
-  const [error,setError]=useState('')
-  const [success,setSuccess]=useState('')
-  const [query,setQuery]=useState('')
-  const [showInvite,setShowInvite]=useState(false)
-  const [repairTarget,setRepairTarget]=useState<AdminAccount|null>(null)
-  const [editTarget,setEditTarget]=useState<AdminAccount|null>(null)
-  const [form,setForm]=useState({email:'',full_name:'',employee_code:'',role_code:'DRIVER_OPERATOR',site_id:'',department_id:'',station_id:''})
-  const isHeadLogistics = form.role_code==='HEAD_LOGISTICS'
-  const isSiteApprover = form.role_code==='DEPARTMENT_APPROVER'
-  const canSite = form.role_code==='SITE_LOGISTICS_ADMIN'||isSiteApprover
-  const canStation = form.role_code==='FUEL_ATTENDANT'
-  const siteName=(id:string|null)=>String(data.sites.find(s=>s.id===id)?.name || '—')
-  const deptName=(id:string|null)=>String(data.departments.find(s=>s.id===id)?.name || '—')
-  const stationName=(id:string|null)=>String(data.fuel_stations.find(s=>s.id===id)?.name || '—')
-  const loadAccounts=useCallback(async()=>{
-    const client=supabase
-    if(!client)return
-    setBusy(true);setError('')
-    try {
-      const {data:response,error:apiError}=await client.functions.invoke('hrb-user-admin',{body:{action:'list',page}})
-      if(apiError)throw new Error(await accountApiError(apiError))
-      const result=response as {users?:AdminAccount[];hasMore?:boolean;error?:string}
-      if(result.error)throw new Error(result.error)
-      const users=Array.isArray(result.users)?result.users:[]
-      setAccountArchiveReady(false)
-      setArchivedIds([])
-      const archived=await client.rpc('hrb_archived_employee_ids',{p_ids:users.map(x=>x.id)})
-      if(archived.error){
-        if(archived.error.code!=='PGRST202')throw archived.error
-        setRecords(users)
-      }else{
-        const ids=Array.isArray(archived.data)?archived.data.filter((x:unknown):x is string=>typeof x==='string'):[]
-        setArchivedIds(ids)
-        setRecords(users)
-        setAccountArchiveReady(true)
-      }
-      setHasMore(Boolean(result.hasMore))
-    }catch(err){setError('Tidak dapat memuat akun. Pastikan Edge Function hrb-user-admin sudah dipasang. '+(err instanceof Error?err.message:String(err)))}
-    finally{setBusy(false)}
-  },[page])
-  useEffect(()=>{void loadAccounts()},[loadAccounts])
-  const archivedSet=new Set(archivedIds)
-  const filtered=records.filter(r=>(showArchived?archivedSet.has(r.id):!archivedSet.has(r.id)) && [r.email,r.profile?.full_name,r.profile?.employee_code,...r.roles.map(x=>x.role_code)].join(' ').toLowerCase().includes(query.toLowerCase()))
-  function openOrphanRepair(row:AdminAccount){
-    if(row.profile||row.roles.length||row.id===currentId)return
-    setError('');setSuccess('');setRepairTarget(row)
-    setForm({email:row.email,full_name:'',employee_code:'',role_code:'DRIVER_OPERATOR',site_id:'',department_id:'',station_id:''})
-    setShowInvite(true)
-  }
-  function openAccountEdit(row:AdminAccount){
-    if(!row.profile||row.id===currentId||row.roles.some(x=>x.role_code==='APP_ADMIN'))return
-    const activeRoles=row.roles.filter(x=>x.is_active)
-    if(activeRoles.length!==1){setError('Akun ini memiliki jumlah role aktif tidak standar. Periksa hak akses sebelum mengedit.');return}
-    const role=activeRoles[0]
-    setError('');setSuccess('');setRepairTarget(null);setEditTarget(row)
-    setForm({email:row.email,full_name:row.profile.full_name,employee_code:row.profile.employee_code||'',
-      role_code:role.role_code,site_id:role.role_code==='HEAD_LOGISTICS'?'':row.profile.site_id||role.site_id||'',
-      department_id:['HEAD_LOGISTICS','DEPARTMENT_APPROVER'].includes(role.role_code)?'':row.profile.department_id||'',station_id:role.station_id||''})
-    setShowInvite(true)
-  }
-  function closeAccountForm(){
-    if(working)return
-    setShowInvite(false);setRepairTarget(null);setEditTarget(null)
-  }
-  async function submitInvite(e:FormEvent){
-    e.preventDefault(); const client=supabase;if(!client||working)return
-    // HEAD_LOGISTICS always has company-wide scope; never submit site/department from a stale form.
-    const siteForSave=isHeadLogistics?null:form.site_id||null
-    const departmentForSave=isHeadLogistics||isSiteApprover?null:form.department_id||null
-    const stationForSave=isHeadLogistics?null:form.station_id||null
-    setWorking('invite');setError('');setSuccess('')
-    try {
-      if(editTarget){
-        if(editTarget.id===currentId||!editTarget.profile||editTarget.roles.some(x=>x.role_code==='APP_ADMIN'))throw new Error('Akun Administrator tidak dapat diedit.')
-        const oldRole=editTarget.roles.find(x=>x.is_active)?.role_code
-        const newRole=form.role_code
-        const changingRole=oldRole!==newRole
-        if(!window.confirm('Simpan perubahan akun '+editTarget.profile.full_name+'?'+(changingRole?'\n\nHak akses lama akan dinonaktifkan dan diganti. Pemetaan atasan lama juga dinonaktifkan jika perlu.':'')))return
-        const {data:saved,error:editError}=await client.rpc('hrb_edit_employee_account',{
-          p_user_id:editTarget.id,p_full_name:form.full_name.trim(),
-          p_employee_code:form.employee_code.trim()||null,p_role:newRole,
-          p_site:siteForSave,p_department:departmentForSave,
-          p_station:stationForSave
-        })
-        if(editError){
-          if(editError.code==='PGRST202')throw new Error('Fitur Edit Akun belum diaktifkan di Supabase. Jalankan SQL edit employee terlebih dahulu.')
-          throw editError
-        }
-        if(saved!==true)throw new Error('Database belum mengonfirmasi perubahan akun.')
-        setSuccess('Data profil, role, dan penugasan karyawan berhasil diperbarui. Periksa ulang pemetaan atasan jika ada perubahan kewenangan.')
-        setShowInvite(false);setEditTarget(null)
-        setForm({email:'',full_name:'',employee_code:'',role_code:'DRIVER_OPERATOR',site_id:'',department_id:'',station_id:''})
-        if(page===1)await loadAccounts();else setPage(1)
-        return
-      }
-      if(repairTarget){
-        if(repairTarget.profile||repairTarget.roles.length)throw new Error('Akun sudah memiliki profil atau role. Periksa data ulang.')
-        if(!window.confirm('Lengkapi profil untuk akun '+repairTarget.email+'? Pastikan identitas dan role karyawan sudah diverifikasi.'))return
-        const {data:completed,error:repairError}=await client.rpc('hrb_complete_orphan_account',{
-          p_user_id:repairTarget.id,p_email:repairTarget.email,p_full_name:form.full_name.trim(),
-          p_employee_code:form.employee_code.trim()||null,p_role:form.role_code,
-          p_site:siteForSave,p_department:departmentForSave,
-          p_station:stationForSave
-        })
-        if(repairError){
-          if(repairError.code==='PGRST202')throw new Error('Fitur belum aktif. Administrator perlu menjalankan SQL perbaikan akun terlebih dahulu.')
-          throw repairError
-        }
-        if(completed!==true)throw new Error('Penyimpanan profil belum dikonfirmasi oleh database.')
-        setSuccess('Profil dan role akun berhasil dilengkapi. Karyawan dapat login setelah aktivasi email/password selesai. Periksa role dan lingkup akses.')
-        setShowInvite(false);setRepairTarget(null)
-        setForm({email:'',full_name:'',employee_code:'',role_code:'DRIVER_OPERATOR',site_id:'',department_id:'',station_id:''})
-        if(page===1)await loadAccounts();else setPage(1)
-        return
-      }
-      // Exact email lookup runs server-side with APP_ADMIN authorization.
-      const existing=await client.rpc('hrb_find_registered_email',{p_email:form.email.trim().toLowerCase()})
-      if(existing.error && existing.error.code!=='PGRST202')throw existing.error
-      if(!existing.error && existing.data){
-        const old=existing.data as {id:string;status:string;full_name:string|null}
-        if(old.status==='ORPHAN'){
-          if(!window.confirm('Email ini sudah punya akun Auth namun belum memiliki profil/role. Pastikan akun ini milik orang yang sama. Lengkapi tanpa mengundang ulang?'))return
-          const fix=await client.rpc('hrb_complete_orphan_account',{
-            p_user_id:old.id,p_email:form.email.trim().toLowerCase(),
-            p_full_name:form.full_name.trim(),p_employee_code:form.employee_code.trim()||null,
-            p_role:form.role_code,p_site:siteForSave,p_department:departmentForSave,p_station:stationForSave
-          })
-          if(fix.error)throw fix.error
-          if(fix.data!==true)throw new Error('Database belum mengonfirmasi perubahan profil.')
-          setSuccess('Akun Auth lama berhasil dilengkapi profil dan role, tanpa membuat akun duplikat.')
-          setShowInvite(false)
-          setForm({email:'',full_name:'',employee_code:'',role_code:'DRIVER_OPERATOR',site_id:'',department_id:'',station_id:''})
-          if(page===1)await loadAccounts();else setPage(1)
-          return
-        }
-        if(old.status==='ACTIVE')throw new Error('Email sudah dimiliki akun aktif'+(old.full_name?' ('+old.full_name+')':'')+'. Gunakan Edit Akun, bukan Tambah Karyawan.')
-        if(old.status==='NEEDS_REVIEW')throw new Error('Akun Auth tersedia tetapi profil/role tidak konsisten. Periksa Authentication, profiles dan user_roles terlebih dahulu.')
-        // ARCHIVED is handled by the existing same-identity restore flow below.
-      }
-      const lookup=await client.rpc('hrb_lookup_archived_employee',{p_email:form.email.trim().toLowerCase()})
-      if(lookup.error && lookup.error.code!=='PGRST202')throw lookup.error
-      if(!lookup.error && lookup.data){
-        const archived=lookup.data as {id:string;full_name:string;employee_code:string|null}
-        if(!window.confirm('Email ini milik akun yang telah diarsipkan: '+archived.full_name+' (kode: '+(archived.employee_code||'—')+').\n\nPastikan ini orang yang sama, bukan pemilik email baru. Aktifkan kembali akun lama dengan role dan lingkup yang dipilih? Pemetaan persetujuan lama akan dinonaktifkan.'))return
-        const restored=await client.rpc('hrb_restore_archived_employee',{
-          p_id:archived.id,p_email:form.email.trim().toLowerCase(),p_full_name:form.full_name,
-          p_employee_code:form.employee_code||null,p_role:form.role_code,p_site:siteForSave,
-          p_department:departmentForSave,p_station:stationForSave})
-        if(restored.error)throw restored.error
-        if(restored.data!==true)throw new Error('Pemulihan akun belum berhasil.')
-        setSuccess('Akun lama berhasil diaktifkan kembali. Karyawan dapat login dengan password sebelumnya atau gunakan Lupa password untuk membuat password baru. Tetapkan ulang pemetaan atasan jika diperlukan.')
-        setShowInvite(false)
-        setForm({email:'',full_name:'',employee_code:'',role_code:'DRIVER_OPERATOR',site_id:'',department_id:'',station_id:''})
-        if(page===1)await loadAccounts();else setPage(1)
-        return
-      }
-      const {data:response,error:apiError}=await client.functions.invoke('hrb-user-admin',{body:{action:'invite',...form,
-        site_id:siteForSave,department_id:departmentForSave,station_id:stationForSave}})
-      if(apiError){
-        const why=await accountApiError(apiError)
-        if(/already been registered|user already registered|email_exists|user_already_exists/i.test(why))
-          throw new Error('Email sudah terdaftar di Supabase Auth. Tidak boleh diundang kembali. Gunakan Edit, Lengkapi Profil, atau Pulihkan Akun sesuai hasil pemeriksaan. '+why)
-        throw new Error(why)
-      }
-      const result=response as {error?:string;message?:string}
-      if(result.error)throw new Error(result.error)
-      setSuccess(result.message||'Undangan berhasil dikirim')
-      setShowInvite(false)
-      setForm({email:'',full_name:'',employee_code:'',role_code:'DRIVER_OPERATOR',site_id:'',department_id:'',station_id:''})
-      await loadAccounts()
-    } catch(err){setError(readableError(err))}
-    finally{setWorking('')}
-  }
-  async function deleteEmployeeAuth(row:AdminAccount){
-    const client=supabase
-    if(!client||working||busy||row.id===currentId||row.roles.some(x=>x.role_code==='APP_ADMIN'))return
-    const verify=window.prompt('PERINGATAN: penghapusan permanen tidak dapat dibatalkan. Akun Supabase Authentication akan dihapus dan email dapat didaftarkan lagi jika tidak memiliki histori.\n\nKetik alamat email secara lengkap untuk konfirmasi:\n'+row.email)
-    if(verify===null)return
-    if(verify.trim().toLowerCase()!==row.email.trim().toLowerCase()){
-      setError('Konfirmasi email tidak cocok. Tidak ada akun yang dihapus.');return
-    }
-    setWorking(row.id);setError('');setSuccess('')
-    try{
-      const {data:reply,error:apiError}=await client.functions.invoke('hrb-user-delete',{body:{
-        action:'delete',user_id:row.id,confirm_email:verify.trim().toLowerCase()
-      }})
-      if(apiError)throw new Error(await accountApiError(apiError))
-      const result=reply as {success?:boolean;error?:string;message?:string;warning?:string}
-      if(result.error||!result.success)throw new Error(result.error||'Backend belum mengonfirmasi penghapusan Supabase Auth.')
-      setSuccess((result.message||'Akun Supabase Auth berhasil dihapus secara permanen.')+(result.warning?' '+result.warning:''))
-      await loadAccounts()
-    }catch(err){
-      setError('Hapus permanen gagal: '+readableError(err)+'. Jika akun memiliki histori transaksi, gunakan Arsipkan dan pulihkan akun tersebut ketika diperlukan.')
-    }finally{setWorking('')}
-  }
-  async function archiveEmployee(row:AdminAccount){
-    const client=supabase
-    if(!client||!accountArchiveReady||working||row.id===currentId||!row.profile||row.roles.some(x=>x.role_code==='APP_ADMIN'))return
-    if(!window.confirm('Arsipkan akun '+row.profile.full_name+'? Akses dinonaktifkan, tetapi email tetap terdaftar di Supabase Auth agar histori tidak hilang.'))return
-    setWorking(row.id);setError('');setSuccess('')
-    try{
-      const {error}=await client.rpc('hrb_archive_record',{p_kind:'employee',p_id:row.id})
-      if(error)throw error
-      setSuccess('Akun karyawan berhasil diarsipkan. Email tetap di Supabase Auth dan dapat dipulihkan melalui Tambah Karyawan.')
-      await loadAccounts()
-    }catch(e){setError('Gagal menghapus karyawan: '+readableError(e))}
-    finally{setWorking('')}
-  }
-  async function setActive(row:AdminAccount){
-    if(!row.profile || row.id===currentId)return
-    const next=!row.profile.is_active
-    if(!window.confirm(`${next?'Aktifkan':'Nonaktifkan'} akun ${row.profile.full_name}?`))return
-    const client=supabase;if(!client)return
-    setWorking(row.id);setError('');setSuccess('')
-    try {
-      const {data:response,error:apiError}=await client.functions.invoke('hrb-user-admin',{body:{action:'set_active',user_id:row.id,is_active:next}})
-      if(apiError)throw new Error(await accountApiError(apiError))
-      const result=response as {error?:string;message?:string}
-      if(result.error)throw new Error(result.error)
-      setSuccess(result.message||'Status diperbarui')
-      await loadAccounts()
-    }catch(err){setError(err instanceof Error?err.message:String(err))}
-    finally{setWorking('')}
-  }
-  return <div className="page-content">
-    <div className="page-title"><div><div className="eyebrow">ADMINISTRATOR PORTAL</div><h1>Manajemen Akun</h1><p>Undang karyawan dan atur role akun.</p></div>
-      <button className="btn primary" onClick={()=>{setError('');setRepairTarget(null);setEditTarget(null);setForm({email:'',full_name:'',employee_code:'',role_code:'DRIVER_OPERATOR',site_id:'',department_id:'',station_id:''});setShowInvite(true)}}><Plus size={18}/>Tambah Karyawan</button></div>
-    <div className="info-note"><ShieldCheck size={18}/><p>Akun nonaktif ada di <strong>Tampilkan Arsip</strong>. Hapus permanen hanya untuk akun tanpa riwayat transaksi.</p></div>
-    {error&&<div className="error" style={{marginTop:15}}><AlertCircle size={17}/>{error}</div>}
-    {success&&<div className="notice-banner" style={{borderRadius:9,marginTop:15}}><Check size={16}/>{success}</div>}
-    <div className="panel master-panel" style={{marginTop:18}}>
-      <div className="master-toolbar"><div className="search-field"><Search size={18}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Cari akun pada halaman ini..."/></div><button className="btn outline" onClick={()=>void loadAccounts()} disabled={busy}><RefreshCw size={15}/>Muat Ulang</button><button type="button" className="btn outline" disabled={busy||!accountArchiveReady} onClick={()=>{setShowArchived(v=>!v);setQuery('')}} title={accountArchiveReady?'Tampilkan akun yang sudah diarsipkan':'Fitur arsip belum siap'}>{showArchived?'Kembali ke Akun Aktif':'Tampilkan Arsip ('+archivedIds.length+')'}</button><span className="results-count">{busy?'Memuat...':`${filtered.length} akun (hal. ${page})`}</span></div>
-      {filtered.length?<div className="table-scroll"><table className="data-table"><thead><tr><th>Karyawan</th><th>Email</th><th>Role & Lingkup</th><th>Status</th><th className="right">Aksi</th></tr></thead>
-        <tbody>{filtered.map(r=><tr key={r.id}><td className="primary-cell">{r.profile?.full_name||'Profil belum dibuat'}<div style={{fontSize:10,color:'#8ca1a0',marginTop:4}}>{r.profile?.employee_code||'—'}</div></td>
-          <td>{r.email}</td><td>{r.roles.length?r.roles.map((x,i)=><div key={i} style={{lineHeight:1.8}}>{roleLabels[x.role_code]||x.role_code}<span style={{display:'block',fontSize:10,color:'#8ca1a0'}}>{x.role_code==='HEAD_LOGISTICS'?'Akses global · seluruh site & departemen':x.role_code==='DEPARTMENT_APPROVER'?'Atasan Site · '+(r.profile?.site_id?siteName(r.profile.site_id):'Site belum ditentukan'):x.site_id?siteName(x.site_id):x.station_id?stationName(x.station_id):r.profile?.department_id?deptName(r.profile.department_id):'Akses global'}</span></div>):'Belum ada role'}</td>
-          <td><span className={'state-tag '+(!archivedSet.has(r.id)&&r.profile?.is_active?'on':'off')}><span className="state-dot"/>{archivedSet.has(r.id)?'Terarsip':r.profile?.is_active?'Aktif':'Nonaktif'}</span></td>
-          <td className="right">{archivedSet.has(r.id)?<button className="small-action" style={{color:'#b43a32'}} disabled={Boolean(working)||busy} title="Hapus permanen akun arsip jika tanpa histori. Tidak menghapus bukti transaksi." onClick={()=>void deleteEmployeeAuth(r)}>Hapus Permanen</button>:!r.profile&&r.roles.length===0&&r.id!==currentId?<><button className="small-action" disabled={Boolean(working)||busy} onClick={()=>openOrphanRepair(r)}>Lengkapi Profil</button> <button className="small-action" style={{color:'#b43a32'}} disabled={Boolean(working)||busy} onClick={()=>void deleteEmployeeAuth(r)}>Hapus Permanen</button></>:!r.profile?<span style={{fontSize:11,color:'#9e6750'}}>Perlu pemeriksaan</span>:r.id!==currentId && !r.roles.some(x=>x.role_code==='APP_ADMIN')?<><button className="small-action" disabled={Boolean(working)||busy||r.roles.filter(x=>x.is_active).length!==1} title={r.roles.filter(x=>x.is_active).length!==1?'Akun dengan lebih dari satu atau tanpa role aktif memerlukan pemeriksaan':'Edit profil dan role'} onClick={()=>openAccountEdit(r)}>Edit</button> <button className="small-action" disabled={Boolean(working)} onClick={()=>void setActive(r)}>{working===r.id?'Memproses...':r.profile.is_active?'Nonaktifkan':'Aktifkan'}</button><button className="small-action" style={{color:'#b43a32',marginLeft:5}} disabled={Boolean(working)||!accountArchiveReady||busy} title={accountArchiveReady?'Arsipkan akun, histori dan email Auth tetap disimpan':'Pasang SQL arsip terlebih dahulu'} onClick={()=>void archiveEmployee(r)}>Arsipkan</button> <button className="small-action" style={{color:'#b43a32'}} disabled={Boolean(working)||busy} title="Hapus permanen termasuk Supabase Authentication; hanya untuk akun tanpa histori" onClick={()=>void deleteEmployeeAuth(r)}>Hapus Permanen</button></>:<span style={{color:'#a2b3af'}}>—</span>}</td></tr>)}</tbody></table></div>
-      :<EmptyText text={busy?'Sedang memuat pengguna...':'Belum ada akun atau tidak ada yang cocok pada halaman ini.'}/>}
-      <div className="master-toolbar" style={{justifyContent:'flex-end'}}><button className="btn outline" disabled={page===1||busy} onClick={()=>setPage(p=>Math.max(1,p-1))}>Sebelumnya</button><span className="results-count">Halaman {page}</span><button className="btn outline" disabled={!hasMore||busy} onClick={()=>setPage(p=>p+1)}>Berikutnya</button></div>
-    </div>
-    {showInvite&&<div className="modal-backdrop"><div className="modal" role="dialog" aria-modal="true" aria-label={editTarget?'Edit Akun Karyawan':repairTarget?'Lengkapi Profil Karyawan':'Tambah Karyawan'}>
-      <div className="modal-header"><div><div className="eyebrow">{editTarget?'PERBARUI AKUN':repairTarget?'PERBAIKAN AKUN':'AKSES BARU'}</div><h2>{editTarget?'Edit Akun Karyawan':repairTarget?'Lengkapi Profil Karyawan':'Tambah Karyawan'}</h2></div><button className="icon-button" onClick={closeAccountForm} disabled={Boolean(working)} aria-label="Tutup"><X size={19}/></button></div>
-      <form onSubmit={submitInvite}><div className="modal-body"><div className="form-grid">
-        <label className="form-field"><span>Nama Lengkap *</span><input required value={form.full_name} onChange={e=>setForm(f=>({...f,full_name:e.target.value}))}/></label>
-        <label className="form-field"><span>Email {editTarget||repairTarget?'(tidak dapat diubah)':'*'}</span><input type="email" required disabled={Boolean(repairTarget||editTarget)} value={form.email} onChange={e=>setForm(f=>({...f,email:e.target.value}))}/></label>
-        <label className="form-field"><span>Kode Karyawan</span><input value={form.employee_code} onChange={e=>setForm(f=>({...f,employee_code:e.target.value}))}/></label>
-        <label className="form-field"><span>Role / Hak Akses *</span><select value={form.role_code} onChange={e=>setForm(f=>({...f,role_code:e.target.value,station_id:'',site_id:'',department_id:['HEAD_LOGISTICS','DEPARTMENT_APPROVER'].includes(e.target.value)?'':f.department_id}))}>{Object.entries(roleLabels).filter(([key])=>(assignableRoles as readonly string[]).includes(key)).map(([key,value])=><option key={key} value={key}>{value}</option>)}</select></label>
-        {!isHeadLogistics&&<label className="form-field"><span>{isSiteApprover?'Site Pengisian / Tugas':'Site Karyawan'} {canSite?'*':''}</span><select value={form.site_id} required={canSite} onChange={e=>setForm(f=>({...f,site_id:e.target.value}))} disabled={canStation}><option value="">— Pilih Site —</option>{data.sites.filter(x=>x.is_active).map(s=><option key={String(s.id)} value={String(s.id)}>{String(s.name)}</option>)}</select></label>}
-        {!isHeadLogistics&&!isSiteApprover&&<label className="form-field"><span>Departemen</span><select value={form.department_id} onChange={e=>setForm(f=>({...f,department_id:e.target.value}))}><option value="">— Pilih Departemen —</option>{data.departments.filter(x=>x.is_active).map(d=><option key={String(d.id)} value={String(d.id)}>{String(d.name)}</option>)}</select></label>}
-        {isHeadLogistics&&<div className="info-note form-field wide" role="status"><ShieldCheck size={18}/><p><strong>Lingkup: Seluruh Perusahaan.</strong> Kepala Logistik berlaku untuk semua site; site, departemen, dan stasiun tidak perlu diisi.</p></div>}
-        {isSiteApprover&&<div className="info-note form-field wide" role="status"><ShieldCheck size={18}/><p><strong>Lingkup Atasan Site.</strong> Pilih satu site pengisian. Atasan ditetapkan di menu Pemetaan Atasan Site.</p></div>}
-        {canStation&&<label className="form-field wide"><span>Stasiun BBM Tugas *</span><select required value={form.station_id} onChange={e=>setForm(f=>({...f,station_id:e.target.value}))}><option value="">— Pilih Stasiun —</option>{data.fuel_stations.filter(x=>x.is_active).map(s=><option key={String(s.id)} value={String(s.id)}>{String(s.name)}</option>)}</select></label>}
-      </div><div className="info-note"><CircleHelp size={18}/><p>{editTarget?'Perubahan disimpan ke profil dan role akun yang sama. Email dan password tidak berubah. Jika role atau penempatan atasan berubah, pemetaan approval lama akan dinonaktifkan untuk ditinjau ulang.':repairTarget?'Akun Auth sudah ada. Form ini hanya melengkapi profil dan role pada akun yang sama, tanpa membuat email/akun baru. Pastikan data identitas benar.':'Email baru akan menerima undangan.  Email yang pernah diarsipkan dapat diaktifkan kembali untuk orang yang sama setelah konfirmasi. Gunakan nama dan kode karyawan lama; role dan lingkup dapat dipilih ulang. Atasan wajib dipetakan kembali. Password tidak disimpan oleh Administrator.'}</p></div></div>
-      {error&&<div className="error" role="alert" style={{margin:'0 20px 12px'}}><AlertCircle size={16}/>{error}</div>}
-      <div className="modal-footer"><button type="button" className="btn outline" disabled={Boolean(working)} onClick={closeAccountForm}>Batal</button><button type="submit" className="btn primary" disabled={Boolean(working)}>{working?'Memproses...':editTarget?'Simpan Perubahan':repairTarget?'Simpan Profil & Role':'Simpan / Daftarkan'}<ArrowRight size={17}/></button></div></form>
-    </div></div>}
-  </div>
-}
-
 function Roadmap({roles}:{roles:string[]}) {return <div className="page-content"><div className="page-title"><div><div className="eyebrow">ROADMAP</div><h1>Modul Tahap Berikutnya</h1><p>Rencana pengembangan berikutnya.</p></div></div><div className="roadmap-grid">
   {[{icon:ClipboardList,title:'Pengajuan & Approval',detail:'Driver → Atasan Site Pengisian → Admin Logistik Site → Kepala Logistik.'},
     {icon:FileClock,title:'Voucher & Tanda Tangan',detail:'Voucher berlaku 24 jam, tanda tangan profil dan versi dokumen.'},
@@ -719,7 +445,7 @@ function Roadmap({roles}:{roles:string[]}) {return <div className="page-content"
     {icon:Users,title:'Kelola Akun & Delegasi',detail:'Membutuhkan API otorisasi server terpisah; belum aman dibuka dari frontend.'}
   ].map(i=><div className="panel roadmap-card" key={i.title}><div className="metric-icon teal"><i.icon size={23}/></div><h3>{i.title}</h3><p>{i.detail}</p><span>Fase berikutnya <ArrowRight size={14}/></span></div>)}</div><div className="info-note"><CircleHelp size={18}/><p>Role login saat ini: {roles.map(r=>roleLabels[r]||r).join(' • ')}. Modul v0.6 membutuhkan SQL terbaru dan pengujian stok sebelum digunakan untuk pengisian aktual.</p></div></div>}
 
-const appVersion='HRB FAST v0.11.0'
+const appVersion='HRB FAST v0.12.0'
 
 function Application({session,onLogout}:{session:SessionData;onLogout:()=>Promise<void>}){
   const activeWorkspaces=workspaceOrder.filter(r=>session.roles.includes(r)&&r!=='CENTRAL_LOGISTICS_ADMIN'&&!(r==='FUEL_ATTENDANT'&&session.roles.includes('SITE_LOGISTICS_ADMIN')))
@@ -806,7 +532,7 @@ function Application({session,onLogout}:{session:SessionData;onLogout:()=>Promis
        ...(notaUnlocked&&session.roles.some(r=>['DRIVER_OPERATOR','FUEL_ATTENDANT'].includes(r))?[{id:'nota-bbm',label:'Beli BBM (Nota)',icon:Receipt}]:[]),
        ...(session.roles.some(r=>['APP_ADMIN','HEAD_LOGISTICS','SITE_LOGISTICS_ADMIN'].includes(r))?[{id:'nota-admin',label:'Peta BBM',icon:MapIcon}]:[])
      ]},
-    {heading:'MASTER DATA',entries:[{id:'sites',label:'Site Operasional',icon:MapPin},{id:'departments',label:'Departemen',icon:Building2},{id:'site_departments',label:'Relasi Site & Dept',icon:SlidersHorizontal},{id:'fuel_stations',label:'Stasiun BBM',icon:Fuel},{id:'fuel_tanks',label:'Tangki Solar',icon:Database},{id:'units',label:'Kendaraan & Mesin',icon:CarFront}]},
+    {heading:'MASTER DATA',entries:[{id:'sites',label:'Site Operasional',icon:MapPin},{id:'departments',label:'Departemen',icon:Building2},{id:'site_departments',label:'Relasi Site & Dept',icon:SlidersHorizontal},{id:'tank-station',label:'Tangki & Stasiun BBM',icon:Fuel},{id:'units',label:'Kendaraan & Mesin',icon:CarFront}]},
     {heading:'PENGEMBANGAN',entries:[{id:'roadmap',label:'Modul Berikutnya',icon:ClipboardList}]}
   ]
   const items=allItems
@@ -825,9 +551,19 @@ function Application({session,onLogout}:{session:SessionData;onLogout:()=>Promis
     workspaceRole==='FUEL_ATTENDANT'?'Beranda Petugas Pengisian':
     workspaceRole==='CENTRAL_LOGISTICS_ADMIN'?'Beranda Logistik Pusat':'Beranda'
   const isStaff=['APP_ADMIN','HEAD_LOGISTICS','SITE_LOGISTICS_ADMIN','FUEL_ATTENDANT'].includes(workspaceRole)
-  const goFront=<FuelFront role={workspaceRole} fullName={textValue(session.profile||{},'full_name')} notaUnlocked={notaUnlocked} version={appVersion}
-    onGo={()=>navigate('fuel-requests',{newRequest:!isStaff})} onFill={()=>navigate(isStaff?'fuel-attendant':'fuel-requests')}
-    onNota={()=>navigate('nota-bbm')} onVersionTap={versionTap}/>
+  const goFront=<FuelFront version={appVersion} onGo={()=>navigate('fuel-requests',{newRequest:!isStaff})} onVersionTap={versionTap}/>
+  const isSimple=!session.roles.some(r=>['APP_ADMIN','HEAD_LOGISTICS','SITE_LOGISTICS_ADMIN','FUEL_ATTENDANT','CENTRAL_LOGISTICS_ADMIN'].includes(r))
+  if(isSimple){
+    const isDriver=session.roles.includes('DRIVER_OPERATOR'),isBoss=session.roles.includes('DEPARTMENT_APPROVER')
+    const tabs:SimpleTab[]=[
+      ...(isDriver?[{id:'req',label:'Pengajuan',node:<FuelRequestPage data={data} roles={['DRIVER_OPERATOR']} userId={session.user.id} focusNew={newRequest}/>}]:[]),
+      ...(isBoss?[{id:'apr',label:'Persetujuan',node:<FuelRequestPage data={data} roles={['DEPARTMENT_APPROVER']} userId={session.user.id}/>},{id:'sig',label:'Tanda Tangan',node:<SignaturePage key={session.user.id} userId={session.user.id}/>}]:[]),
+      ...(notaUnlocked&&isDriver?[{id:'nota',label:'Nota BBM',node:<NotaBbmPage data={data} userId={session.user.id}/>}]:[])
+    ]
+    return <SimpleShell name={textValue(session.profile||{},'full_name')} roleText={session.roles.map(r=>roleLabels[r]||r).join(' · ')} currentId={session.user.id}
+      version={appVersion} tabs={tabs} loading={loading} notice={notice} onGo={()=>setNewRequest(n=>n+1)} onRefresh={()=>void refresh()}
+      onLogout={performLogout} onVersionTap={versionTap}/>
+  }
   return <div className={'app-shell'+(flMode?' fl-mode':'')}>
     {mobileNav&&<div className="sidebar-shade" onClick={()=>setMobileNav(false)}/>}
     <aside className={'sidebar '+(mobileNav?'show':'')}><div className="sidebar-brand"><Brand light/><button className="sidebar-close" onClick={()=>setMobileNav(false)}><X size={18}/></button></div>
@@ -846,7 +582,7 @@ function Application({session,onLogout}:{session:SessionData;onLogout:()=>Promis
     <div className="main-layout"><header className="topbar"><div className="topbar-left"><button className="hamburger icon-button" onClick={()=>setMobileNav(true)} aria-label="Buka menu"><Menu size={20}/></button><span className="breadcrumb-start">Workspace</span><ChevronRight size={15}/><strong>{active==='overview'?workspaceHomeLabel:active==='roadmap'?'Pengembangan':active==='accounts'?'Manajemen Akun':active==='approval-map'?'Pemetaan Atasan Site':active==='my-signature'?'Tanda Tangan Saya':active==='fuel-requests'?'Pengajuan & Approval':active==='fuel-attendant'?'Antrean Pengisian BBM':active==='fuel-opening'?'Saldo Awal Tangki':active==='fuel-inventory'?'Manajemen Stok Solar':active==='nota-bbm'?'Beli BBM (Nota)':active==='nota-admin'?'Peta BBM':active==='tank-monitor'?'Monitoring Tangki':names[active as TableKey]}</strong></div><div className="topbar-actions">
       <button onClick={()=>void refresh()} className="icon-button" aria-label="Muat ulang data" title="Refresh" disabled={loading}><RefreshCw size={18} className={loading?'spin':''}/></button>
       <button onClick={()=>setNotice(notice?'':'Notifikasi transaksi akan tersedia pada fase berikutnya.')} className="icon-button" aria-label="Notifikasi"><Bell size={19}/></button>
-      <div className="topbar-divider"/><div className="user-avatar">{textValue(session.profile||{},'full_name').slice(0,1)||'A'}</div><div className="user-desc"><strong>{textValue(session.profile||{},'full_name')||'Pengguna'}</strong><small>{roleLabels[session.roles[0]]||'User'}</small></div>
+      <ThemeToggle/><div className="topbar-divider"/><div className="user-avatar">{textValue(session.profile||{},'full_name').slice(0,1)||'A'}</div><div className="user-desc"><strong>{textValue(session.profile||{},'full_name')||'Pengguna'}</strong><small>{roleLabels[session.roles[0]]||'User'}</small></div>
       <button className="icon-button logout" title="Keluar akun" aria-label="Keluar akun" disabled={logoutBusy}
        onClick={()=>void performLogout()}><LogOut size={19}/></button>
     </div></header>
@@ -858,10 +594,11 @@ function Application({session,onLogout}:{session:SessionData;onLogout:()=>Promis
         :flMode?goFront
         :<RoleHome role={workspaceRole} fullName={textValue(session.profile||{},'full_name')} onNavigate={navigate}/>
       : active==='home-go'?goFront
+      : active==='tank-station'&&['APP_ADMIN','HEAD_LOGISTICS'].includes(workspaceRole)?<TankStationPage data={data} onReload={refresh} isSuper={workspaceRole==='APP_ADMIN'}/>
       : active==='nota-bbm'&&notaUnlocked&&['DRIVER_OPERATOR','FUEL_ATTENDANT'].includes(workspaceRole)?<NotaBbmPage data={data} userId={session.user.id}/>
       : active==='tank-monitor'&&['APP_ADMIN','HEAD_LOGISTICS','SITE_LOGISTICS_ADMIN'].includes(workspaceRole)?<TankMonitor canImport onNavigate={navigate} canRegister={workspaceRole==='APP_ADMIN'||workspaceRole==='HEAD_LOGISTICS'} isSuper={workspaceRole==='APP_ADMIN'}/>
       : active==='nota-admin'&&['APP_ADMIN','HEAD_LOGISTICS','SITE_LOGISTICS_ADMIN'].includes(workspaceRole)?<NotaAdminPage data={data}/>
-      : active==='roadmap'?<Roadmap roles={session.roles}/> : active==='accounts' && workspaceRole==='APP_ADMIN'?<AccountsPage data={data} currentId={session.user.id}/> : active==='approval-map' && workspaceRole==='APP_ADMIN'?<ApprovalAssignmentPage data={data}/> : active==='my-signature' && signatureRoles.includes(workspaceRole)?<SignaturePage key={session.user.id} userId={session.user.id}/> : active==='fuel-requests'?<FuelRequestPage data={data} roles={[workspaceRole]} userId={session.user.id} focusNew={newRequest}/> : active==='fuel-attendant' && ['FUEL_ATTENDANT','SITE_LOGISTICS_ADMIN','HEAD_LOGISTICS','APP_ADMIN'].includes(workspaceRole)?<FuelAttendantPage roles={[workspaceRole]}/> : active==='fuel-opening' && workspaceRole==='HEAD_LOGISTICS'?<FuelStockOpeningPage/> : active==='fuel-inventory' && ['APP_ADMIN','HEAD_LOGISTICS','SITE_LOGISTICS_ADMIN'].includes(workspaceRole)?<FuelInventoryPage onOpenStockOpening={()=>navigate('fuel-opening')} canOpenStockOpening={workspaceRole==='HEAD_LOGISTICS'}/> : allowedPaths.has(active)&&tableKeys.includes(active as TableKey)
+      : active==='roadmap'?<Roadmap roles={session.roles}/> : active==='accounts' && workspaceRole==='APP_ADMIN'?<AccountsAdmin data={data} currentId={session.user.id}/> : active==='approval-map' && workspaceRole==='APP_ADMIN'?<ApprovalAssignmentPage data={data}/> : active==='my-signature' && signatureRoles.includes(workspaceRole)?<SignaturePage key={session.user.id} userId={session.user.id}/> : active==='fuel-requests'?<FuelRequestPage data={data} roles={[workspaceRole]} userId={session.user.id} focusNew={newRequest}/> : active==='fuel-attendant' && ['FUEL_ATTENDANT','SITE_LOGISTICS_ADMIN','HEAD_LOGISTICS','APP_ADMIN'].includes(workspaceRole)?<FuelAttendantPage roles={[workspaceRole]}/> : active==='fuel-opening' && workspaceRole==='HEAD_LOGISTICS'?<FuelStockOpeningPage/> : active==='fuel-inventory' && ['APP_ADMIN','HEAD_LOGISTICS','SITE_LOGISTICS_ADMIN'].includes(workspaceRole)?<FuelInventoryPage onOpenStockOpening={()=>navigate('fuel-opening')} canOpenStockOpening={workspaceRole==='HEAD_LOGISTICS'}/> : allowedPaths.has(active)&&tableKeys.includes(active as TableKey)
         ?<MasterPage key={active} table={active as TableKey} data={data} roles={[workspaceRole]} onReload={refresh} loadError={loadError} loading={loading} archiveReady={archiveReady}/>
         :<RoleHome role={workspaceRole} fullName={textValue(session.profile||{},'full_name')} onNavigate={navigate}/>}
     <nav className="v06-mobile-bottom-nav role-mobile-nav" aria-label="Navigasi cepat berdasarkan role">
@@ -891,6 +628,7 @@ export default function App(){
     const {data:{subscription}}=supabase.auth.onAuthStateChange((event,session)=>{
       if(live){
         if (event === 'PASSWORD_RECOVERY') setPasswordFlow('recovery')
+        if(session)refreshToken(session)
         setUser(session?.user||null);setChecking(false)
       }
     })
@@ -908,7 +646,12 @@ export default function App(){
       if(!live)return
       if(p.error||r.error){setSessionError((p.error?.message||r.error?.message)||'Tidak dapat memverifikasi akun.');setSessionData(null);return}
       if(!p.data?.is_active || !r.data?.length){setSessionError('Akun belum aktif atau belum memiliki role yang diizinkan. Hubungi Administrator.');setSessionData(null);return}
-      setSessionError('');setSessionData({user:user!,profile:p.data,roles:(r.data||[]).map(x=>x.role_code)})
+      const codes=(r.data||[]).map(x=>x.role_code)
+      const staff=codes.some(c=>['APP_ADMIN','HEAD_LOGISTICS','SITE_LOGISTICS_ADMIN','FUEL_ATTENDANT','CENTRAL_LOGISTICS_ADMIN'].includes(c))
+      if(staff)forgetAccount(user!.id)
+      else{const ss=await client.auth.getSession();if(ss.data.session)rememberAccount(ss.data.session,String(p.data.full_name||''),codes.map(c=>roleLabels[c]||c).join(' · '))}
+      if(!live)return
+      setSessionError('');setSessionData({user:user!,profile:p.data,roles:codes})
     }
     void verify()
     return()=>{live=false}
@@ -928,16 +671,18 @@ export default function App(){
   }
   async function logout(){
     if(!supabase)throw new Error('Koneksi Supabase tidak tersedia')
+    const uid=user?.id
     const {error}=await supabase.auth.signOut()
     if(error)throw error
+    if(uid)forgetAccount(uid)
     setUser(null);setSessionData(null);setScreen('front')
   }
   if(!configured)return <SetupScreen/>
   if(checking || (user && !sessionData && !sessionError))return <div className="boot"><Brand/><div className="boot-spinner"/><p>Memverifikasi sesi pengguna...</p></div>
-  if(!user&&screen==='front')return <div className="ff-public"><FuelFront version={appVersion} onGo={()=>setScreen('driver')} onFill={()=>setScreen('driver')} onAdminTap={()=>setScreen('admin')}/></div>
+  if(!user&&screen==='front')return <div className="ff-public"><FuelFront version={appVersion} onGo={()=>setScreen('driver')} onAdminTap={()=>setScreen('admin')}/></div>
   if(!user)return screen==='admin'
     ?<Login onLogin={login} onReset={resetPassword} initialMessage={authLinkError} title="Masuk Admin" subtitle="Admin Logistik · Super Admin" onBack={()=>setScreen('front')}/>
-    :<Login onLogin={login} onReset={resetPassword} initialMessage={authLinkError} title="Masuk" subtitle="Driver · Petugas · Atasan" onBack={()=>setScreen('front')}/>
+    :<Login onLogin={login} onReset={resetPassword} initialMessage={authLinkError} title="Masuk" subtitle="Driver · Atasan" showSaved onBack={()=>setScreen('front')}/>
   if(passwordFlow !== 'none')return <PasswordSetup mode={passwordFlow} onDone={()=>setPasswordFlow('none')}/>
   if(sessionError)return <div className="setup-screen"><div className="setup-card"><Brand/><div className="setup-divider"/><AlertCircle size={35} color="#ce6847"/><h1>Akses belum tersedia</h1><p>{sessionError}</p><p className="hint">Hubungi Administrator untuk mengaktifkan profil dan role akun Anda.</p><button className="btn primary" onClick={()=>void logout()}>Keluar akun <LogOut size={16}/></button></div></div>
   return sessionData?<Application session={sessionData} onLogout={logout}/>:null

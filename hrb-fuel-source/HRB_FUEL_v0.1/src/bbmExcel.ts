@@ -149,11 +149,61 @@ export async function buildTemplate(){
  return wb
 }
 
-export type ParsedImport={rows:BbmRow[];errors:string[];sheet:string}
+export type ParsedImport={rows:BbmRow[];errors:string[];sheet:string;tankName?:string}
+
+
+/**
+ * Format "Laporan Pemakaian BBM Solar" per tangki (satu sheet per bulan):
+ * A Bulan, B Tanggal, C Departemen, D User, E Category, F Unit, G No. Polisi, H No. Register,
+ * I-K HM/KM, L PO, M GR/IR, N Voucher, O Saldo Awal, P Masuk, Q Keluar (negatif), R Saldo Akhir, S Keterangan.
+ * Data mulai baris 8; nama tangki dari sheet "Data Kendaraan" B1.
+ */
+function parseLaporan(wb:ExcelJS.Workbook):ParsedImport[]{
+ const tankCell=wb.getWorksheet('Data Kendaraan')?.getCell('B1').value
+ const tankName=str(tankCell)
+ const out:ParsedImport[]=[]
+ let opening=false
+ wb.eachSheet(ws=>{
+  const h=(ws.getCell(6,15).value!=null?str(ws.getCell(6,15).value):'').toLowerCase()
+  const t=str(ws.getCell(6,2).value).toLowerCase()
+  if(h!=='saldo awal'||t!=='tanggal')return
+  const rows:BbmRow[]=[],errors:string[]=[]
+  const seen=new Map<string,number>()
+  for(let n=8;n<=ws.rowCount;n++){
+   const r=ws.getRow(n)
+   const tgl=dateStr(r.getCell(2).value)
+   if(!tgl)continue
+   const masuk=num(r.getCell(16).value),kel=num(r.getCell(17).value)
+   const keluar=kel==null?null:Math.abs(kel)
+   if(!opening){
+    const so=num(r.getCell(15).value)
+    if(so!=null&&so>0&&(masuk||keluar)){
+     rows.push({tanggal:tgl,tangki:tankName,tipe:'SALDO_AWAL',departemen:'',user:'',kategori:'',unit:'',noPolisi:'',noRegister:'',hmkmAwal:null,hmkmAkhir:null,satuan:'',noPo:'',noGrIr:'',noVoucher:'',masuk:so,keluar:null,keterangan:'Saldo awal',status:'OK',id:'LP:SALDO_AWAL:'+tgl,inputOleh:''})
+     opening=true
+    }
+   }
+   if(!(masuk&&masuk>0)&&!(keluar&&keluar>0))continue
+   const tipe:BbmRow['tipe']=masuk&&masuk>0?'MASUK':'KELUAR'
+   const voucher=str(r.getCell(14).value),po=str(r.getCell(12).value)
+   const key=`${tgl}|${tipe}|${voucher||po}|${tipe==='MASUK'?masuk:keluar}`
+   const k=(seen.get(key)||0)+1;seen.set(key,k)
+   rows.push({
+    tanggal:tgl,tangki:tankName,tipe,departemen:str(r.getCell(3).value),user:str(r.getCell(4).value),kategori:str(r.getCell(5).value),
+    unit:str(r.getCell(6).value),noPolisi:str(r.getCell(7).value),noRegister:str(r.getCell(8).value),
+    hmkmAwal:num(r.getCell(9).value),hmkmAkhir:num(r.getCell(10).value),satuan:'',noPo:po,noGrIr:str(r.getCell(13).value),noVoucher:voucher,
+    masuk:tipe==='MASUK'?masuk:null,keluar:tipe==='KELUAR'?keluar:null,keterangan:str(r.getCell(19).value),status:'OK',id:'LP:'+key+'|'+k,inputOleh:''
+   })
+  }
+  out.push({rows,errors,sheet:ws.name,tankName})
+ })
+ return out
+}
 
 export async function parseBbmFile(file:File):Promise<ParsedImport[]>{
  const wb=new ExcelJS.Workbook()
  await wb.xlsx.load(await file.arrayBuffer())
+ const lap=parseLaporan(wb)
+ if(lap.length)return lap
  const out:ParsedImport[]=[]
  wb.eachSheet(ws=>{
   if(ws.name==='Rekap')return
