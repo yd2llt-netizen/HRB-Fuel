@@ -9,8 +9,9 @@ import { NotaAdminPage, NotaBbmPage, readNotaUnlock, useSecretTap, writeNotaUnlo
 import { FuelFront } from './FuelFront'
 import { AccountsAdmin } from './AccountsAdmin'
 import { TankStationPage } from './TankStationPage'
-import { SimpleShell, type SimpleTab } from './SimpleShell'
-import { ThemeToggle } from './theme'
+import { SimpleShell, type NavItem } from './SimpleShell'
+import { DriverHome, GoSheet, useDriverFeed } from './DriverApp'
+import { ThemeToggle, useShell } from './theme'
 import { forgetAccount, listAccounts, refreshToken, rememberAccount, switchAccount } from './accounts'
 import { TankMonitor } from './TankMonitor'
 import { InstallButton, VersionUpdateNotice } from './pwa'
@@ -18,8 +19,8 @@ import { importable } from './masterImport'
 import type { User } from '@supabase/supabase-js'
 import {
   AlertCircle, ArrowRight, ArrowUpRight, Bell, Building2, CarFront, Check,
-  ChevronRight, CircleHelp, ClipboardList, Database, FileClock, Fuel,
-  Gauge, Layers3, LockKeyhole, LogOut, Map as MapIcon, MapPin, Menu, Plus, Receipt, RefreshCw, Search,
+  ChevronRight, CircleHelp, ClipboardCheck, ClipboardList, Database, FileClock, Fuel,
+  Gauge, House, Layers3, LockKeyhole, LogOut, Map as MapIcon, MapPin, Menu, Plus, Receipt, RefreshCw, Search,
   Settings2, ShieldCheck, SlidersHorizontal, Truck, Users, Warehouse, X
 } from 'lucide-react'
 import {
@@ -171,6 +172,7 @@ function Login({ onLogin, onReset, initialMessage = '', title = 'HRB FAST', subt
   const [error, setError] = useState(initialMessage)
   const [resetPending, setResetPending] = useState(false)
   const [info, setInfo] = useState('')
+  useShell('classic')
   const [saved, setSaved] = useState(() => showSaved ? listAccounts() : [])
   const [pickBusy, setPickBusy] = useState('')
   async function pick(id: string) {
@@ -445,10 +447,13 @@ function Roadmap({roles}:{roles:string[]}) {return <div className="page-content"
     {icon:Users,title:'Kelola Akun & Delegasi',detail:'Membutuhkan API otorisasi server terpisah; belum aman dibuka dari frontend.'}
   ].map(i=><div className="panel roadmap-card" key={i.title}><div className="metric-icon teal"><i.icon size={23}/></div><h3>{i.title}</h3><p>{i.detail}</p><span>Fase berikutnya <ArrowRight size={14}/></span></div>)}</div><div className="info-note"><CircleHelp size={18}/><p>Role login saat ini: {roles.map(r=>roleLabels[r]||r).join(' • ')}. Modul v0.6 membutuhkan SQL terbaru dan pengujian stok sebelum digunakan untuk pengisian aktual.</p></div></div>}
 
-const appVersion='HRB FAST v0.12.0'
+const appVersion='HRB FAST v0.13.0'
 
 function Application({session,onLogout}:{session:SessionData;onLogout:()=>Promise<void>}){
-  const activeWorkspaces=workspaceOrder.filter(r=>session.roles.includes(r)&&r!=='CENTRAL_LOGISTICS_ADMIN'&&!(r==='FUEL_ATTENDANT'&&session.roles.includes('SITE_LOGISTICS_ADMIN')))
+  const isSuper=session.roles.includes('APP_ADMIN')
+  const activeWorkspaces=workspaceOrder.filter(r=>r!=='CENTRAL_LOGISTICS_ADMIN'&&(isSuper
+    ?['APP_ADMIN','HEAD_LOGISTICS','SITE_LOGISTICS_ADMIN','DEPARTMENT_APPROVER','DRIVER_OPERATOR'].includes(r)
+    :session.roles.includes(r)&&!(r==='FUEL_ATTENDANT'&&session.roles.includes('SITE_LOGISTICS_ADMIN'))))
   const [workspaceRole,setWorkspaceRole]=useState<string>(()=>activeWorkspaces[0]||'UNASSIGNED')
   const [active,setActive]=useState<string>('overview')
   const [logoutBusy,setLogoutBusy]=useState(false)
@@ -552,16 +557,24 @@ function Application({session,onLogout}:{session:SessionData;onLogout:()=>Promis
     workspaceRole==='CENTRAL_LOGISTICS_ADMIN'?'Beranda Logistik Pusat':'Beranda'
   const isStaff=['APP_ADMIN','HEAD_LOGISTICS','SITE_LOGISTICS_ADMIN','FUEL_ATTENDANT'].includes(workspaceRole)
   const goFront=<FuelFront version={appVersion} onGo={()=>navigate('fuel-requests',{newRequest:!isStaff})} onVersionTap={versionTap}/>
-  const isSimple=!session.roles.some(r=>['APP_ADMIN','HEAD_LOGISTICS','SITE_LOGISTICS_ADMIN','FUEL_ATTENDANT','CENTRAL_LOGISTICS_ADMIN'].includes(r))
+  const isSimple=workspaceRole==='DRIVER_OPERATOR'||workspaceRole==='DEPARTMENT_APPROVER'
+  const feed=useDriverFeed(workspaceRole==='DRIVER_OPERATOR')
+  useShell(isSimple?'fl':'classic')
   if(isSimple){
-    const isDriver=session.roles.includes('DRIVER_OPERATOR'),isBoss=session.roles.includes('DEPARTMENT_APPROVER')
-    const tabs:SimpleTab[]=[
-      ...(isDriver?[{id:'req',label:'Pengajuan',node:<FuelRequestPage data={data} roles={['DRIVER_OPERATOR']} userId={session.user.id} focusNew={newRequest}/>}]:[]),
-      ...(isBoss?[{id:'apr',label:'Persetujuan',node:<FuelRequestPage data={data} roles={['DEPARTMENT_APPROVER']} userId={session.user.id}/>},{id:'sig',label:'Tanda Tangan',node:<SignaturePage key={session.user.id} userId={session.user.id}/>}]:[]),
-      ...(notaUnlocked&&isDriver?[{id:'nota',label:'Nota BBM',node:<NotaBbmPage data={data} userId={session.user.id}/>}]:[])
+    const driver=workspaceRole==='DRIVER_OPERATOR'
+    const nm=textValue(session.profile||{},'full_name')
+    const nav:NavItem[]=driver?[
+      {id:'home',label:'Beranda',icon:House,node:api=><DriverHome name={nm} rows={feed.rows} open={feed.open} onGo={api.openSheet} onHistory={()=>api.goTab('hist')}/>},
+      {id:'hist',label:'Riwayat',icon:ClipboardList,node:<div className="fl2-page"><FuelRequestPage data={data} roles={['DRIVER_OPERATOR']} userId={session.user.id} listOnly/></div>},
+      ...(notaUnlocked?[{id:'nota',label:'Nota',icon:Receipt,node:<div className="fl2-page"><NotaBbmPage data={data} userId={session.user.id}/></div>}]:[])
+    ]:[
+      {id:'apr',label:'Persetujuan',icon:ClipboardCheck,node:<div className="fl2-page"><FuelRequestPage data={data} roles={['DEPARTMENT_APPROVER']} userId={session.user.id} listOnly/></div>},
+      {id:'sig',label:'Tanda Tangan',icon:FileClock,node:<div className="fl2-page"><SignaturePage key={session.user.id} userId={session.user.id}/></div>}
     ]
-    return <SimpleShell name={textValue(session.profile||{},'full_name')} roleText={session.roles.map(r=>roleLabels[r]||r).join(' · ')} currentId={session.user.id}
-      version={appVersion} tabs={tabs} loading={loading} notice={notice} onGo={()=>setNewRequest(n=>n+1)} onRefresh={()=>void refresh()}
+    return <SimpleShell name={nm} roleText={roleLabels[workspaceRole]||workspaceRole} currentId={session.user.id}
+      version={appVersion} nav={nav} sheet={driver?close=><GoSheet data={data} onClose={close} onDone={()=>{close();void feed.reload()}}/>:undefined} sheetIcon={Plus}
+      modes={activeWorkspaces.map(r=>({id:r,label:roleLabels[r]||r}))} mode={workspaceRole} onMode={r=>{setWorkspaceRole(r);setActive('overview')}}
+      loading={loading||feed.loading} notice={notice} onGo={()=>setNewRequest(n=>n+1)} onRefresh={()=>{void refresh();void feed.reload()}}
       onLogout={performLogout} onVersionTap={versionTap}/>
   }
   return <div className={'app-shell'+(flMode?' fl-mode':'')}>

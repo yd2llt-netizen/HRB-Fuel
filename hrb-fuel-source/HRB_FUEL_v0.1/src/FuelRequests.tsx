@@ -23,7 +23,7 @@ const explainSubmitError=(e:unknown)=>{
 const date=(s:string)=>new Date(s).toLocaleString('id-ID',{timeZone:'Asia/Makassar'})+' WITA'
 const driverIdentity=(r:RequestRow)=>r.requester_employee_code?.trim()||r.requester_id?.slice(0,8).toUpperCase()||'—'
 const driverFullName=(r:RequestRow)=>r.requester_profile_name?.trim()||r.requester_name?.trim()||'Nama driver belum diisi'
-export function FuelRequestPage({data,roles,userId,focusNew=0}:{data:DataMap;roles:string[];userId:string;focusNew?:number}){
+export function FuelRequestPage({data,roles,userId,focusNew=0,listOnly=false}:{data:DataMap;roles:string[];userId:string;focusNew?:number;listOnly?:boolean}){
  useEffect(()=>{
   if(!focusNew)return
   const t=setTimeout(()=>document.querySelector('form.approval-form')?.scrollIntoView({behavior:'smooth',block:'start'}),250)
@@ -181,8 +181,10 @@ export function FuelRequestPage({data,roles,userId,focusNew=0}:{data:DataMap;rol
    finally{setWorking(false)}
  }
  return <div className="page-content">
+ {!listOnly&&<>
  <div className="page-title"><div><div className="eyebrow">FUEL WORKFLOW · V0.7.2.1</div><h1>Pengajuan & Approval BBM</h1><p>Ajukan, setujui, dan pantau pengajuan BBM.</p></div><button className="btn outline" disabled={busy||working} onClick={()=>void reload()}><RefreshCw size={16}/> Muat ulang</button></div>
  <div className="info-note"><ClipboardList size={18}/><p>Alur: <strong>Admin Logistik Site → Atasan Site → Kepala Logistik</strong>. Setelah solar diisi, driver mencatat KM/HM akhir.</p></div>
+ </>}
  {error&&<div className="error" role="alert">{error}</div>}{notice&&<div className="notice-banner" role="status">{notice}</div>}
  {isDriver&&openMeters.length>0&&<section className="panel approval-form" style={{marginTop:18}}>
   <h3>Isi KM/HM akhir</h3>
@@ -201,7 +203,7 @@ export function FuelRequestPage({data,roles,userId,focusNew=0}:{data:DataMap;rol
    </div>
   </div>)}
  </section>}
- {isDriver&&<form className="panel approval-form" onSubmit={submit} style={{marginTop:18}}>
+ {isDriver&&!listOnly&&<form className="panel approval-form" onSubmit={submit} style={{marginTop:18}}>
   <h3>Pengajuan Pengisian BBM</h3>
   <p className="approval-caption">Pilih kendaraan dari seluruh site, lalu tentukan lokasi pengisian. Persetujuan otomatis mengikuti lokasi pengisian, bukan site kendaraan.</p>
   <div className="approval-fields">

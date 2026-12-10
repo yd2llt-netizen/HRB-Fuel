@@ -1,45 +1,54 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
-import { Check, ChevronLeft, LogOut, Plus, RefreshCw, Settings, UserRound, X } from 'lucide-react'
+import { Check, LogOut, Plus, RefreshCw, UserRound, X, type LucideIcon } from 'lucide-react'
 import { FuelFront } from './FuelFront'
-import { ThemeToggle } from './theme'
+import { ThemeToggle, useShell } from './theme'
 import { forgetAccount, listAccounts, switchAccount } from './accounts'
 import { supabase } from './lib'
 
-export type SimpleTab={id:string;label:string;node:ReactNode}
+export type ShellApi={goTab:(id:string)=>void;openSheet:()=>void}
+export type NavItem={id:string;label:string;icon:LucideIcon;node:ReactNode|((api:ShellApi)=>ReactNode)}
 const SKIP='hrb_fast_skip_front'
 
-/** Cangkang paling sederhana untuk Driver & Atasan: layar GO -> halaman kerja -> pengaturan. */
-export function SimpleShell({name,roleText,currentId,version,tabs,loading,notice,onGo,onRefresh,onLogout,onVersionTap}:{
- name:string;roleText:string;currentId:string;version:string;tabs:SimpleTab[];loading:boolean;notice:string
- onGo:()=>void;onRefresh:()=>void;onLogout:()=>Promise<void>;onVersionTap:()=>void
+/** Cangkang mobile Driver / Atasan: layar GO -> beranda -> navigasi bawah, gaya FuelLog. */
+export function SimpleShell({name,roleText,currentId,version,nav,sheet,sheetIcon:SheetIcon,modes,mode,onMode,loading,notice,onGo,onRefresh,onLogout,onVersionTap}:{
+ name:string;roleText:string;currentId:string;version:string;nav:NavItem[]
+ sheet?:(close:()=>void)=>ReactNode;sheetIcon?:LucideIcon
+ modes:{id:string;label:string}[];mode:string;onMode:(id:string)=>void
+ loading:boolean;notice:string;onGo:()=>void;onRefresh:()=>void;onLogout:()=>Promise<void>;onVersionTap:()=>void
 }){
- const [view,setView]=useState<'front'|'main'|'settings'>(()=>{
+ useShell('fl')
+ const [view,setView]=useState<'front'|'main'>(()=>{
   try{if(sessionStorage.getItem(SKIP)){sessionStorage.removeItem(SKIP);return 'main'}}catch{/* abaikan */}
   return 'front'
  })
- const [tab,setTab]=useState(tabs[0]?.id||'')
+ const [tab,setTab]=useState(nav[0]?.id||'akun')
+ const [sheetOpen,setSheetOpen]=useState(false)
  if(view==='front')return <div className="ff-public"><FuelFront version={version} onVersionTap={onVersionTap} onGo={()=>{onGo();setView('main')}}/></div>
- const cur=tabs.find(t=>t.id===tab)||tabs[0]
- return <div className="ss">
-  <header className="ss-bar">
-   {view==='settings'
-    ?<button className="icon-button" onClick={()=>setView('main')} aria-label="Kembali"><ChevronLeft size={21}/></button>
-    :<button className="ss-logo" onClick={()=>setView('front')} aria-label="Layar GO"><img src="/hrb-logo.png" alt="" draggable={false}/></button>}
-   <div className="ss-who"><b>{view==='settings'?'Pengaturan':name||'HRB FAST'}</b>{view!=='settings'&&<small>{roleText}</small>}</div>
-   {view==='main'&&<button className="icon-button" onClick={onRefresh} disabled={loading} aria-label="Muat ulang"><RefreshCw size={18} className={loading?'spin':''}/></button>}
-   <ThemeToggle/>
-   {view==='main'&&<button className="icon-button" onClick={()=>setView('settings')} aria-label="Pengaturan"><Settings size={19}/></button>}
+ const items:NavItem[]=[...nav,{id:'akun',label:'Akun',icon:UserRound,node:<Akun currentId={currentId} modes={modes} mode={mode} onMode={onMode} onLogout={onLogout}/>}]
+ const cur=items.find(i=>i.id===tab)||items[0]
+ const half=sheet?Math.ceil((items.length)/2):items.length
+ const left=items.slice(0,sheet?Math.min(2,half):items.length),right=sheet?items.slice(left.length):[]
+ const first=(name||'').trim().split(/\s+/)[0]
+ const NavBtn=({i}:{i:NavItem})=><button className={cur.id===i.id?'on':''} onClick={()=>setTab(i.id)}><i.icon size={21}/><span>{i.label}</span></button>
+ return <div className="fl2 enter">
+  <header className="fl2-hdr">
+   <button className="fl2-logo" onClick={()=>setView('front')} aria-label="Layar GO"><img src="/hrb-logo.png" alt="" draggable={false}/></button>
+   <div className="fl2-who"><b>HRB FAST</b><small>Halo, {first||roleText}</small></div>
+   <button className="fl2-ib" onClick={onRefresh} disabled={loading} aria-label="Muat ulang"><RefreshCw size={18} className={loading?'spin':''}/></button>
+   <ThemeToggle className="fl2-ib"/>
   </header>
-  {notice&&<div className="notice-banner"><Check size={15}/>{notice}</div>}
-  {view==='main'&&<>
-   {tabs.length>1&&<nav className="ss-tabs" role="tablist">{tabs.map(t=><button key={t.id} role="tab" aria-selected={cur?.id===t.id} className={cur?.id===t.id?'on':''} onClick={()=>setTab(t.id)}>{t.label}</button>)}</nav>}
-   <main className="ss-main" key={cur?.id}>{cur?.node}</main>
-  </>}
-  {view==='settings'&&<Settings_ currentId={currentId} onLogout={onLogout}/>}
+  {notice&&<div className="fl2-note"><Check size={15}/>{notice}</div>}
+  <main className="fl2-main" key={cur.id}>{typeof cur.node==='function'?cur.node({goTab:setTab,openSheet:()=>setSheetOpen(true)}):cur.node}</main>
+  <nav className="fl2-nav" aria-label="Navigasi">
+   {left.map(i=><NavBtn key={i.id} i={i}/>)}
+   {sheet&&SheetIcon&&<button className="fl2-plus" onClick={()=>setSheetOpen(true)} aria-label="GO pengajuan baru"><SheetIcon size={26}/><span>GO</span></button>}
+   {right.map(i=><NavBtn key={i.id} i={i}/>)}
+  </nav>
+  {sheet&&sheetOpen&&sheet(()=>setSheetOpen(false))}
  </div>
 }
 
-function Settings_({currentId,onLogout}:{currentId:string;onLogout:()=>Promise<void>}){
+function Akun({currentId,modes,mode,onMode,onLogout}:{currentId:string;modes:{id:string;label:string}[];mode:string;onMode:(m:string)=>void;onLogout:()=>Promise<void>}){
  const [list,setList]=useState(listAccounts)
  const [busy,setBusy]=useState('')
  const [err,setErr]=useState('')
@@ -62,10 +71,11 @@ function Settings_({currentId,onLogout}:{currentId:string;onLogout:()=>Promise<v
   setBusy('')
  }
  function remove(id:string){forgetAccount(id);setList(listAccounts())}
- const mine=list.filter(a=>a.id!==currentId)
- return <main className="ss-main ss-set">
-  <section className="ss-card">
-   <h2>Akun di HP ini</h2>
+ return <div className="fl2-akun">
+  {modes.length>1&&<section className="d-card"><h4>Mode kerja</h4>
+   <div className="d-chips">{modes.map(m=><button key={m.id} type="button" className={mode===m.id?'on':''} onClick={()=>onMode(m.id)}>{m.label}</button>)}</div>
+  </section>}
+  <section className="d-card"><h4>Akun di HP ini</h4>
    <ul className="ss-acc">
     {list.map(a=><li key={a.id} className={a.id===currentId?'cur':''}>
      <button type="button" className="ss-acc-main" onClick={()=>void pick(a.id)} disabled={Boolean(busy)}>
@@ -73,19 +83,19 @@ function Settings_({currentId,onLogout}:{currentId:string;onLogout:()=>Promise<v
       <span className="ss-acc-t"><b>{a.name||a.email}</b><small>{a.role}</small></span>
       {a.id===currentId?<Check size={18}/>:busy===a.id?<RefreshCw size={16} className="spin"/>:null}
      </button>
-     {a.id!==currentId&&<button type="button" className="icon-button" onClick={()=>remove(a.id)} aria-label={'Hapus '+(a.name||a.email)+' dari HP ini'}><X size={16}/></button>}
+     {a.id!==currentId&&<button type="button" className="icon-button" onClick={()=>remove(a.id)} aria-label="Hapus dari HP ini"><X size={16}/></button>}
     </li>)}
     {!list.some(a=>a.id===currentId)&&<li className="cur"><span className="ss-acc-main"><span className="ss-av"><UserRound size={17}/></span><span className="ss-acc-t"><b>Akun aktif</b></span><Check size={18}/></span></li>}
    </ul>
-   {err&&<div className="error">{err}</div>}
-   {!adding?<button className="btn outline ss-add" onClick={()=>{setAdding(true);setErr('')}}><Plus size={17}/>Tambah akun</button>
+   {err&&<div className="d-warn big">{err}</div>}
+   {!adding?<button className="d-btn ghost" onClick={()=>{setAdding(true);setErr('')}}><Plus size={17}/>Tambah akun</button>
     :<form className="ss-form" onSubmit={e=>void add(e)}>
      <input type="email" required autoComplete="username" placeholder="Email" value={email} onChange={e=>setEmail(e.target.value)}/>
      <input type="password" required autoComplete="current-password" placeholder="Password" value={pw} onChange={e=>setPw(e.target.value)}/>
-     <div><button type="button" className="btn outline" onClick={()=>setAdding(false)}>Batal</button><button className="btn primary" disabled={Boolean(busy)}>{busy==='add'?'Masuk…':'Masuk & simpan'}</button></div>
+     <div><button type="button" className="d-btn ghost" onClick={()=>setAdding(false)}>Batal</button><button className="d-btn" disabled={Boolean(busy)}>{busy==='add'?'Masuk…':'Masuk & simpan'}</button></div>
     </form>}
-   {mine.length>0&&<p className="ss-note">Akun tersimpan di perangkat ini. Jangan dipakai di HP milik orang lain.</p>}
+   <p className="ss-note">Akun tersimpan di perangkat ini. Jangan dipakai di HP milik orang lain.</p>
   </section>
-  <button className="btn outline ss-out" onClick={()=>void onLogout()}><LogOut size={17}/>Keluar dari akun ini</button>
- </main>
+  <button className="d-btn out" onClick={()=>void onLogout()}><LogOut size={17}/>Keluar dari akun ini</button>
+ </div>
 }

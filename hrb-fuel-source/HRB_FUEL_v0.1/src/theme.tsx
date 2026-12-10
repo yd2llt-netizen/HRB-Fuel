@@ -27,3 +27,8 @@ export function ThemeToggle({className=''}:{className?:string}){
   {dark?<Sun size={19}/>:<Moon size={19}/>}
  </button>
 }
+
+/** 'fl' = tampilan mobile driver/atasan (tema gelap asli); 'classic' = shell admin (tema gelap inversi). */
+export function useShell(kind:'fl'|'classic'){
+ useEffect(()=>{document.documentElement.dataset.shell=kind},[kind])
+}
