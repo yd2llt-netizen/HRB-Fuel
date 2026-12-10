@@ -102,3 +102,29 @@ h1,h2,h3,.brand-title,.metric-value,.fl-home h1,.fl-hero h1{font-family:'Plus Ja
  .fuel-voucher-row{grid-template-columns:38% minmax(0,1fr);padding:9px;font-size:11px}
  .fuel-voucher-approvals>div{flex-direction:column;gap:3px}
 }
+
+
+/* Approval Detail/Proses dialog: visible instantly; actions stay within reach. */
+.approval-detail-modal{width:min(860px,calc(100vw - 32px));max-height:min(90dvh,900px)}
+.approval-detail-modal .modal-header{align-items:center;gap:16px}
+.approval-detail-modal .modal-header h2{font-size:20px;line-height:1.35}
+.approval-detail-modal .modal-body{overflow-y:auto;overscroll-behavior:contain;padding:20px 26px}
+.approval-detail-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.approval-detail-facts>div{display:flex;flex-direction:column;gap:5px;background:#f5f7fc;border:1px solid #e5eaf3;border-radius:10px;padding:11px 13px;min-width:0}
+.approval-detail-facts span{font-size:11px;color:#6b7891}
+.approval-detail-facts strong{font-size:12px;color:#162b52;overflow-wrap:anywhere;line-height:1.55}
+.approval-detail-decision{display:grid;gap:12px;border:1px solid #cbdaf9;background:#f4f7fe;border-radius:12px;padding:15px;margin-top:16px}
+.approval-detail-decision h3{font-size:14px;color:#15346a}
+.approval-detail-history-title{font-size:14px;margin:20px 0 10px;color:#172d58}
+.approval-detail-footer{align-items:center;gap:9px;flex-wrap:wrap}
+.approval-detail-footer .btn{min-height:40px}
+@media(max-width:760px){
+ .approval-detail-modal{width:100%;max-width:none;max-height:92dvh}
+ .approval-detail-modal .modal-header{padding:16px 16px 12px}
+ .approval-detail-modal .modal-header h2{font-size:17px}
+ .approval-detail-modal .modal-body{padding:14px 15px}
+ .approval-detail-facts{grid-template-columns:1fr;gap:7px}
+ .approval-detail-facts>div{padding:9px 11px}
+ .approval-detail-footer{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:11px 12px calc(env(safe-area-inset-bottom,0px) + 13px)}
+ .approval-detail-footer .btn{width:100%;min-width:0;font-size:12px;min-height:44px}
+}
