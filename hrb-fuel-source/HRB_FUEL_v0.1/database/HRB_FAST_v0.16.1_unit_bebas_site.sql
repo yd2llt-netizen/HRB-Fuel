@@ -1,0 +1,31 @@
+-- HRB FAST v0.16.1 — unit boleh diisi di stasiun mana pun.
+-- Sudah diterapkan ke Supabase (migrasi "hrb_fast_v0161_unit_bebas_site").
+-- Pengaman pencocokan unit = scan QR unit oleh operator BBM (FuelAttendant / UnitQrScanner).
+-- Site/departemen pemilik unit TIDAK lagi menjadi syarat pengajuan maupun persetujuan.
+-- Hanya melonggarkan aturan; tidak mengubah atau menghapus data.
+--
+-- Perubahan:
+-- 1. hrb_fuel_v05.requests.department_id boleh NULL (unit hasil impor belum punya departemen).
+-- 2. hrb_fuel_v072.submit: hapus syarat site_departments aktif milik unit. Syarat yang tetap:
+--    unit aktif, jenis meter cocok, stasiun aktif, site stasiun aktif, ada Atasan Site,
+--    Admin Logistik Site & Kepala Logistik, unit tidak sedang dipakai, KM/HM awal >= akhir terakhir.
+-- 3. hrb_fuel_v05.decide: pemeriksaan master hanya unit aktif + stasiun/site pengisian aktif.
+--
+-- Isi fungsi lengkap ada di migrasi Supabase "hrb_fast_v0161_unit_bebas_site"
+-- (ambil lewat list_migrations / dashboard Supabase > Database > Migrations).
+
+ALTER TABLE hrb_fuel_v05.requests ALTER COLUMN department_id DROP NOT NULL;
+
+-- Blok yang dihapus dari hrb_fuel_v072.submit:
+--   IF NOT EXISTS(SELECT 1 FROM public.site_departments sd JOIN public.sites si ON si.id=sd.site_id AND si.is_active
+--      JOIN public.departments d ON d.id=sd.department_id AND d.is_active
+--      WHERE sd.site_id=u.site_id AND sd.department_id=u.department_id AND sd.is_active) OR ...
+--   THEN RAISE EXCEPTION 'Site atau departemen unit/stasiun tidak aktif'; END IF;
+-- Diganti dengan:
+--   IF NOT EXISTS(SELECT 1 FROM public.sites si WHERE si.id=st.site_id AND si.is_active)
+--   THEN RAISE EXCEPTION 'Site stasiun pengisian tidak aktif'; END IF;
+--
+-- Blok yang diubah di hrb_fuel_v05.decide (aksi selain REJECT):
+--   unit: u.is_active AND u.archived_at IS NULL   (tanpa u.site_id=r.owner_site_id dan u.department_id=r.department_id)
+--   dihapus: pemeriksaan site_departments untuk owner_site_id + department_id
+--   tetap: stasiun aktif & st.site_id=r.filling_site_id, site pengisian aktif.
