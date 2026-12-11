@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode, type TouchEvent } from 'react'
 import { Check, LogOut, Plus, RefreshCw, UserRound, X, type LucideIcon } from 'lucide-react'
 import { FuelFront } from './FuelFront'
+import { useBackLayer } from './backStack'
 import { Credit } from './Credit'
 import { FastMark } from './FastMark'
 import { ModeDots, getFmode, setFmode, useFmode, type FMode } from './Pager'
@@ -48,6 +49,7 @@ export function SimpleShell({name,roleText,currentId,version,nav,fab,banner,over
   return true
  })
  const [tab,setTab]=useState(nav[0]?.id||'akun')
+ useBackLayer(!front&&tab!==(nav[0]?.id||'akun'),()=>setTab(nav[0]?.id||'akun'))
  const [sheet,setSheet]=useState<FMode|null>(null)
  const [tt,setTt]=useState<{id:number;text:string}|null>(null)
  useEffect(()=>{setFmode('trip');return()=>setFmode('trip')},[])
@@ -64,7 +66,7 @@ export function SimpleShell({name,roleText,currentId,version,nav,fab,banner,over
  const left=items.slice(0,split),right=fab?items.slice(split):[]
  const first=(name||'').trim().split(/\s+/)[0]
  const navBtn=(i:NavItem)=><button key={i.id} className={cur.id===i.id?'on':''} onClick={()=>setTab(i.id)}><i.icon size={21}/><span>{i.label}</span></button>
- return <div className="fl2">
+ return <div className="fl2 enter">
   <header className="fl2-hdr">
    <span className="fl2-logo"><FastMark/></span>
    <div className="fl2-who"><b>HRB FAST</b><small>Halo, {first||roleText}</small></div>

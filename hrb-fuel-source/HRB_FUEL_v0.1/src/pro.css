@@ -363,3 +363,14 @@ html[data-theme=dark] .fl2-bar{background:#0f3328;color:#6fe0b6}html[data-theme=
 .ff-credit{position:absolute;bottom:calc(32px + env(safe-area-inset-bottom,0px));left:0;right:0;color:#fff;opacity:.5;margin:0}
 .fast-login-foot{text-align:center;line-height:1.7}
 .sidebar-credit{font-size:9.5px;letter-spacing:.06em;margin-top:4px;opacity:.7;user-select:none}
+/* GO depan: hanya transform/opacity (tanpa animasi box-shadow / clip-path) */
+.ff-aura{animation:none}
+@keyframes ffPress{0%{transform:scale(.94)}55%{transform:scale(1.08)}100%{transform:scale(1.04)}}
+.ff-go.burst{animation:ffPress .3s cubic-bezier(.3,1.4,.5,1) forwards;will-change:transform}
+.ff-go.burst .ff-go-wave{animation-duration:.5s}
+.ff-flash{background:var(--f-navy);clip-path:none;opacity:0;will-change:opacity}
+@keyframes ffFlash{from{opacity:0}to{opacity:1}}
+.ff.bursting .ff-flash{animation:ffFlash .26s ease-in .06s forwards}
+.ff.bursting .ff-go-spin,.ff.bursting .ff-go-ring{animation:none}
+.ff-go{will-change:transform}
+.d-in.in>*{animation:fFade .16s ease both}

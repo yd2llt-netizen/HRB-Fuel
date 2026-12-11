@@ -23,7 +23,7 @@ export function FuelFront({version,onGo,onAdminTap,onVersionTap}:{version:string
   if(burst)return
   setBurst(true)
   try{navigator.vibrate?.(18)}catch{/* tidak didukung */}
-  setTimeout(onGo,480)
+  setTimeout(onGo,340)
  }
  return <div className={'ff ff-solo'+(burst?' bursting':'')}>
   <div className="ff-aura"/>

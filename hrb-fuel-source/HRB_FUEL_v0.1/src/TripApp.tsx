@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { AlertCircle, Camera, Check, ChevronLeft, ChevronRight, Download, Flag, Fuel, Gauge, ImageDown, LocateFixed, MapPin, Receipt, Route, Search, Share2, Truck, X } from 'lucide-react'
+import { useBackLayer } from './backStack'
 import { supabase, textValue, type DataMap } from './lib'
 import { compressPhoto, errText, fuelTypes, lt, num, rp, unitLabel, type NotaPurchase } from './NotaBbm'
 import { canShareFile, downloadBlob, notaPng, safeName, shareBlob, tripPng, type TripImgData } from './outputPng'
@@ -94,10 +95,16 @@ export function useTripReminder(active:Trip|null){
 
 /* ============================== komponen dasar ============================== */
 export function Screen({title,sub,onClose,back,footer,children}:{title:string;sub?:string;onClose:()=>void;back?:boolean;footer?:ReactNode;children:ReactNode}){
+ useBackLayer(true,onClose)
+ const [ready,setReady]=useState(false)
+ useEffect(()=>{
+  let r2=0;const r1=requestAnimationFrame(()=>{r2=requestAnimationFrame(()=>setReady(true))})
+  return()=>{cancelAnimationFrame(r1);cancelAnimationFrame(r2)}
+ },[])
  return <div className="d-sheet" role="dialog" aria-modal="true" aria-label={title}>
   <header><button className="icon-button" onClick={onClose} aria-label={back?'Kembali':'Tutup'}>{back?<ChevronLeft size={22}/>:<X size={22}/>}</button><div><b>{title}</b>{sub&&<small>{sub}</small>}</div></header>
-  <div className="d-body"><div className="d-in">{children}</div></div>
-  {footer&&<footer className="d-foot"><div className="d-in">{footer}</div></footer>}
+  <div className="d-body"><div className={'d-in'+(ready?' in':'')}>{ready?children:null}</div></div>
+  {footer&&<footer className="d-foot"><div className="d-in">{ready?footer:null}</div></footer>}
  </div>
 }
 
@@ -346,6 +353,7 @@ export function EndTripSheet({trip,userId,who,onClose,onClosed,onDone}:{trip:Tri
 
 function TripDone({trip,onClose}:{trip:Trip;onClose:()=>void}){
  const [img,setImg]=useState(false)
+ useBackLayer(!img,onClose)
  const dist=tripDist(trip),liters=tripLiters(trip)
  if(img)return <TripImageScreen trip={trip} onClose={()=>setImg(false)}/>
  return <div className="d-sheet d-finish" role="dialog" aria-modal="true" aria-label="Perjalanan selesai">
