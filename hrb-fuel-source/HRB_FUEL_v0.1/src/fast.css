@@ -146,3 +146,15 @@ html[data-theme=dark] .fast-brand-full{color:#b5c2d3}
 html[data-theme=dark] .fast-brand-full em{color:#7aa7ff}
 html[data-theme=dark] .fast-brand-desc{color:#919aae}
 html[data-theme=dark] .fast-login-card h1{border-top-color:#263046}
+
+/* ===== v0.15.4: layar tunggu / error (tidak pernah putih kosong) ===== */
+.boot{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;background:#f4f6fb;color:#0f1e3a;text-align:center}
+html[data-theme=dark] .boot{background:#0f1421;color:#e4ebf7}
+.boot-spin{width:30px;height:30px;border-radius:50%;border:3px solid #2563eb33;border-top-color:#2563eb;animation:bootSpin .8s linear infinite}
+@keyframes bootSpin{to{transform:rotate(360deg)}}
+.boot-slow{max-width:320px;display:flex;flex-direction:column;gap:8px;align-items:center}
+.boot-slow p{margin:0;font-size:13px;line-height:1.55;opacity:.75}
+.boot-slow code{display:block;font-size:11px;word-break:break-word;background:#0f1e3a14;border-radius:8px;padding:8px 10px;text-align:left;max-width:100%}
+.boot-btns{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:6px}
+.boot button{border:0;border-radius:12px;background:#1d4ed8;color:#fff;font-weight:800;padding:12px 18px;font-size:14px}
+.boot button.alt{background:transparent;color:inherit;border:1px solid currentColor;opacity:.8}

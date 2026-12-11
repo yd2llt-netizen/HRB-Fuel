@@ -6,7 +6,7 @@
  */
 const VERSION = 'hrb-fast-v0.15.4'
 const SHELL = VERSION + '-shell'
-const ASSETS = 'hrb-fast-assets'
+const ASSETS = VERSION + '-assets'
 const EXTRA = 'hrb-fast-extra'
 const PRECACHE = ['/', '/manifest.webmanifest', '/icon.svg', '/fast-logo.svg', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png', '/favicon-32.png', '/hrb-logo.png']
 const OFFLINE_HTML = '<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
@@ -23,7 +23,7 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
     const keys = await caches.keys()
-    await Promise.all(keys.filter(k => (k.startsWith('hrb-fuel-') || k.startsWith('hrb-fast-v')) && k !== SHELL).map(k => caches.delete(k)))
+    await Promise.all(keys.filter(k => (k.startsWith('hrb-fuel-') || k.startsWith('hrb-fast-v') || k === 'hrb-fast-assets') && k !== SHELL && k !== ASSETS).map(k => caches.delete(k)))
     await trim(ASSETS, 80)
     await trim(EXTRA, 400)
     await self.clients.claim()
@@ -52,7 +52,8 @@ async function cacheFirst(request, name) {
   const hit = await cache.match(request)
   if (hit) return hit
   const res = await fetch(request)
-  if (res.ok) cache.put(request, res.clone())
+  // Jangan simpan halaman HTML pengganti (fallback SPA) sebagai file aset: itu membuat aplikasi putih kosong.
+  if (res.ok && !/text\/html/i.test(res.headers.get('content-type') || '')) cache.put(request, res.clone())
   return res
 }
 

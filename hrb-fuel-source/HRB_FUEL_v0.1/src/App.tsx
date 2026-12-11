@@ -17,6 +17,7 @@ import { ThemeToggle, useShell } from './theme'
 import { forgetAccount, listAccounts, refreshToken, rememberAccount, switchAccount } from './accounts'
 import { TankMonitor } from './TankMonitor'
 import { RequestInbox } from './RequestInbox'
+import { Booting } from './Boot'
 import { GuidePage } from './Guide'
 import { InstallButton, VersionUpdateNotice } from './pwa'
 import { importable } from './masterImport'
@@ -663,6 +664,7 @@ export default function App(){
   const [checking,setChecking]=useState(true)
   const [sessionData,setSessionData]=useState<SessionData|null>(null)
   const [sessionError,setSessionError]=useState('')
+  const [retry,setRetry]=useState(0)
   const [passwordFlow,setPasswordFlow]=useState<PasswordFlow>(passwordFlowFromUrl)
   const [authLinkError]=useState(emailLinkError)
   const [screen,setScreen]=useState<'front'|'driver'|'admin'>(()=>emailLinkError()?'driver':'front')
@@ -684,10 +686,16 @@ export default function App(){
     let live=true
     const client=supabase
     async function verify(){
-      const [p,r]=await Promise.all([
-        client.from('profiles').select('id,full_name,is_active,site_id,department_id').eq('id',user!.id).maybeSingle(),
-        client.from('user_roles').select('role_code,is_active,site_id,station_id').eq('user_id',user!.id).eq('is_active',true)
-      ])
+      let p,r
+      try{
+        [p,r]=await Promise.all([
+          client.from('profiles').select('id,full_name,is_active,site_id,department_id').eq('id',user!.id).maybeSingle(),
+          client.from('user_roles').select('role_code,is_active,site_id,station_id').eq('user_id',user!.id).eq('is_active',true)
+        ])
+      }catch(e){
+        if(live){setSessionError('Tidak dapat terhubung ke server. Periksa sinyal internet lalu coba lagi.'+(e instanceof Error?' ('+e.message+')':''));setSessionData(null)}
+        return
+      }
       if(!live)return
       if(p.error||r.error){setSessionError((p.error?.message||r.error?.message)||'Tidak dapat memverifikasi akun.');setSessionData(null);return}
       if(!p.data?.is_active || !r.data?.length){setSessionError('Akun belum aktif atau belum memiliki role yang diizinkan. Hubungi Administrator.');setSessionData(null);return}
@@ -700,7 +708,7 @@ export default function App(){
     }
     void verify()
     return()=>{live=false}
-  },[user])
+  },[user,retry])
   async function login(e:string,p:string){
     if(!supabase)return 'Koneksi Supabase belum disiapkan.'
     skipFrontOnce()
@@ -725,12 +733,12 @@ export default function App(){
     setUser(null);setSessionData(null);setScreen('front')
   }
   if(!configured)return <SetupScreen/>
-  if(checking || (user && !sessionData && !sessionError))return null
+  if(checking || (user && !sessionData && !sessionError))return <Booting/>
   if(!user&&screen==='front')return <div className="ff-public"><FuelFront version={appVersion} onGo={()=>setScreen('driver')} onAdminTap={()=>setScreen('admin')}/></div>
   if(!user)return screen==='admin'
     ?<Login onLogin={login} onReset={resetPassword} initialMessage={authLinkError} title="Masuk Admin" subtitle="Admin Logistik · Super Admin" onBack={()=>setScreen('front')}/>
     :<Login onLogin={login} onReset={resetPassword} initialMessage={authLinkError} title="Masuk" subtitle="Driver · Atasan" showSaved onBack={()=>setScreen('front')}/>
   if(passwordFlow !== 'none')return <PasswordSetup mode={passwordFlow} onDone={()=>setPasswordFlow('none')}/>
-  if(sessionError)return <div className="setup-screen"><div className="setup-card"><Brand/><div className="setup-divider"/><AlertCircle size={35} color="#ce6847"/><h1>Akses belum tersedia</h1><p>{sessionError}</p><p className="hint">Hubungi Administrator untuk mengaktifkan profil dan role akun Anda.</p><button className="btn primary" onClick={()=>void logout()}>Keluar akun <LogOut size={16}/></button></div></div>
-  return sessionData?<Application session={sessionData} onLogout={logout}/>:null
+  if(sessionError)return <div className="setup-screen"><div className="setup-card"><Brand/><div className="setup-divider"/><AlertCircle size={35} color="#ce6847"/><h1>Akses belum tersedia</h1><p>{sessionError}</p><p className="hint">Hubungi Administrator untuk mengaktifkan profil dan role akun Anda.</p><button className="btn primary" onClick={()=>{setSessionError('');setRetry(n=>n+1)}}>Coba lagi</button> <button className="btn outline" onClick={()=>void logout()}>Keluar akun <LogOut size={16}/></button></div></div>
+  return sessionData?<Application session={sessionData} onLogout={logout}/>:<Booting/>
 }

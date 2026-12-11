@@ -15,6 +15,7 @@ import './admin-dark.css'
 import './admin-dark.extra.css'
 import { initMobileTables } from './mobileTables'
 import { initOrientation } from './orientation'
+import { ErrorBoundary } from './Boot'
 
 initTheme()
 initPwa()
@@ -22,5 +23,5 @@ initMobileTables()
 initOrientation()
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
-  <React.StrictMode><App /></React.StrictMode>
+  <React.StrictMode><ErrorBoundary><App /></ErrorBoundary></React.StrictMode>
 )
