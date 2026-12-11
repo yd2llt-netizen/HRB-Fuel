@@ -9,18 +9,20 @@ import { NotaAdminPage, NotaBbmPage, readNotaUnlock, useSecretTap, writeNotaUnlo
 import { FuelFront } from './FuelFront'
 import { AccountsAdmin } from './AccountsAdmin'
 import { TankStationPage } from './TankStationPage'
-import { SimpleShell, type Fab, type NavItem } from './SimpleShell'
+import { SimpleShell, skipFrontOnce, cancelSkipFront, type Fab, type NavItem } from './SimpleShell'
 import { DriverHome, GoSheet, useDriverFeed } from './DriverApp'
 import { Pager } from './Pager'
 import { ActiveTripBar, EndTripSheet, FuelSheet, GoTripSheet, NotaDetail, NotaTab, TripDetail, TripHome, TripsTab, showTripNotice, useTripReminder, useTrips, type Trip } from './TripApp'
 import { ThemeToggle, useShell } from './theme'
 import { forgetAccount, listAccounts, refreshToken, rememberAccount, switchAccount } from './accounts'
 import { TankMonitor } from './TankMonitor'
+import { RequestInbox } from './RequestInbox'
+import { GuidePage } from './Guide'
 import { InstallButton, VersionUpdateNotice } from './pwa'
 import { importable } from './masterImport'
 import type { User } from '@supabase/supabase-js'
 import {
-  AlertCircle, ArrowRight, ArrowUpRight, Bell, Building2, CarFront, Check,
+  AlertCircle, ArrowRight, ArrowUpRight, Bell, BookOpen, Building2, CarFront, Check,
   ChevronRight, CircleHelp, ClipboardCheck, ClipboardList, Database, FileClock, Fuel,
   Gauge, House, Layers3, LockKeyhole, LogOut, Map as MapIcon, MapPin, Menu, Plus, Receipt, RefreshCw, Route as RouteIcon, Search,
   Settings2, ShieldCheck, SlidersHorizontal, Truck, Users, Warehouse, X
@@ -179,8 +181,9 @@ function Login({ onLogin, onReset, initialMessage = '', title = 'HRB FAST', subt
   const [pickBusy, setPickBusy] = useState('')
   async function pick(id: string) {
     setError(''); setPickBusy(id)
+    skipFrontOnce()
     const e = await switchAccount(id)
-    if (e) { setError(e); setSaved(listAccounts()) }
+    if (e) { cancelSkipFront(); setError(e); setSaved(listAccounts()) }
     setPickBusy('')
   }
   async function resetPassword() {
@@ -202,6 +205,12 @@ function Login({ onLogin, onReset, initialMessage = '', title = 'HRB FAST', subt
     <div className="fast-corner"><ThemeToggle/></div>
     <div className="fast-login-card">
       <img src="/hrb-logo.png" alt="PT Hutan Rindang Banua" className="fast-login-logo" width={76} height={76}/>
+      <div className="fast-brand">
+        <span className="fast-brand-co">PT Hutan Rindang Banua</span>
+        <b className="fast-brand-app">HRB FAST</b>
+        <span className="fast-brand-full"><em>F</em>uel <em>A</em>dministration &amp; <em>S</em>tock <em>T</em>racking</span>
+        <p className="fast-brand-desc">Aplikasi resmi perusahaan untuk mengajukan, menyetujui, dan mencatat pengisian solar dari tangki site, serta perjalanan dan nota BBM unit — dari driver hingga Kepala Logistik.</p>
+      </div>
       <h1>{title}</h1>
       <p className="fast-login-sub">{subtitle}</p>
       {saved.length>0&&<div className="saved-acc"><ul>{saved.map(a=><li key={a.id}><button type="button" onClick={()=>void pick(a.id)} disabled={Boolean(pickBusy)}><span className="ss-av">{(a.name||a.email).slice(0,1).toUpperCase()}</span><span><b>{a.name||a.email}</b><small>{a.role}</small></span></button></li>)}</ul><div className="saved-or"><span>atau</span></div></div>}
@@ -449,7 +458,7 @@ function Roadmap({roles}:{roles:string[]}) {return <div className="page-content"
     {icon:Users,title:'Kelola Akun & Delegasi',detail:'Membutuhkan API otorisasi server terpisah; belum aman dibuka dari frontend.'}
   ].map(i=><div className="panel roadmap-card" key={i.title}><div className="metric-icon teal"><i.icon size={23}/></div><h3>{i.title}</h3><p>{i.detail}</p><span>Fase berikutnya <ArrowRight size={14}/></span></div>)}</div><div className="info-note"><CircleHelp size={18}/><p>Role login saat ini: {roles.map(r=>roleLabels[r]||r).join(' • ')}. Modul v0.6 membutuhkan SQL terbaru dan pengujian stok sebelum digunakan untuk pengisian aktual.</p></div></div>}
 
-const appVersion='HRB FAST v0.15.3'
+const appVersion='HRB FAST v0.15.4'
 
 function Application({session,onLogout}:{session:SessionData;onLogout:()=>Promise<void>}){
   const isSuper=session.roles.includes('APP_ADMIN')
@@ -530,9 +539,9 @@ function Application({session,onLogout}:{session:SessionData;onLogout:()=>Promis
   const allItems: {heading:string; entries:{id:string;label:string;icon:typeof Database}[]}[]=[
     {heading:'WORKSPACE',entries:[{id:'overview',label:workspaceRole==='SITE_LOGISTICS_ADMIN'?'Dashboard Admin Site':workspaceRole==='HEAD_LOGISTICS'?'Dashboard Kepala Logistik':workspaceRole==='CENTRAL_LOGISTICS_ADMIN'?'Dashboard Logistik Pusat':'Dashboard Pusat',icon:Layers3}]},
     {heading:'AKUN & AKSES',entries:session.roles.includes('APP_ADMIN')?[{id:'accounts',label:'Manajemen Akun',icon:Users}]:[]},
-    {heading:'PERSETUJUAN',entries:[...(session.roles.includes('APP_ADMIN')?[{id:'approval-map',label:'Pemetaan Atasan Site',icon:ShieldCheck}]:[]),...(session.roles.some(r=>signatureRoles.includes(r))?[{id:'my-signature',label:'Tanda Tangan Saya',icon:FileClock}]:[])]},
+    {heading:'PERSETUJUAN',entries:[...(workspaceRole==='HEAD_LOGISTICS'?[{id:'fuel-requests',label:'Persetujuan Pengajuan',icon:ClipboardCheck}]:[]),...(session.roles.includes('APP_ADMIN')?[{id:'approval-map',label:'Pemetaan Atasan Site',icon:ShieldCheck}]:[]),...(session.roles.some(r=>signatureRoles.includes(r))?[{id:'my-signature',label:'Tanda Tangan Saya',icon:FileClock}]:[])]},
     {heading:'OPERASIONAL BBM',entries:[
-       ...(session.roles.some(r=>['APP_ADMIN','CENTRAL_LOGISTICS_ADMIN','DRIVER_OPERATOR','DEPARTMENT_APPROVER','SITE_LOGISTICS_ADMIN','HEAD_LOGISTICS'].includes(r))?[{id:'fuel-requests',label:'Pengajuan & Approval',icon:ClipboardList}]:[]),
+       ...(workspaceRole!=='HEAD_LOGISTICS'&&session.roles.some(r=>['APP_ADMIN','CENTRAL_LOGISTICS_ADMIN','DRIVER_OPERATOR','DEPARTMENT_APPROVER','SITE_LOGISTICS_ADMIN','HEAD_LOGISTICS'].includes(r))?[{id:'fuel-requests',label:'Pengajuan & Approval',icon:ClipboardList}]:[]),
        ...(session.roles.some(r=>['FUEL_ATTENDANT','SITE_LOGISTICS_ADMIN','HEAD_LOGISTICS','APP_ADMIN'].includes(r))?[{id:'fuel-attendant',label:'Antrean Pengisian BBM',icon:Fuel}]:[]),
        ...(session.roles.includes('HEAD_LOGISTICS')?[{id:'fuel-opening',label:'Saldo Awal Tangki',icon:Warehouse}]:[]),
        ...(session.roles.some(r=>['APP_ADMIN','HEAD_LOGISTICS','SITE_LOGISTICS_ADMIN'].includes(r))?[{id:'tank-monitor',label:'Monitoring Tangki',icon:Gauge},{id:'fuel-inventory',label:'Stok & Mutasi',icon:Database}]:[]),
@@ -540,7 +549,8 @@ function Application({session,onLogout}:{session:SessionData;onLogout:()=>Promis
        ...(session.roles.some(r=>['APP_ADMIN','HEAD_LOGISTICS','SITE_LOGISTICS_ADMIN'].includes(r))?[{id:'nota-admin',label:'Peta BBM',icon:MapIcon}]:[])
      ]},
     {heading:'MASTER DATA',entries:[{id:'sites',label:'Site Operasional',icon:MapPin},{id:'departments',label:'Departemen',icon:Building2},{id:'site_departments',label:'Relasi Site & Dept',icon:SlidersHorizontal},{id:'tank-station',label:'Tangki & Stasiun BBM',icon:Fuel},{id:'units',label:'Kendaraan & Mesin',icon:CarFront}]},
-    {heading:'PENGEMBANGAN',entries:[{id:'roadmap',label:'Modul Berikutnya',icon:ClipboardList}]}
+    {heading:'PENGEMBANGAN',entries:[{id:'roadmap',label:'Modul Berikutnya',icon:ClipboardList}]},
+    {heading:'BANTUAN',entries:[{id:'guide',label:'Panduan',icon:BookOpen}]}
   ]
   const items=allItems
     .map(g=>({...g,entries:g.entries.filter(entry=>allowedPaths.has(entry.id))}))
@@ -615,7 +625,7 @@ function Application({session,onLogout}:{session:SessionData;onLogout:()=>Promis
       <nav className="sidebar-nav">{items.map(group=><div className="nav-section" key={group.heading}><div className="nav-heading">{group.heading}</div>{group.entries.map(e=><button key={e.id} className={'nav-link '+(active===e.id?'active':'')} onClick={()=>navigate(e.id)}><e.icon size={18}/><span>{e.label}</span>{active===e.id&&<ChevronRight size={15}/>}</button>)}</div>)}</nav>
       <div className="sidebar-bottom"><InstallButton/><div className="sidebar-version" onClick={versionTap} role="presentation">{appVersion}</div><div className="sidebar-credit">Ramario, Vincent · 2026</div></div>
     </aside>
-    <div className="main-layout"><header className="topbar"><div className="topbar-left"><button className="hamburger icon-button" onClick={()=>setMobileNav(true)} aria-label="Buka menu"><Menu size={20}/></button><span className="breadcrumb-start">Workspace</span><ChevronRight size={15}/><strong>{active==='overview'?workspaceHomeLabel:active==='roadmap'?'Pengembangan':active==='accounts'?'Manajemen Akun':active==='approval-map'?'Pemetaan Atasan Site':active==='my-signature'?'Tanda Tangan Saya':active==='fuel-requests'?'Pengajuan & Approval':active==='fuel-attendant'?'Antrean Pengisian BBM':active==='fuel-opening'?'Saldo Awal Tangki':active==='fuel-inventory'?'Manajemen Stok Solar':active==='nota-bbm'?'Beli BBM (Nota)':active==='nota-admin'?'Peta BBM':active==='tank-monitor'?'Monitoring Tangki':names[active as TableKey]}</strong></div><div className="topbar-actions">
+    <div className="main-layout"><header className="topbar"><div className="topbar-left"><button className="hamburger icon-button" onClick={()=>setMobileNav(true)} aria-label="Buka menu"><Menu size={20}/></button><span className="breadcrumb-start">Workspace</span><ChevronRight size={15}/><strong>{active==='overview'?workspaceHomeLabel:active==='guide'?'Panduan':active==='roadmap'?'Pengembangan':active==='accounts'?'Manajemen Akun':active==='approval-map'?'Pemetaan Atasan Site':active==='my-signature'?'Tanda Tangan Saya':active==='fuel-requests'?'Pengajuan & Approval':active==='fuel-attendant'?'Antrean Pengisian BBM':active==='fuel-opening'?'Saldo Awal Tangki':active==='fuel-inventory'?'Manajemen Stok Solar':active==='nota-bbm'?'Beli BBM (Nota)':active==='nota-admin'?'Peta BBM':active==='tank-monitor'?'Monitoring Tangki':names[active as TableKey]}</strong></div><div className="topbar-actions">
       <button onClick={()=>void refresh()} className="icon-button" aria-label="Muat ulang data" title="Refresh" disabled={loading}><RefreshCw size={18} className={loading?'spin':''}/></button>
       <button onClick={()=>setNotice(notice?'':'Notifikasi transaksi akan tersedia pada fase berikutnya.')} className="icon-button" aria-label="Notifikasi"><Bell size={19}/></button>
       <ThemeToggle/><div className="topbar-divider"/><div className="user-avatar">{textValue(session.profile||{},'full_name').slice(0,1)||'A'}</div><div className="user-desc"><strong>{textValue(session.profile||{},'full_name')||'Pengguna'}</strong><small>{roleLabels[session.roles[0]]||'User'}</small></div>
@@ -626,8 +636,9 @@ function Application({session,onLogout}:{session:SessionData;onLogout:()=>Promis
     {notice&&<div className="notice-banner"><Bell size={16}/>{notice}<button onClick={()=>setNotice('')}><X size={15}/></button></div>}
     {!allowedPaths.has(active)?<RoleHome role={workspaceRole} fullName={textValue(session.profile||{},'full_name')} onNavigate={navigate}/>
       : active==='overview'?['APP_ADMIN','HEAD_LOGISTICS','SITE_LOGISTICS_ADMIN'].includes(workspaceRole)
-        ?<TankMonitor canImport onNavigate={navigate} canRegister={workspaceRole==='APP_ADMIN'||workspaceRole==='HEAD_LOGISTICS'} isSuper={workspaceRole==='APP_ADMIN'}/>
+        ?<TankMonitor top={<RequestInbox role={workspaceRole} focus={workspaceRole==='HEAD_LOGISTICS'} onOpen={()=>navigate('fuel-requests')}/>} canImport onNavigate={navigate} canRegister={workspaceRole==='APP_ADMIN'||workspaceRole==='HEAD_LOGISTICS'} isSuper={workspaceRole==='APP_ADMIN'}/>
         :<RoleHome role={workspaceRole} fullName={textValue(session.profile||{},'full_name')} onNavigate={navigate}/>
+      : active==='guide'?<GuidePage role={workspaceRole}/>
       : active==='tank-station'&&['APP_ADMIN','HEAD_LOGISTICS'].includes(workspaceRole)?<TankStationPage data={data} onReload={refresh} isSuper={workspaceRole==='APP_ADMIN'}/>
       : active==='nota-bbm'&&notaUnlocked&&['DRIVER_OPERATOR','FUEL_ATTENDANT'].includes(workspaceRole)?<NotaBbmPage data={data} userId={session.user.id}/>
       : active==='tank-monitor'&&['APP_ADMIN','HEAD_LOGISTICS','SITE_LOGISTICS_ADMIN'].includes(workspaceRole)?<TankMonitor canImport onNavigate={navigate} canRegister={workspaceRole==='APP_ADMIN'||workspaceRole==='HEAD_LOGISTICS'} isSuper={workspaceRole==='APP_ADMIN'}/>
@@ -692,7 +703,9 @@ export default function App(){
   },[user])
   async function login(e:string,p:string){
     if(!supabase)return 'Koneksi Supabase belum disiapkan.'
+    skipFrontOnce()
     const {error}=await supabase.auth.signInWithPassword({email:e,password:p})
+    if(error)cancelSkipFront()
     if(!error){setPasswordFlow('none');window.history.replaceState({},document.title,window.location.pathname)}
     return error?.message||null
   }

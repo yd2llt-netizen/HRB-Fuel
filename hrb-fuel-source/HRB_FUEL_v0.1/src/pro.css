@@ -381,3 +381,25 @@ html[data-theme=dark] .fl2-bar{background:#0f3328;color:#6fe0b6}html[data-theme=
  #rot-lock b{font-size:17px}#rot-lock span{font-size:13px;color:#8d9bb3}
 }
 @keyframes rotHint{0%,100%{transform:rotate(-90deg)}50%{transform:rotate(0)}}
+
+/* ===== v0.15.4: layar depan — latar peta bergerak (sangat tipis), logo emas, GO oranye ===== */
+.ff-solo{--ff-bg-op:.07}
+.ff-bg{position:absolute;inset:-9%;background:url(/front-bg.webp) center/cover no-repeat;opacity:var(--ff-bg-op);pointer-events:none;will-change:transform;animation:ffDrift 55s ease-in-out infinite alternate}
+@keyframes ffDrift{
+ 0%{transform:translate3d(-2.5%,1.5%,0) scale(1.04) rotate(-.4deg)}
+ 50%{transform:translate3d(1.5%,-1%,0) scale(1.12) rotate(.3deg)}
+ 100%{transform:translate3d(3%,-2.5%,0) scale(1.08) rotate(.6deg)}
+}
+.ff.bursting .ff-bg{animation-play-state:paused}
+@media (prefers-reduced-motion:reduce){.ff-bg{animation:none}}
+.ff-brand{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:8px;margin-bottom:-6px;pointer-events:none}
+.ff-brand img{width:clamp(88px,25vw,116px);height:auto;filter:drop-shadow(0 4px 14px #000a)}
+.ff-brand span{font-size:clamp(11px,3.2vw,13.5px);font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:#e2bb68;text-shadow:0 2px 8px #0009}
+.ff-solo .ff-go{background:radial-gradient(circle at 32% 24%,#ffc247 0%,#fb9a1c 34%,#f2740e 70%,#d9570a 100%);box-shadow:0 26px 54px -16px #f2740ecc,inset 0 -10px 22px #8a3a0a66,inset 0 6px 14px #ffffff55}
+.ff-solo .ff-go::before{content:'';position:absolute;inset:9%;border-radius:50%;border:3px solid #ffd477;opacity:.85;pointer-events:none}
+.ff-solo .ff-go::after{content:'';position:absolute;inset:13%;border-radius:50%;border:1.5px solid #ffd47788;pointer-events:none}
+.ff-solo .ff-go-spin{border-top-color:#ffc861;border-right-color:#ffc86155}
+.ff-solo .ff-go-ring{border-color:#f6b64855}
+.ff-solo .ff-go-wave{border-color:#ffc861}
+.ff-solo .ff-go-text{text-shadow:0 4px 12px #8a3a0a88;font-weight:800}
+@keyframes ffPress{0%{transform:scale(.94)}55%{transform:scale(1.08)}100%{transform:scale(1.04)}}

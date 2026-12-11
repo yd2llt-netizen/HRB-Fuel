@@ -1,9 +1,9 @@
 {
   "app": "HRB FAST",
-  "ui": "v0.15.3",
-  "feature": "Tombol kembali HP menutup sheet/tab (tidak keluar aplikasi), animasi GO lebih ringan, sheet dirender bertahap.",
+  "ui": "v0.15.4",
+  "feature": "Login: tema di kanan atas + penjelasan HRB FAST; langsung masuk tanpa GO; panel pengajuan di dashboard admin/Kepala Logistik; menu Panduan; daftar lokasi isi tangki mengikuti tangki aktif; banner filter tak valid dihapus. Layar depan: latar peta batik bergerak sangat tipis.",
   "requires_sql": "database/HRB_FUEL_v0.8_nota_bbm.sql",
-  "optional_sql": "database/HRB_FAST_v0.15_perjalanan.sql",
+  "optional_sql": "database/HRB_FAST_v0.15.4_station_options.sql",
   "sql_change": true,
-  "note": "Butuh SQL v0.15 (sudah dijalankan di database HRB FAST; arsip di folder database). Peran lama di database tidak diubah."
+  "note": "Butuh SQL v0.15 dan v0.15.4 (fungsi baru hrb_v15_station_options, sudah dijalankan; arsip di folder database). Peran lama di database tidak diubah."
 }

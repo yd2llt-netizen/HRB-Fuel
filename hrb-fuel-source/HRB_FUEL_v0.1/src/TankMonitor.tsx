@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AlertCircle, ArrowDownToLine, Download, FileUp, Plus, RefreshCw, Search, Trash2, X } from 'lucide-react'
 import { supabase } from './lib'
 import {
@@ -97,7 +97,7 @@ function Trend({days}:{days:{d:string;keluar:number;masuk:number}[]}){
  </div>
 }
 
-export function TankMonitor({canImport,onNavigate,canRegister,isSuper}:{canImport:boolean;onNavigate?:(p:string)=>void;canRegister?:boolean;isSuper?:boolean}){
+export function TankMonitor({canImport,onNavigate,canRegister,isSuper,top}:{canImport:boolean;onNavigate?:(p:string)=>void;canRegister?:boolean;isSuper?:boolean;top?:ReactNode}){
  const now=new Date()
  const [year,setYear]=useState(now.getFullYear())
  const [month,setMonth]=useState(0)
@@ -117,13 +117,20 @@ export function TankMonitor({canImport,onNavigate,canRegister,isSuper}:{canImpor
   const client=supabase;if(!client)return
   setLoading(true);setError('')
   try{
-   const r=await client.rpc('hrb_v073_stock_report',{
-    p_site:null,p_tank:tankId||null,p_from:`${year}-01-01`,p_to:`${year}-12-31`,p_action:null,p_offset:0,p_limit:1000
-   })
-   if(r.error)throw r.error
-   const d=r.data as Partial<Report>|null
-   if(!d||!Array.isArray(d.tanks)||!Array.isArray(d.transactions))throw new Error('Respons laporan tidak lengkap')
-   setReport({tanks:d.tanks as Tank[],transactions:d.transactions as Mv[]})
+   // Server membatasi 1–100 baris per permintaan, jadi diambil bertahap (maks. 20 halaman = 2.000 baris).
+   let tanksOut:Tank[]=[];const txOut:Mv[]=[]
+   for(let page=0;page<20;page++){
+    const r=await client.rpc('hrb_v073_stock_report',{
+     p_site:null,p_tank:tankId||null,p_from:`${year}-01-01`,p_to:`${year}-12-31`,p_action:null,p_offset:page*100,p_limit:100
+    })
+    if(r.error)throw r.error
+    const d=r.data as Partial<Report>|null
+    if(!d||!Array.isArray(d.tanks)||!Array.isArray(d.transactions))throw new Error('Respons laporan tidak lengkap')
+    if(!page)tanksOut=d.tanks as Tank[]
+    txOut.push(...(d.transactions as Mv[]))
+    if(d.transactions.length<100)break
+   }
+   setReport({tanks:tanksOut,transactions:txOut})
   }catch(e){setError(errText(e))}
   try{
    const lv=await client.rpc('hrb_v10_tank_levels')
@@ -222,6 +229,7 @@ export function TankMonitor({canImport,onNavigate,canRegister,isSuper}:{canImpor
 
  const years=[now.getFullYear(),now.getFullYear()-1,now.getFullYear()-2]
  return <div className="page-content tm">
+  {top}
   <div className="page-title"><div><h1>Stok Tangki</h1></div>
    <div className="tm-actions">
     <button className="btn outline" onClick={()=>void load()} disabled={loading} aria-label="Muat ulang"><RefreshCw size={16} className={loading?'spin':''}/></button>

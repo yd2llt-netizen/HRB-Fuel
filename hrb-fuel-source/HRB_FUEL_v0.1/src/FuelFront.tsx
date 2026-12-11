@@ -26,8 +26,10 @@ export function FuelFront({version,onGo,onAdminTap,onVersionTap}:{version:string
   setTimeout(onGo,340)
  }
  return <div className={'ff ff-solo'+(burst?' bursting':'')}>
+  <div className="ff-bg" aria-hidden="true"/>
   <div className="ff-aura"/>
   <div className="ff-corner"><InstallChip/><ThemeToggle/></div>
+  <div className="ff-brand"><img src="/hrb-logo-line.webp" alt="" width={112} height={112} decoding="async"/><span>PT Hutan Rindang Banua</span></div>
   <button type="button" className={'ff-logo-big'+(pop?' pop':'')} onClick={logoTap} aria-label="HRB FAST"><FastMark/></button>
   <button type="button" className={'ff-go'+(burst?' burst':'')} onClick={go} aria-label="GO">
    <span className="ff-go-spin"/><span className="ff-go-wave"/><span className="ff-go-wave w2"/><span className="ff-go-ring"/><span className="ff-go-text">GO</span>

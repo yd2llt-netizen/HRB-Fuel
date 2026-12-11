@@ -184,3 +184,59 @@ button,select,input{touch-action:manipulation}
 
 /* input polos (tanpa kelas) tetap rapi di kedua tema; :where = spesifisitas nol, kelas lain tetap menang */
 :where(.page-content) :where(input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]),select,textarea){min-height:42px;padding:8px 12px;border:1px solid var(--u-line);border-radius:10px;background:var(--u-card);color:var(--u-ink);font:inherit;max-width:100%}
+
+/* ===== v0.15.4: panel pengajuan (dashboard admin / Kepala Logistik) ===== */
+.ri{padding:16px;margin-bottom:16px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.ri-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.ri-head h2{margin:2px 0 0;font-size:18px;font-weight:800;color:var(--u-ink)}
+.ri-actions{display:flex;align-items:center;gap:8px}
+.ri-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.ri-stat{border:1px solid var(--u-line);border-radius:12px;padding:10px 12px;background:var(--u-bg);min-width:0}
+.ri-stat b{display:block;font-size:22px;font-weight:800;color:var(--u-ink);line-height:1.1}
+.ri-stat span{display:block;font-size:11.5px;color:var(--u-mut);margin-top:3px;line-height:1.3}
+.ri-stat.hot{border-color:#e8a33d;background:#fff6e6}
+.ri-stat.hot b{color:#b45309}
+.ri-sub{margin:4px 0 0;font-size:12px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--u-mut)}
+.ri-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.ri-row button{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;border:1px solid var(--u-line);background:var(--u-card);border-radius:12px;padding:10px 12px;cursor:pointer;color:var(--u-ink);min-height:52px;font:inherit}
+.ri-row.act button{border-color:#e8a33d;background:#fffaf0}
+.ri-m{display:flex;flex-direction:column;min-width:0;gap:2px}
+.ri-m b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ri-m small{font-size:11.5px;color:var(--u-mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ri-r{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none}
+.ri-r b{font-size:14px}
+.ri-chip{font-style:normal;font-size:11px;font-weight:700;border-radius:999px;padding:3px 9px;white-space:nowrap}
+.ri-chip.wait{background:#eaf1ff;color:#1d4ed8}
+.ri-chip.ok{background:#e6f6ee;color:#0b7a52}
+.ri-chip.bad{background:#fdeceb;color:#b3382c}
+.ri-chip.act{background:#f59e0b;color:#fff}
+.ri-more{border:0;background:none;color:var(--u-blue);font-weight:700;font-size:13px;text-align:left;padding:2px 0;cursor:pointer}
+.ri-ok,.ri-empty{display:flex;align-items:center;gap:8px;margin:0;font-size:13px;color:var(--u-mut)}
+.ri-ok svg{color:var(--u-ok)}
+.ri-focus{border-color:#cdd9f3}
+.ri-focus .ri-stat.hot b{font-size:28px}
+@media(max-width:640px){
+ .ri{padding:12px}
+ .ri-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .ri-head h2{font-size:16px}
+ .ri-row button{flex-wrap:wrap}
+ .ri-r{flex-direction:row;align-items:center;justify-content:space-between;width:100%}
+}
+
+/* ===== v0.15.4: panduan ===== */
+.guide{display:flex;flex-direction:column;gap:10px;min-width:0}
+.guide-hero{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;background:var(--f-chip,var(--u-bg));border:1px solid var(--f-line,var(--u-line));color:var(--f-ink,var(--u-ink))}
+.guide-hero svg{flex:none;color:var(--f-or,var(--u-blue))}
+.guide-hero div{display:flex;flex-direction:column;min-width:0}
+.guide-hero b{font-size:15px}
+.guide-hero small{font-size:12px;color:var(--f-mut,var(--u-mut))}
+.guide-sec{border:1px solid var(--f-line,var(--u-line));border-radius:14px;background:var(--f-card,var(--u-card));color:var(--f-ink,var(--u-ink));overflow:hidden}
+.guide-sec>summary{cursor:pointer;list-style:none;padding:13px 14px;font-weight:800;font-size:14px;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:48px}
+.guide-sec>summary::-webkit-details-marker{display:none}
+.guide-sec>summary::after{content:'+';font-size:20px;font-weight:600;color:var(--f-mut,var(--u-mut))}
+.guide-sec[open]>summary::after{content:'–'}
+.guide-sec ol{margin:0;padding:0 14px 14px 34px;display:flex;flex-direction:column;gap:8px;font-size:13.5px;line-height:1.55}
+.guide-sec li::marker{font-weight:800;color:var(--f-or,var(--u-blue))}
+.fl2-akun .guide-hero{display:none}
+.fl2-akun .d-card .guide-sec{border-color:var(--f-line)}
+.d-chips button.off{opacity:.5;border-style:dashed}

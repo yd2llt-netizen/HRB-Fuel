@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode, type TouchEvent } from 'react'
-import { Check, LogOut, Plus, RefreshCw, UserRound, X, type LucideIcon } from 'lucide-react'
+import { BookOpen, Check, LogOut, Plus, RefreshCw, UserRound, X, type LucideIcon } from 'lucide-react'
 import { FuelFront } from './FuelFront'
 import { useBackLayer } from './backStack'
 import { Credit } from './Credit'
@@ -8,11 +8,15 @@ import { ModeDots, getFmode, setFmode, useFmode, type FMode } from './Pager'
 import { ThemeToggle, useShell } from './theme'
 import { forgetAccount, listAccounts, switchAccount } from './accounts'
 import { supabase } from './lib'
+import { GuideView } from './Guide'
 
 export type ShellApi={goTab:(id:string)=>void}
 export type NavItem={id:string;label:string;icon:LucideIcon;pager?:boolean;node:ReactNode|((api:ShellApi)=>ReactNode)}
 export type Fab={icon:LucideIcon;label:(m:FMode)=>string;sheet:(m:FMode,close:()=>void)=>ReactNode}
 const SKIP='hrb_fast_skip_front'
+/** Dipanggil tepat sebelum login: setelah masuk, langsung ke aplikasi tanpa layar GO. */
+export function skipFrontOnce(){try{sessionStorage.setItem(SKIP,'1')}catch{/* abaikan */}}
+export function cancelSkipFront(){try{sessionStorage.removeItem(SKIP)}catch{/* abaikan */}}
 
 function FabButton({fab,onOpen}:{fab:Fab;onOpen:(m:FMode)=>void}){
  const m=useFmode(),I=fab.icon
@@ -45,9 +49,10 @@ export function SimpleShell({name,roleText,currentId,version,nav,fab,banner,over
  useShell('fl')
  const swipe=useSwipe(Boolean(fab))
  const [front,setFront]=useState(()=>{
-  try{if(sessionStorage.getItem(SKIP)){sessionStorage.removeItem(SKIP);return false}}catch{/* abaikan */}
+  try{if(sessionStorage.getItem(SKIP))return false}catch{/* abaikan */}
   return true
  })
+ useEffect(()=>{if(!front)cancelSkipFront()},[front])
  const [tab,setTab]=useState(nav[0]?.id||'akun')
  useBackLayer(!front&&tab!==(nav[0]?.id||'akun'),()=>setTab(nav[0]?.id||'akun'))
  const [sheet,setSheet]=useState<FMode|null>(null)
@@ -136,6 +141,7 @@ function Akun({currentId,modes,mode,onMode,onLogout}:{currentId:string;modes:{id
     </form>}
    <p className="ss-note">Akun tersimpan di perangkat ini. Jangan dipakai di HP milik orang lain.</p>
   </section>
+  <section className="d-card"><h4><BookOpen size={16}/>Panduan</h4><GuideView role={mode}/></section>
   <button className="d-btn out" onClick={()=>void onLogout()}><LogOut size={17}/>Keluar dari akun ini</button>
   <Credit/>
  </div>

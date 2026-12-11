@@ -128,3 +128,21 @@ h1,h2,h3,.brand-title,.metric-value,.fl-home h1,.fl-hero h1{font-family:'Plus Ja
  .approval-detail-footer{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:11px 12px calc(env(safe-area-inset-bottom,0px) + 13px)}
  .approval-detail-footer .btn{width:100%;min-width:0;font-size:12px;min-height:44px}
 }
+
+/* ===== v0.15.4: login — tema di kanan atas + penjelasan aplikasi ===== */
+.fast-login{position:relative}
+.fast-corner{position:absolute;top:calc(12px + env(safe-area-inset-top,0px));right:14px;z-index:5}
+.fast-brand{display:flex;flex-direction:column;align-items:center;gap:3px;margin-top:10px}
+.fast-brand-co{font-size:11px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:#6b7891}
+.fast-brand-app{font-size:30px;line-height:1.1;font-weight:900;letter-spacing:.01em;color:#0f1e3a;margin-top:2px}
+.fast-brand-full{font-size:13px;font-weight:600;color:#334155}
+.fast-brand-full em{font-style:normal;font-weight:900;color:#2563eb}
+.fast-brand-desc{margin:8px 0 0;font-size:12px;line-height:1.55;color:#6b7891;max-width:300px}
+.fast-login-card h1{font-size:17px;font-weight:800;margin-top:18px;padding-top:16px;border-top:1px solid #e3e8f2;width:100%}
+.fast-login-sub{margin:3px 0 20px}
+html[data-theme=dark] .fast-brand-co{color:#8d99af}
+html[data-theme=dark] .fast-brand-app{color:#e4ebf7}
+html[data-theme=dark] .fast-brand-full{color:#b5c2d3}
+html[data-theme=dark] .fast-brand-full em{color:#7aa7ff}
+html[data-theme=dark] .fast-brand-desc{color:#919aae}
+html[data-theme=dark] .fast-login-card h1{border-top-color:#263046}

@@ -54,6 +54,7 @@ export function DriverHome({name,rows,open,onHistory}:{name:string;rows:Req[];op
  </div>
 }
 
+type StationOpt={id:string;name:string;site_id:string;site_name:string;ready:boolean;reason:string|null}
 const QUICK=[20,50,100,200]
 const PURPOSES=['Operasional lapangan','Perjalanan dinas','Angkut material','Genset / mesin']
 
@@ -67,15 +68,29 @@ export function GoSheet({data,onClose,onDone}:{data:DataMap;onClose:()=>void;onD
  const units=useMemo(()=>data.units.filter(u=>u.is_active===true&&[u.unit_code,u.registration_plate,u.unit_number,u.brand,u.model].join(' ').toLowerCase().includes(q.trim().toLowerCase())).slice(0,40),[data.units,q])
  const sel=data.units.find(u=>String(u.id)===unit)
  const mt=String(sel?.meter_type||'').toUpperCase()
- const sites=data.sites.filter(s=>s.is_active===true&&data.fuel_stations.some(st=>st.is_active===true&&String(st.site_id)===String(s.id)))
- const stations=data.fuel_stations.filter(st=>st.is_active===true&&String(st.site_id)===site)
+ /* Daftar lokasi mengikuti tangki/stasiun aktif di server, lengkap dengan status kesiapan alur persetujuannya. */
+ const [opts,setOpts]=useState<StationOpt[]|null>(null)
+ useEffect(()=>{
+  if(!supabase)return
+  let live=true
+  void supabase.rpc('hrb_v15_station_options').then(r=>{
+   if(!live)return
+   if(r.error||!Array.isArray(r.data)){setOpts(null);return}
+   setOpts((r.data as Record<string,unknown>[]).map(o=>({id:String(o.id),name:String(o.name||''),site_id:String(o.site_id||''),site_name:String(o.site_name||''),ready:o.ready===true,reason:o.reason?String(o.reason):null})))
+  })
+  return()=>{live=false}
+ },[])
+ const all:StationOpt[]=opts??data.fuel_stations.filter(st=>st.is_active===true).map(st=>({id:String(st.id),name:textValue(st,'name'),site_id:String(st.site_id),site_name:textValue(data.sites.find(s=>String(s.id)===String(st.site_id))||{},'name'),ready:true,reason:null}))
+ const sites=[...new Map(all.map(o=>[o.site_id,{id:o.site_id,name:o.site_name||o.name,ready:all.some(x=>x.site_id===o.site_id&&x.ready)}])).values()]
+ const stations=all.filter(st=>st.site_id===site)
+ const noneReady=opts!==null&&opts.length>0&&!opts.some(o=>o.ready)
  useEffect(()=>{
   setState(null);setMeter('');if(!unit||!supabase)return
   let live=true;setChecking(true)
   void supabase.rpc('hrb_v072_unit_state',{p_unit:unit}).then(r=>{if(!live)return;setChecking(false);if(r.error)setErr('Status meter: '+errText(r.error));else setState(r.data as typeof state)})
   return()=>{live=false}
  },[unit])
- function pickSite(v:string){setSite(v);const m=data.fuel_stations.filter(st=>st.is_active===true&&String(st.site_id)===v);setStation(m.length===1?String(m[0].id):'')}
+ function pickSite(v:string){setErr('');setSite(v);const m=all.filter(st=>st.site_id===v&&st.ready);setStation(m.length===1?m[0].id:'')}
  const meterOk=meter.trim()!==''&&Number.isFinite(Number(meter))&&Number(meter)>=0
  const finalPurpose=[purpose,detail.trim()].filter(Boolean).join(' · ')
  const ready=!!sel&&['KM','HM'].includes(mt)&&!!state&&!state.blocked&&!checking&&meterOk&&!!station&&Number(liters)>0&&finalPurpose.length>=3
@@ -109,8 +124,9 @@ export function GoSheet({data,onClose,onDone}:{data:DataMap;onClose:()=>void;onD
    </section>}
    <section className="d-card">
     <h4><MapPin size={16}/>Isi di</h4>
-    <div className="d-chips">{sites.map(s=><button type="button" key={String(s.id)} className={site===String(s.id)?'on':''} onClick={()=>pickSite(String(s.id))}>{textValue(s,'name')}</button>)}</div>
-    {site&&stations.length>1&&<div className="d-chips sub">{stations.map(s=><button type="button" key={String(s.id)} className={station===String(s.id)?'on':''} onClick={()=>setStation(String(s.id))}>{textValue(s,'name')}</button>)}</div>}
+    <div className="d-chips">{sites.map(s=><button type="button" key={s.id} className={(site===s.id?'on':'')+(s.ready?'':' off')} aria-disabled={!s.ready} onClick={()=>s.ready?pickSite(s.id):setErr('Lokasi '+s.name+' belum bisa dipakai: '+(all.find(o=>o.site_id===s.id&&o.reason)?.reason||'alur persetujuan belum lengkap')+'. Hubungi admin.')}>{s.name}</button>)}</div>
+    {noneReady&&<div className="d-warn"><AlertCircle size={16}/>Belum ada lokasi yang siap menerima pengajuan. Admin perlu melengkapi Atasan Site, Admin Logistik Site, dan Kepala Logistik.</div>}
+    {site&&stations.length>1&&<div className="d-chips sub">{stations.map(s=><button type="button" key={s.id} className={(station===s.id?'on':'')+(s.ready?'':' off')} aria-disabled={!s.ready} onClick={()=>s.ready?setStation(s.id):setErr(s.name+': '+(s.reason||'belum siap')+'. Hubungi admin.')}>{s.name}</button>)}</div>}
    </section>
    <section className="d-card">
     <h4><Droplets size={16}/>Jumlah solar</h4>
