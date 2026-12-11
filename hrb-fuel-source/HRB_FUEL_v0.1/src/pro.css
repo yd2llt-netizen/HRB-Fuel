@@ -220,7 +220,7 @@ html[data-theme=dark]{color-scheme:dark;background:#0b1220}
 .d-big input,.d-sheet input[type=number]{-moz-appearance:textfield;appearance:textfield;box-shadow:none!important;border:0!important;background:none!important;padding:0!important;min-height:0!important}
 .d-big input{font-size:28px!important}
 
-/* ===== pager isi di pom / isi tangki ===== */
+/* ===== pager isi di SPBU / isi tangki ===== */
 .pg{display:flex;flex-direction:column;gap:10px}
 .pg-tabs{display:flex;gap:6px;margin:12px 14px 0;background:var(--f-chip);border-radius:14px;padding:4px}
 .pg-tabs button{flex:1;border:0;background:none;color:var(--f-mut);font-weight:650;font-size:13px;min-height:38px;border-radius:11px}
@@ -229,9 +229,6 @@ html[data-theme=dark]{color-scheme:dark;background:#0b1220}
 .pg-track{display:flex;transition:transform .3s cubic-bezier(.22,.8,.3,1);will-change:transform}
 .pg-page{flex:0 0 100%;min-width:0}
 .pg-page.off{height:0;overflow:hidden;visibility:hidden}
-.pg-dots{display:flex;justify-content:center;gap:7px;padding:2px 0 6px}
-.pg-dots i{width:7px;height:7px;border-radius:50%;background:var(--f-line)}
-.pg-dots i.on{width:20px;border-radius:9px;background:var(--f-or)}
 .d-mbtn{border:0;background:none;text-align:left;padding:0;color:inherit}
 .d-photo label{display:grid;place-items:center;min-height:140px;border:1.5px dashed var(--f-line);border-radius:16px;background:var(--f-bg);color:var(--f-mut);overflow:hidden;cursor:pointer}
 .d-photo label.has{border-style:solid;min-height:0}
@@ -246,7 +243,7 @@ html[data-theme=dark]{color-scheme:dark;background:#0b1220}
 .d-gps{display:flex;align-items:center;justify-content:space-between;gap:8px;border:1.5px solid var(--f-line);border-radius:14px;padding:10px 12px;font-size:13px;color:var(--f-mut)}
 .d-gps.ok{color:var(--f-ok)}.d-gps button{border:0;background:none;color:var(--f-or);font-weight:650;display:flex;align-items:center;gap:4px}
 
-/* ===== mode: pom (biru) vs tangki (hijau), terang & gelap ===== */
+/* ===== mode: SPBU (biru) vs tangki (hijau), terang & gelap ===== */
 html[data-fmode=tank] .fl2,html[data-fmode=tank] .d-sheet{--f-or:#2f8a6b;--f-or2:#4aa585;--f-navy:#17382f;--f-navy2:#215244;--f-bg:#f2f7f4;--f-line:#dbe8e1;--f-chip:#e9f3ee;--f-ink:#23342d;--f-mut:#6a7f76}
 html[data-theme=dark] .fl2,html[data-theme=dark] .d-sheet{--f-bg:#0b121e;--f-card:#131c2b;--f-line:#223049;--f-chip:#1a2538;--f-ink:#e6ecf6;--f-mut:#93a0b5;--f-or:#4f80c4;--f-or2:#6a98d6;--f-navy:#111d31;--f-navy2:#192a47;--f-sh:0 8px 22px -16px #000}
 html[data-theme=dark][data-fmode=tank] .fl2,html[data-theme=dark][data-fmode=tank] .d-sheet{--f-bg:#0a130f;--f-card:#111e18;--f-line:#1f372c;--f-chip:#182a22;--f-ink:#e2eee8;--f-mut:#8da79b;--f-or:#3f9d7c;--f-or2:#58b595;--f-navy:#0f241d;--f-navy2:#163628}
@@ -345,15 +342,10 @@ html[data-theme=dark] .fl2-bar{background:#0f3328;color:#6fe0b6}html[data-theme=
 .fl2-plus-c{width:62px;height:62px;border-radius:50%;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,var(--f-or),var(--f-or2));box-shadow:0 12px 22px -8px color-mix(in srgb,var(--f-or) 80%,transparent),0 0 0 6px var(--f-card);transition:transform .15s}
 .fl2-plus:active .fl2-plus-c{transform:scale(.92)}
 .fl2-plus b{font-size:10.5px;font-weight:700;color:var(--f-or);letter-spacing:.06em;margin-top:4px}
-.pg-dots{position:absolute;left:50%;bottom:calc(4px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);display:flex;gap:6px;pointer-events:none}
-.pg-dots[data-hidden=true]{visibility:hidden}
-.pg-dots i{width:6px;height:6px;border-radius:50%;background:color-mix(in srgb,var(--f-mut) 40%,transparent)}
-.pg-dots i.on{background:var(--f-or)}
 .pg-page{padding:0}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 .d-search input{border:0!important;background:none!important;box-shadow:none!important;min-height:0!important;padding:0!important;outline:none}
 .fl2-nav{padding-bottom:calc(18px + env(safe-area-inset-bottom,0px))}
-.pg-dots{bottom:calc(5px + env(safe-area-inset-bottom,0px))}
 .fast-mark{display:block;width:100%;height:100%;border-radius:24%;pointer-events:none}
 .fl2-logo .fast-mark{box-shadow:0 0 0 2px #ffffff40}
 .ff-logo-big .fast-mark{box-shadow:0 0 0 4px #ffffff22,0 18px 40px -14px #000a}
@@ -403,3 +395,12 @@ html[data-theme=dark] .fl2-bar{background:#0f3328;color:#6fe0b6}html[data-theme=
 .ff-solo .ff-go-wave{border-color:#ffc861}
 .ff-solo .ff-go-text{text-shadow:0 4px 12px #8a3a0a88;font-weight:800}
 @keyframes ffPress{0%{transform:scale(.94)}55%{transform:scale(1.08)}100%{transform:scale(1.04)}}
+
+/* v0.16 tombol pilih jenis pengisian (pengganti geser) */
+.pg-switch{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:12px 14px 0;padding:4px;border-radius:16px;background:var(--f-chip);border:1px solid var(--f-line)}
+.pg-switch button{display:flex;align-items:center;justify-content:center;gap:7px;min-height:46px;border:0;border-radius:12px;background:none;color:var(--f-mut);font:inherit;font-size:14px;font-weight:700;transition:background-color .2s,color .2s,box-shadow .2s}
+.pg-switch button.on{background:var(--f-or);color:#fff;box-shadow:0 8px 16px -10px var(--f-or)}
+.pg-switch button:active{transform:scale(.98)}
+
+/* v0.16.1 layar depan: logo aplikasi dihapus, logo perusahaan turun (tanpa fitur ketuk tersembunyi) */
+.ff-solo .ff-brand{pointer-events:none;margin:clamp(28px,9vh,84px) 0 0}

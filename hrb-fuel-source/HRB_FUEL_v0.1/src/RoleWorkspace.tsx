@@ -1,4 +1,4 @@
-import { ArrowRight, BookUser, ClipboardCheck, ClipboardList, Database, Fuel, Gauge, House, MapPin, ShieldCheck, Truck, Users, Warehouse } from 'lucide-react'
+import { ArrowRight, BookUser, ClipboardCheck, ClipboardList, Database, Fuel, Gauge, House, MapPin, Ticket, Truck, Users, Warehouse } from 'lucide-react'
 import { roleLabels } from './lib'
 
 /**
@@ -12,7 +12,7 @@ export const workspaceOrder=[
 
 export const workspacePaths:Record<string,readonly string[]>={
  APP_ADMIN:[
-  'overview','accounts','approval-map','fuel-requests','fuel-attendant',
+  'overview','accounts','voucher-format','fuel-requests','fuel-attendant',
   'tank-monitor','fuel-inventory','sites','departments','site_departments',
   'tank-station','units','nota-admin','guide'
  ],
@@ -28,7 +28,7 @@ export const workspacePaths:Record<string,readonly string[]>={
 }
 
 export const homeShortcuts:Record<string,readonly string[]>={
- APP_ADMIN:['tank-monitor','accounts','approval-map','nota-admin'],
+ APP_ADMIN:['tank-monitor','accounts','voucher-format','nota-admin'],
  HEAD_LOGISTICS:['fuel-requests','tank-monitor','fuel-inventory','fuel-opening'],
  SITE_LOGISTICS_ADMIN:['fuel-requests','fuel-attendant','tank-monitor','my-signature'],
  DEPARTMENT_APPROVER:['fuel-requests','my-signature'],
@@ -50,8 +50,8 @@ export const mobileShortcutOrder:Record<string,readonly string[]>={
 export const shortcutMeta={
  'tank-monitor':{label:'Monitoring Tangki',detail:'',icon:Gauge},
  'nota-admin':{label:'Peta BBM',detail:'',icon:MapPin},
- 'accounts':{label:'Manajemen Akun',detail:'Kelola karyawan, akses dan role yang diizinkan.',icon:Users},
- 'approval-map':{label:'Pemetaan Atasan Site',detail:'Tentukan pejabat persetujuan berdasarkan site pengisian.',icon:ShieldCheck},
+ 'accounts':{label:'Manajemen Akun',detail:'Atur tim per stasiun/tangki: atasan, admin, petugas dan driver.',icon:Users},
+ 'voucher-format':{label:'Penomoran Voucher',detail:'Atur format dan urutan nomor voucher BBM per site.',icon:Ticket},
  'fuel-requests':{label:'Pengajuan & Persetujuan',detail:'Lihat pengajuan dan tindak lanjut sesuai kewenangan Anda.',icon:ClipboardList},
  'fuel-attendant':{label:'Antrean Pengisian',detail:'Scan QR unit, verifikasi voucher dan realisasi BBM.',icon:Fuel},
  'fuel-inventory':{label:'Monitoring Stok Solar',detail:'Periksa saldo tangki, mutasi masuk/keluar, dan opname.',icon:Database},

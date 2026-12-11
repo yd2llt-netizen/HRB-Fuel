@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { AlertCircle, Check, Pencil, Plus, Power, RefreshCw, Search, Trash2, X } from 'lucide-react'
 import { supabase, roleLabels, textValue, type DataMap } from './lib'
+import { TeamAdmin } from './TeamAdmin'
 
 type Acc={
  id:string;email:string;created_at:string
@@ -29,6 +30,7 @@ export function AccountsAdmin({data,currentId}:{data:DataMap;currentId:string}){
  const [busy,setBusy]=useState(false),[work,setWork]=useState('')
  const [err,setErr]=useState(''),[ok,setOk]=useState(''),[q,setQ]=useState('')
  const [edit,setEdit]=useState<{id:string|null;form:Form}|null>(null)
+ const [tab,setTab]=useState<'team'|'all'>('team'),[rk,setRk]=useState(0)
  const sites=data.sites.filter(s=>s.is_active!==false),depts=data.departments.filter(d=>d.is_active!==false)
  const siteName=(id:string|null)=>id?textValue(data.sites.find(s=>s.id===id)||{},'name'):''
 
@@ -51,6 +53,7 @@ export function AccountsAdmin({data,currentId}:{data:DataMap;currentId:string}){
   return rows.filter(r=>!s||[r.email,r.profile?.full_name,r.profile?.employee_code,...r.roles.map(x=>roleLabels[x.role_code])].join(' ').toLowerCase().includes(s))
  },[rows,q])
 
+ function openCreate(){setErr('');setOk('');setEdit({id:null,form:empty})}
  function openEdit(r:Acc){
   setErr('');setOk('')
   setEdit({id:r.id,form:{email:r.email,full_name:r.profile?.full_name||'',employee_code:r.profile?.employee_code||'',
@@ -83,7 +86,7 @@ export function AccountsAdmin({data,currentId}:{data:DataMap;currentId:string}){
      throw s.error
     }
    }
-   setOk(edit.id?'Akun diperbarui.':'Undangan dikirim ke '+f.email.trim()+'.');setEdit(null);await load()
+   setOk(edit.id?'Akun diperbarui.':'Undangan dikirim ke '+f.email.trim()+'.');setEdit(null);setRk(k=>k+1);await load()
   }catch(e){setErr(errText(e))}
   finally{setWork('')}
  }
@@ -97,7 +100,7 @@ export function AccountsAdmin({data,currentId}:{data:DataMap;currentId:string}){
    if(x.error)throw new Error(await fnError(x.error))
    const d=x.data as {error?:string}
    if(d.error)throw new Error(d.error)
-   setOk(next?'Akun diaktifkan.':'Akun dinonaktifkan.');await load()
+   setOk(next?'Akun diaktifkan.':'Akun dinonaktifkan.');setRk(k=>k+1);await load()
   }catch(e){setErr(errText(e))}finally{setWork('')}
  }
  async function remove(r:Acc){
@@ -111,17 +114,22 @@ export function AccountsAdmin({data,currentId}:{data:DataMap;currentId:string}){
    if(x.error)throw new Error(await fnError(x.error))
    const d=x.data as {success?:boolean;error?:string;message?:string}
    if(d.error||!d.success)throw new Error(d.error||'Gagal menghapus')
-   setOk('Akun dihapus permanen.');await load()
+   setOk('Akun dihapus permanen.');setRk(k=>k+1);await load()
   }catch(e){setErr(errText(e)+' Jika akun punya riwayat transaksi, nonaktifkan saja.')}
   finally{setWork('')}
  }
 
  return <div className="page-content ac">
-  <div className="page-title"><div><h1>Akun</h1></div>
-   <button className="btn primary" onClick={()=>{setErr('');setOk('');setEdit({id:null,form:empty})}}><Plus size={17}/><span>Tambah</span></button></div>
+  <div className="page-title"><div><h1>Manajemen Akun</h1><p>Atur tim per stasiun/tangki, atau kelola semua akun.</p></div>
+   {tab==='all'&&<button className="btn primary" onClick={openCreate}><Plus size={17}/><span>Tambah</span></button>}</div>
+  <div className="ac-tabs" role="tablist" aria-label="Tampilan akun">
+   <button type="button" role="tab" aria-selected={tab==='team'} className={tab==='team'?'on':''} onClick={()=>setTab('team')}>Per Stasiun</button>
+   <button type="button" role="tab" aria-selected={tab==='all'} className={tab==='all'?'on':''} onClick={()=>setTab('all')}>Semua Akun</button>
+  </div>
   {err&&<div className="error"><AlertCircle size={16}/>{err}</div>}
   {ok&&<div className="notice-banner" role="status"><Check size={16}/>{ok}</div>}
-  <div className="panel">
+  {tab==='team'&&<TeamAdmin reloadKey={rk} onCreate={openCreate}/>}
+  {tab==='all'&&<div className="panel">
    <div className="master-toolbar"><div className="search-field"><Search size={17}/><input value={q} onChange={e=>setQ(e.target.value)} placeholder="Cari nama, email, peran"/></div>
     <button className="btn outline" onClick={()=>void load()} disabled={busy} aria-label="Muat ulang"><RefreshCw size={16} className={busy?'spin':''}/></button></div>
    <ul className="ac-list">{list.map(r=>{
@@ -143,7 +151,7 @@ export function AccountsAdmin({data,currentId}:{data:DataMap;currentId:string}){
     <button className="btn outline" disabled={page===1||busy} onClick={()=>setPage(p=>p-1)}>Sebelumnya</button>
     <span className="results-count">Hal. {page}</span>
     <button className="btn outline" disabled={!more||busy} onClick={()=>setPage(p=>p+1)}>Berikutnya</button></div>
-  </div>
+  </div>}
 
   {edit&&<div className="modal-backdrop"><form className="modal" role="dialog" aria-modal="true" aria-label={edit.id?'Edit akun':'Tambah akun'} onSubmit={e=>void save(e)}>
    <div className="modal-header"><h2>{edit.id?'Edit akun':'Tambah akun'}</h2><button type="button" className="icon-button" onClick={()=>!work&&setEdit(null)} aria-label="Tutup"><X size={18}/></button></div>

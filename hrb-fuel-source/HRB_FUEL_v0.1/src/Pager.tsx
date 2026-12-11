@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { Fuel, Route } from 'lucide-react'
 
 /**
  * Mode kerja driver: 'trip' (perjalanan & nota BBM, halaman 1) atau 'tank' (pengisian tangki site, halaman 2).
@@ -16,7 +17,7 @@ export function setFmode(m:FMode){
 }
 export function useFmode(){return useSyncExternalStore(cb=>{subs.add(cb);return()=>{subs.delete(cb)}},getFmode)}
 
-/** Dua halaman yang bertukar mengikuti mode (digeser lewat toolbar bawah, bukan lewat isi halaman). */
+/** Dua halaman yang bertukar mengikuti mode (dipilih lewat tombol ModeSwitch di bawah header). */
 export function Pager({pages}:{pages:ReactNode[]}){
  const m=useFmode(),idx=m==='tank'?1:0
  const [moving,setMoving]=useState(false),first=useRef(true)
@@ -30,8 +31,11 @@ export function Pager({pages}:{pages:ReactNode[]}){
  </div></div>
 }
 
-/** Dua titik penanda halaman (tidak bisa diketuk, hanya indikator geser). */
-export function ModeDots(){
+/** Dua tombol jelas untuk pindah jenis pengisian: di SPBU (perjalanan & nota) atau di tangki site (pengajuan). */
+export function ModeSwitch(){
  const m=useFmode()
- return <div className="pg-dots" aria-hidden="true"><i className={m==='trip'?'on':''}/><i className={m==='tank'?'on':''}/></div>
+ return <div className="pg-switch" role="tablist" aria-label="Jenis pengisian BBM">
+  <button type="button" role="tab" aria-selected={m==='trip'} className={m==='trip'?'on':''} onClick={()=>setFmode('trip')}><Route size={17}/><span>Isi di SPBU</span></button>
+  <button type="button" role="tab" aria-selected={m==='tank'} className={m==='tank'?'on':''} onClick={()=>setFmode('tank')}><Fuel size={17}/><span>Isi di Tangki</span></button>
+ </div>
 }

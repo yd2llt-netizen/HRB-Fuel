@@ -10,12 +10,12 @@ const DRIVER:GuideSection[]=[
   'Di Beranda tekan GO. Pilih kendaraan, isi KM/HM awal, foto meter, lalu isi tujuan.',
   'Selama perjalanan berjalan, bilah di atas menunjukkan perjalanan aktif. Tekan "Selesai perjalanan" saat tiba, isi KM/HM akhir dan foto meter.',
   'Izinkan notifikasi supaya aplikasi mengingatkan bila perjalanan belum diakhiri.']},
- {title:'Isi BBM di POM / SPBU',steps:[
+ {title:'Isi BBM di SPBU',steps:[
   'Saat perjalanan aktif, tombol tengah berubah menjadi "Isi BBM".',
   'Foto nota, isi liter dan harga. Lokasi dicatat otomatis dari GPS.',
   'Semua nota tersimpan di tab Nota dan terhubung ke perjalanannya.']},
  {title:'Ajukan isi dari tangki site',steps:[
-  'Geser toolbar bawah ke kiri (atau ke kanan untuk kembali). Tombol tengah berubah menjadi "Ajukan".',
+  'Ketuk tombol "Isi di Tangki" di bawah header. Tombol tengah berubah menjadi "Ajukan". Ketuk "Isi di SPBU" untuk kembali.',
   'Pilih kendaraan, isi KM/HM awal, pilih lokasi pengisian, jumlah liter, dan keperluan.',
   'Lokasi yang tampil abu-abu belum bisa dipakai. Alasannya tertulis di bawah nama lokasi; hubungi admin untuk melengkapinya.',
   FLOW]},
@@ -80,9 +80,13 @@ const APP_ADMIN:GuideSection[]=[
   'Panel Pengajuan di Beranda ada paling atas: jumlah per tahap dan pengajuan terbaru. Ketuk untuk membuka detailnya.',
   FLOW]},
  {title:'Akun & akses',steps:[
-  'Manajemen Akun: tambah karyawan, atur peran, aktif / nonaktif.',
-  'Pemetaan Atasan Site: tentukan Atasan/Kepala Site untuk tiap lokasi pengisian.',
+  'Manajemen Akun → Per Stasiun: satu kartu untuk tiap stasiun/tangki. Di sana Anda menetapkan Atasan Site, Admin Logistik, Petugas Pengisian dan Driver, serta Kepala Logistik (global). Tanda Siap/Belum lengkap menunjukkan apa yang masih kurang.',
+  'Manajemen Akun → Semua Akun: tambah karyawan baru, ubah nama/peran, aktif / nonaktif.',
   'Supaya driver bisa mengajukan di suatu lokasi, lokasi itu perlu: Atasan Site aktif, Admin Logistik Site aktif, dan satu Kepala Logistik aktif.']},
+ {title:'Voucher BBM',steps:[
+  'Setelah disetujui final, pengajuan menjadi Voucher BBM dengan nomor otomatis yang berurutan per site.',
+  'Penomoran Voucher: atur format (mis. {SEQ:6}), reset urutan, kode barang, dan "Loncat ke nomor" agar melanjutkan buku voucher kertas.',
+  'Tombol Voucher pada pengajuan yang sudah disetujui membuka tampilan voucher dan mencetak 3 lembar (putih, hijau, merah).']},
  {title:'Data master',steps:[
   'Site, Departemen, Relasi Site & Dept, Tangki & Stasiun BBM, dan Kendaraan & Mesin.',
   'Unit wajib memiliki jenis meter (KM atau HM) agar bisa diajukan.']},
