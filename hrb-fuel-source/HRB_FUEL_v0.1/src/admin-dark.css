@@ -1,0 +1,444 @@
+/* HRB FAST · tema gelap shell admin (dihasilkan scripts/gen-admin-dark.mjs; dirapikan manual di admin-dark.extra.css).
+ * Menggantikan filter invert pada <html>. Hanya berlaku saat html[data-theme=dark][data-shell=classic]. */
+/* styles.css */
+html[data-theme=dark][data-shell=classic]{color:#c9e4e5;background:#101621}
+html[data-theme=dark][data-shell=classic] .brand-title span{color:#84ebd8}
+html[data-theme=dark][data-shell=classic] .brand-subtitle{color:#8799b5}
+html[data-theme=dark][data-shell=classic] .brand-light .brand-subtitle{color:#8eafa9}
+html[data-theme=dark][data-shell=classic] .brand-light .brand-icon{background:#0e1c16;color:#b1f2f1}
+html[data-theme=dark][data-shell=classic] .eyebrow{color:#90ede1}
+html[data-theme=dark][data-shell=classic] .setup-screen,html[data-theme=dark][data-shell=classic] .boot{background:radial-gradient(circle at 85% 10%,#172d24,transparent 48%),#0f151f}
+html[data-theme=dark][data-shell=classic] .setup-card{background:#151e2d;border:1px solid #2c4040}
+html[data-theme=dark][data-shell=classic] .setup-card p{color:#93a3bd}
+html[data-theme=dark][data-shell=classic] .setup-divider{background:#141d2b}
+html[data-theme=dark][data-shell=classic] .setup-icon{background:#10241d;color:#9defe7}
+html[data-theme=dark][data-shell=classic] .boot p{color:#8a9bb7}
+html[data-theme=dark][data-shell=classic] .boot-spinner{border:3px solid #2b4d44}
+html[data-theme=dark][data-shell=classic] .login-layout{background:#151e2d}
+html[data-theme=dark][data-shell=classic] .login-lock{background:#12221d;color:#96ece3}
+html[data-theme=dark][data-shell=classic] .login-card>p{color:#8a9bb7}
+html[data-theme=dark][data-shell=classic] .login-form label{color:#b7d4d4}
+html[data-theme=dark][data-shell=classic] .login-form input,html[data-theme=dark][data-shell=classic] .form-field input:not([type=checkbox]),html[data-theme=dark][data-shell=classic] .form-field select,html[data-theme=dark][data-shell=classic] .master-toolbar select{border:1px solid #334a48;background:#151e2d;color:#c4e7e7}
+html[data-theme=dark][data-shell=classic] .btn.outline{border:1px solid #344945;background:#151e2d;color:#b4dad9}
+html[data-theme=dark][data-shell=classic] .secure-note{color:#8799b5}
+html[data-theme=dark][data-shell=classic] .error{border:1px solid #52362c;color:#d99080;background:#1d110d}
+html[data-theme=dark][data-shell=classic] .sidebar-workspace>svg{color:#8799b5}
+html[data-theme=dark][data-shell=classic] .nav-heading{color:#8799b5}
+html[data-theme=dark][data-shell=classic] .sidebar-help small{color:#8799b5}
+html[data-theme=dark][data-shell=classic] .sidebar-version{color:#8d9eb9}
+html[data-theme=dark][data-shell=classic] .main-layout{background:#101723}
+html[data-theme=dark][data-shell=classic] .topbar{border-bottom:1px solid #2f403b;background:#151e2d}
+html[data-theme=dark][data-shell=classic] .topbar-left{color:#8799b5}
+html[data-theme=dark][data-shell=classic] .topbar-left strong{color:#bbd4d3}
+html[data-theme=dark][data-shell=classic] .icon-button{color:#8c9db9}
+html[data-theme=dark][data-shell=classic] .icon-button:hover{background:#101e19}
+html[data-theme=dark][data-shell=classic] .user-avatar{background:#153029;color:#95eee5}
+html[data-theme=dark][data-shell=classic] .topbar-divider{background:#162030}
+html[data-theme=dark][data-shell=classic] .user-desc small{color:#8799b5}
+html[data-theme=dark][data-shell=classic] .page-title h1{color:#c6e5e5}
+html[data-theme=dark][data-shell=classic] .page-title p{color:#889ab6}
+html[data-theme=dark][data-shell=classic] .stage-label{background:#10221a;color:#97d9cb;border:1px solid #2b4f40}
+html[data-theme=dark][data-shell=classic] .metric,html[data-theme=dark][data-shell=classic] .panel{background:#151e2d;border:1px solid #2d413c}
+html[data-theme=dark][data-shell=classic] .metric-icon.teal{background:#122821;color:#83e8d6}
+html[data-theme=dark][data-shell=classic] .metric-icon.blue{background:#0e141e;color:#6e9ad0}
+html[data-theme=dark][data-shell=classic] .metric-icon.violet{background:#110d1d;color:#9f7ebe}
+html[data-theme=dark][data-shell=classic] .metric-icon.amber{background:#261e11;color:#d4aa6c}
+html[data-theme=dark][data-shell=classic] .metric-value{color:#c1e1e1}
+html[data-theme=dark][data-shell=classic] .metric-value span{color:#8799b5}
+html[data-theme=dark][data-shell=classic] .metric-label{color:#8799b5}
+html[data-theme=dark][data-shell=classic] .panel-head h3{color:#bddede}
+html[data-theme=dark][data-shell=classic] .panel-head p{color:#8799b5}
+html[data-theme=dark][data-shell=classic] .dist-label{color:#9cabc2}
+html[data-theme=dark][data-shell=classic] .dist-label b{color:#b5d4d1}
+html[data-theme=dark][data-shell=classic] .track{background:#141e1a}
+html[data-theme=dark][data-shell=classic] .coverage-list span{color:#a2bcb9}
+html[data-theme=dark][data-shell=classic] .coverage-list svg{color:#7bdcc8}
+html[data-theme=dark][data-shell=classic] .coverage-list strong{color:#b3d8d4}
+html[data-theme=dark][data-shell=classic] .inline-action{background:#0f221c;color:#9defe4}
+html[data-theme=dark][data-shell=classic] .inline-action:hover{background:#152f25}
+html[data-theme=dark][data-shell=classic] .role-pills span{background:#0f201a;color:#99e1d7}
+html[data-theme=dark][data-shell=classic] .subcopy{color:#8799b5}
+html[data-theme=dark][data-shell=classic] .next-list span{color:#a2bbb9}
+html[data-theme=dark][data-shell=classic] .next-list svg{color:#8799b5}
+html[data-theme=dark][data-shell=classic] .note-strip{background:#111b16;color:#8799b5}
+html[data-theme=dark][data-shell=classic] .footer{border-top:1px solid #2e413a}
+html[data-theme=dark][data-shell=classic] .master-toolbar{border-bottom:1px solid #2b3e39}
+html[data-theme=dark][data-shell=classic] .search-field{border:1px solid #2e4941;color:#8799b5}
+html[data-theme=dark][data-shell=classic] .search-field input{color:#bfdcdb}
+html[data-theme=dark][data-shell=classic] .data-table th{color:#8799b5;background:#16201b;border-bottom:1px solid #2b3e39}
+html[data-theme=dark][data-shell=classic] .data-table td{border-bottom:1px solid #2a3a33;color:#a1afc5}
+html[data-theme=dark][data-shell=classic] .data-table tbody tr:hover{background:#122518}
+html[data-theme=dark][data-shell=classic] .data-table .primary-cell{color:#b0dcd8}
+html[data-theme=dark][data-shell=classic] .state-tag.on{color:#96eed7;background:#112619}
+html[data-theme=dark][data-shell=classic] .state-tag.off{color:#8799b5;background:#1e1714}
+html[data-theme=dark][data-shell=classic] .small-action{background:#0e1f17;color:#98e3d5}
+html[data-theme=dark][data-shell=classic] .small-action:hover{background:#163026}
+html[data-theme=dark][data-shell=classic] .empty strong{color:#96a5be}
+html[data-theme=dark][data-shell=classic] .info-note{background:#0e1f17;border:1px solid #2a4e3e;color:#9cd5ca}
+html[data-theme=dark][data-shell=classic] .modal{background:#151e2d}
+html[data-theme=dark][data-shell=classic] .modal-header{border-bottom:1px solid #2b3e39}
+html[data-theme=dark][data-shell=classic] .modal-footer{border-top:1px solid #2c3d37}
+html[data-theme=dark][data-shell=classic] .form-field>span{color:#adcccb}
+html[data-theme=dark][data-shell=classic] .form-field>small{color:#8799b5}
+html[data-theme=dark][data-shell=classic] .form-field input:disabled,html[data-theme=dark][data-shell=classic] .form-field select:disabled{background:#0e141e}
+html[data-theme=dark][data-shell=classic] .required{color:#da7c62}
+html[data-theme=dark][data-shell=classic] .switch-row span{color:#94b1aa}
+html[data-theme=dark][data-shell=classic] .roadmap-card p{color:#8799b5}
+html[data-theme=dark][data-shell=classic] .roadmap-card>span{color:#89e8d8}
+html[data-theme=dark][data-shell=classic] .notice-banner{background:#12271c;color:#9ce2cd}
+html[data-theme=dark][data-shell=classic] .modal-footer{background:#151e2d}
+html[data-theme=dark][data-shell=classic] .tool-pagination{color:#8fa0ba}
+html[data-theme=dark][data-shell=classic] .preview-scroll{border:1px solid #2d413c}
+html[data-theme=dark][data-shell=classic] .import-summary{color:#b1d1ca}
+html[data-theme=dark][data-shell=classic] .qr-label{border:1px solid #2e493f;background:#151e2d;color:#c2e9e6}
+html[data-theme=dark][data-shell=classic] .approval-caption{color:#9cabc2}
+html[data-theme=dark][data-shell=classic] .signature-preview{background:#151e2d;color:#9cabc2}
+html[data-theme=dark][data-shell=classic] .approval-upload{color:#aaefe7;background:#111f1c}
+html[data-theme=dark][data-shell=classic] .approval-fields select{border:1px solid #36504d;background:#151e2d;color:#c1e7e3}
+html[data-theme=dark][data-shell=classic] .approval-table th,html[data-theme=dark][data-shell=classic] .approval-table td{border-bottom:1px solid #2d443d}
+html[data-theme=dark][data-shell=classic] .approval-table th{background:#111b18;color:#9cabc2}
+/* hrb-v06.css */
+html[data-theme=dark][data-shell=classic]{--v06-ink:#caeeee;--v06-muted:#899bb7;--v06-line:#2d443f}
+html[data-theme=dark][data-shell=classic] body{background:#101b19}
+html[data-theme=dark][data-shell=classic] .app-shell{background:#101b19}
+html[data-theme=dark][data-shell=classic] .nav-heading{color:#85b7af}
+html[data-theme=dark][data-shell=classic] .main-layout{background:#101b19}
+html[data-theme=dark][data-shell=classic] .topbar{background:#151e2de6}
+html[data-theme=dark][data-shell=classic] .topbar-left strong{color:#c3e7e7}
+html[data-theme=dark][data-shell=classic] .user-avatar{background:linear-gradient(140deg,#152f27,#214a3d);color:#abf1eb}
+html[data-theme=dark][data-shell=classic] .page-title p{color:#9eacc3}
+html[data-theme=dark][data-shell=classic] .eyebrow{color:#9aefe4}
+html[data-theme=dark][data-shell=classic] .btn.outline{background:#151e2d;border:1px solid #2f4a41;color:#afddd8}
+html[data-theme=dark][data-shell=classic] .panel,html[data-theme=dark][data-shell=classic] .metric{border:1px solid #2d443fe6}
+html[data-theme=dark][data-shell=classic] .master-panel{background:#151e2d}
+html[data-theme=dark][data-shell=classic] .search-field{border:1px solid #2e4941;background:#142727}
+html[data-theme=dark][data-shell=classic] .master-toolbar select{background:#151e2d}
+html[data-theme=dark][data-shell=classic] .data-table th{background:#11221e;color:#a5bfba}
+html[data-theme=dark][data-shell=classic] .data-table td{border-color:#253d36}
+html[data-theme=dark][data-shell=classic] .data-table tbody tr:hover{background:#10231f}
+html[data-theme=dark][data-shell=classic] .data-table .primary-cell{color:#a5f0e7}
+html[data-theme=dark][data-shell=classic] .state-tag.on{background:#11251c;color:#91edcd}
+html[data-theme=dark][data-shell=classic] .state-tag.off{background:#231b10;color:#e9b376}
+html[data-theme=dark][data-shell=classic] .small-action{border:1px solid #2c4a3f;background:#151e2d}
+html[data-theme=dark][data-shell=classic] .small-action:hover{background:#0f221a}
+html[data-theme=dark][data-shell=classic] .info-note{background:linear-gradient(90deg,#0f211c,#0e201d);border:1px solid #2b4f45}
+html[data-theme=dark][data-shell=classic] .modal{border:1px solid #2a413a}
+html[data-theme=dark][data-shell=classic] .v06-unit-hero{background:linear-gradient(90deg,#0f221d 0%,#0e1f1af5 38%,rgba(237,248,245,.18) 76%),url('/hrb-v06-hero.svg') right center/auto 100% no-repeat,linear-gradient(120deg,#0f221d,#101b19)}
+html[data-theme=dark][data-shell=classic] .v06-unit-stat{background:#151e2d;border:1px solid #2a4339}
+html[data-theme=dark][data-shell=classic] .v06-unit-stat .v06-unit-stat-icon{background:#10251e;color:#9aefe4}
+html[data-theme=dark][data-shell=classic] .v06-unit-stat:nth-child(2) .v06-unit-stat-icon{background:#10251b;color:#8ceccb}
+html[data-theme=dark][data-shell=classic] .v06-unit-stat:nth-child(3){background:linear-gradient(135deg,#151e2d,#1f180e)}
+html[data-theme=dark][data-shell=classic] .v06-unit-stat:nth-child(3) .v06-unit-stat-icon{background:#20190e;color:#e7af6a}
+html[data-theme=dark][data-shell=classic] .v06-unit-stat:nth-child(4){background:linear-gradient(135deg,#151e2d,#111325)}
+html[data-theme=dark][data-shell=classic] .v06-unit-stat:nth-child(4) .v06-unit-stat-icon{background:#0e101f;color:#6464d8}
+html[data-theme=dark][data-shell=classic] .v06-unit-stat .v06-stat-title{color:#9dacc3}
+html[data-theme=dark][data-shell=classic] .v06-unit-stat strong{color:#caeeee}
+html[data-theme=dark][data-shell=classic] .v06-type-chip{border:1px solid #2e4941;background:#151e2d;color:#abc7c4}
+html[data-theme=dark][data-shell=classic] .v06-unit-modal .form-field>span{color:#badbd7}
+html[data-theme=dark][data-shell=classic] .v06-unit-steps>div{color:#899bb7}
+html[data-theme=dark][data-shell=classic] .v06-unit-steps>div:not(:last-child):after{background:#1a2923}
+html[data-theme=dark][data-shell=classic] .v06-unit-steps i{background:#141e1a;color:#8899b6}
+html[data-theme=dark][data-shell=classic] .v06-unit-steps>div.active{color:#c1ece6}
+html[data-theme=dark][data-shell=classic] .v06-unit-step-heading{color:#c3e8e4}
+html[data-theme=dark][data-shell=classic] .v06-unit-review{border:1px solid #2d443f}
+html[data-theme=dark][data-shell=classic] .v06-unit-review>div{border-bottom:1px solid #283b35}
+html[data-theme=dark][data-shell=classic] .v06-unit-review span{color:#899bb7}
+@media (max-width:760px){html[data-theme=dark][data-shell=classic] .topbar-actions .user-avatar{background:#11261d}html[data-theme=dark][data-shell=classic] .v06-unit-hero{background:linear-gradient(90deg,#101b19 0%,#101b19f2 45%,rgba(243,248,247,.28) 93%),url('/hrb-v06-hero.svg') right bottom/auto 95% no-repeat,#101b19}html[data-theme=dark][data-shell=classic] .v06-unit-master-panel .search-field{background:#151e2d}html[data-theme=dark][data-shell=classic] .v06-mobile-unit-card{background:#151e2d;border:1px solid #2a453b}html[data-theme=dark][data-shell=classic] .v06-mobile-unit-type{background:#11251d;color:#9aefdf}html[data-theme=dark][data-shell=classic] .v06-mobile-unit-type.heavy{background:#0e1620;color:#689ce2}html[data-theme=dark][data-shell=classic] .v06-mobile-unit-type.genset{background:#21190f;color:#eab87b}html[data-theme=dark][data-shell=classic] .v06-mobile-unit-type.other{background:#0e101f;color:#6b6bd1}html[data-theme=dark][data-shell=classic] .v06-mobile-unit-plate{color:#8799b6}html[data-theme=dark][data-shell=classic] .v06-mobile-unit-meta{color:#a8c3be}html[data-theme=dark][data-shell=classic] .v06-mobile-bottom-nav{background:#151e2df2;border:1px solid #1b2432cc}html[data-theme=dark][data-shell=classic] .v06-mobile-bottom-nav button{color:#8c9db9}html[data-theme=dark][data-shell=classic] .v06-mobile-bottom-nav button.active{background:#10251e;color:#aaf1eb}html[data-theme=dark][data-shell=classic] .v06-unit-modal{background:#151e2d}html[data-theme=dark][data-shell=classic] .v06-unit-modal .v06-unit-steps{background:#151e2d}}
+html[data-theme=dark][data-shell=classic] .role-home-intro{border:1px solid #2e5649;background:linear-gradient(115deg,#10231b,#10241c);color:#a7f1e8}
+html[data-theme=dark][data-shell=classic] .role-home-intro span{color:#93cbc0}
+html[data-theme=dark][data-shell=classic] .role-home-intro p{color:#9fbeb7}
+html[data-theme=dark][data-shell=classic] .role-home-heading{color:#c0ebe7}
+html[data-theme=dark][data-shell=classic] .role-home-link{background:#151e2d;border:1px solid #2c453c}
+html[data-theme=dark][data-shell=classic] .role-home-link-icon{background:#10251d;color:#9aefe4}
+html[data-theme=dark][data-shell=classic] .role-home-link-copy strong{color:#bee4e0}
+html[data-theme=dark][data-shell=classic] .role-home-link-copy small{color:#8799b5}
+html[data-theme=dark][data-shell=classic] .role-home-arrow{color:#8fcabf}
+@media (max-width:760px){html[data-theme=dark][data-shell=classic] .v06-mobile-bottom-nav.role-mobile-nav .mobile-logout-action{color:#cb7b76}}
+/* fuellog-mobile.css */
+html[data-theme=dark][data-shell=classic]{--fl-bg:#10151e;--fl-card:#151e2d;--fl-soft:#0e131f;--fl-ink:#c3cde8;--fl-ink2:#afb8ce;--fl-mut:#8799b5;--fl-line:#262f46}
+html[data-theme=dark][data-shell=classic] .fl-tile-ic{background:#0e1320;color:#7096de}
+html[data-theme=dark][data-shell=classic] .fl-tile.nota .fl-tile-ic{background:#1e140d;color:#e89573}
+html[data-theme=dark][data-shell=classic] .fl-tip{background:#102420;color:#9cefe4}
+html[data-theme=dark][data-shell=classic] .fl-toast.ok{background:#12281e;color:#93edca}
+html[data-theme=dark][data-shell=classic] .fl-card-title i,html[data-theme=dark][data-shell=classic] .fl-field i{color:#dc606e}
+html[data-theme=dark][data-shell=classic] .fl-unit-ic{background:#0e1320;color:#7096de}
+html[data-theme=dark][data-shell=classic] .fl-unit-pick .search-field{background:#151e2d}
+html[data-theme=dark][data-shell=classic] .fl-unit-list button{background:#151e2d}
+html[data-theme=dark][data-shell=classic] .fl-unit-list button.on{background:#22160f}
+html[data-theme=dark][data-shell=classic] .fl-chips button{background:#151e2d}
+html[data-theme=dark][data-shell=classic] .fl-field input,html[data-theme=dark][data-shell=classic] .fl-field select{background:#151e2d}
+html[data-theme=dark][data-shell=classic] .fl-photo{border:2px dashed #2f3d57}
+html[data-theme=dark][data-shell=classic] .fl-gps.ok{background:#12281e;color:#93edca}
+html[data-theme=dark][data-shell=classic] .fl-gps.fail{background:#261f11;color:#ecc68d}
+html[data-theme=dark][data-shell=classic] .fl-gps.busy{color:#7096de}
+html[data-theme=dark][data-shell=classic] .fl-link{color:#9cefe4}
+html[data-theme=dark][data-shell=classic] .fl-row{background:#151e2d}
+html[data-theme=dark][data-shell=classic] .fl-row-ic{background:#1e140d;color:#e89573}
+html[data-theme=dark][data-shell=classic] .fl-map{border:1px solid #2f423d;background:#121a27}
+html[data-theme=dark][data-shell=classic] .fl-map-legend{color:#9aa9c1}
+@media (max-width:760px){html[data-theme=dark][data-shell=classic] .app-shell.fl-mode .v06-mobile-bottom-nav button.active{background:#1e140d;color:#e89573}}
+html[data-theme=dark][data-shell=classic] .fl-install{background:#151e2d}
+/* theme-navy.css */
+html[data-theme=dark][data-shell=classic] .brand-title span{color:#84a3eb}
+html[data-theme=dark][data-shell=classic] .brand-subtitle{color:#8799b5}
+html[data-theme=dark][data-shell=classic] .brand-light .brand-subtitle{color:#8b96b1}
+html[data-theme=dark][data-shell=classic] .brand-light .brand-icon{background:#0e121c;color:#b4c7f3}
+html[data-theme=dark][data-shell=classic] .eyebrow{color:#90aced}
+html[data-theme=dark][data-shell=classic] .setup-screen,html[data-theme=dark][data-shell=classic] .boot{background:radial-gradient(circle at 85% 10%,#171e2d,transparent 48%),#0f151f}
+html[data-theme=dark][data-shell=classic] .setup-card{border:1px solid #293143}
+html[data-theme=dark][data-shell=classic] .setup-card p{color:#93a3bd}
+html[data-theme=dark][data-shell=classic] .setup-divider{background:#191d26}
+html[data-theme=dark][data-shell=classic] .setup-icon{background:#101524;color:#9db6ef}
+html[data-theme=dark][data-shell=classic] .boot p{color:#8a9bb7}
+html[data-theme=dark][data-shell=classic] .boot-spinner{border:3px solid #2a344e}
+html[data-theme=dark][data-shell=classic] .login-lock{background:#121622;color:#95afee}
+html[data-theme=dark][data-shell=classic] .login-card>p{color:#8a9bb7}
+html[data-theme=dark][data-shell=classic] .login-form label{color:#b4bed7}
+html[data-theme=dark][data-shell=classic] .login-form input,html[data-theme=dark][data-shell=classic] .form-field input:not([type=checkbox]),html[data-theme=dark][data-shell=classic] .form-field select,html[data-theme=dark][data-shell=classic] .master-toolbar select{border:1px solid #31384c;color:#c5d0e8}
+html[data-theme=dark][data-shell=classic] .btn.outline{border:1px solid #323a4b;color:#b3bfdb}
+html[data-theme=dark][data-shell=classic] .secure-note{color:#8799b5}
+html[data-theme=dark][data-shell=classic] .sidebar-workspace>svg{color:#8f98ad}
+html[data-theme=dark][data-shell=classic] .nav-heading{color:#8e98ae}
+html[data-theme=dark][data-shell=classic] .sidebar-help small{color:#8e98ae}
+html[data-theme=dark][data-shell=classic] .sidebar-version{color:#939db3}
+html[data-theme=dark][data-shell=classic] .main-layout{background:#101723}
+html[data-theme=dark][data-shell=classic] .topbar{border-bottom:1px solid #2c3342}
+html[data-theme=dark][data-shell=classic] .topbar-left{color:#8799b5}
+html[data-theme=dark][data-shell=classic] .topbar-left strong{color:#b9c2d6}
+html[data-theme=dark][data-shell=classic] .icon-button{color:#8c9db9}
+html[data-theme=dark][data-shell=classic] .icon-button:hover{background:#10131e}
+html[data-theme=dark][data-shell=classic] .user-avatar{background:#151e30;color:#95b0ee}
+html[data-theme=dark][data-shell=classic] .topbar-divider{background:#1c202a}
+html[data-theme=dark][data-shell=classic] .user-desc small{color:#8799b5}
+html[data-theme=dark][data-shell=classic] .page-title h1{color:#c6d0e6}
+html[data-theme=dark][data-shell=classic] .page-title p{color:#889ab6}
+html[data-theme=dark][data-shell=classic] .stage-label{background:#101522;color:#95a9da;border:1px solid #2b374f}
+html[data-theme=dark][data-shell=classic] .metric,html[data-theme=dark][data-shell=classic] .panel{border:1px solid #2a3243}
+html[data-theme=dark][data-shell=classic] .metric-icon.teal{background:#121928;color:#80a0ea}
+html[data-theme=dark][data-shell=classic] .metric-value{color:#c2cce3}
+html[data-theme=dark][data-shell=classic] .metric-value span{color:#8799b5}
+html[data-theme=dark][data-shell=classic] .metric-label{color:#8799b5}
+html[data-theme=dark][data-shell=classic] .panel-head h3{color:#bcc7df}
+html[data-theme=dark][data-shell=classic] .panel-head p{color:#8799b5}
+html[data-theme=dark][data-shell=classic] .dist-label{color:#a2aabc}
+html[data-theme=dark][data-shell=classic] .dist-label b{color:#b2bdd6}
+html[data-theme=dark][data-shell=classic] .track{background:#14171e}
+html[data-theme=dark][data-shell=classic] .coverage-list span{color:#a0a9bd}
+html[data-theme=dark][data-shell=classic] .coverage-list svg{color:#7998de}
+html[data-theme=dark][data-shell=classic] .coverage-list strong{color:#b2bed9}
+html[data-theme=dark][data-shell=classic] .inline-action{background:#0f1422;color:#9db6ef}
+html[data-theme=dark][data-shell=classic] .inline-action:hover{background:#151d2f}
+html[data-theme=dark][data-shell=classic] .role-pills span{background:#0f1420;color:#98aee3}
+html[data-theme=dark][data-shell=classic] .subcopy{color:#8799b5}
+html[data-theme=dark][data-shell=classic] .next-list span{color:#a0a9bd}
+html[data-theme=dark][data-shell=classic] .next-list svg{color:#8799b5}
+html[data-theme=dark][data-shell=classic] .note-strip{background:#11131b;color:#8799b5}
+html[data-theme=dark][data-shell=classic] .footer{border-top:1px solid #2b3344}
+html[data-theme=dark][data-shell=classic] .master-toolbar{border-bottom:1px solid #293141}
+html[data-theme=dark][data-shell=classic] .search-field{border:1px solid #2c364b;color:#8799b5}
+html[data-theme=dark][data-shell=classic] .search-field input{color:#bdc7de}
+html[data-theme=dark][data-shell=classic] .data-table th{color:#8799b5;background:#161b20;border-bottom:1px solid #293141}
+html[data-theme=dark][data-shell=classic] .data-table td{border-bottom:1px solid #2a2d3a;color:#a7aec0}
+html[data-theme=dark][data-shell=classic] .data-table tbody tr:hover{background:#121825}
+html[data-theme=dark][data-shell=classic] .data-table .primary-cell{color:#afbcdd}
+html[data-theme=dark][data-shell=classic] .small-action{background:#0e141f;color:#96ade4}
+html[data-theme=dark][data-shell=classic] .small-action:hover{background:#161e30}
+html[data-theme=dark][data-shell=classic] .empty strong{color:#9da4b7}
+html[data-theme=dark][data-shell=classic] .info-note{background:#0e141f;border:1px solid #2a354e;color:#9aacd7}
+html[data-theme=dark][data-shell=classic] .modal-header{border-bottom:1px solid #293141}
+html[data-theme=dark][data-shell=classic] .modal-footer{border-top:1px solid #2c323d}
+html[data-theme=dark][data-shell=classic] .form-field>span{color:#abb6cf}
+html[data-theme=dark][data-shell=classic] .form-field>small{color:#8799b5}
+html[data-theme=dark][data-shell=classic] .form-field input:disabled,html[data-theme=dark][data-shell=classic] .form-field select:disabled{background:#0e141e}
+html[data-theme=dark][data-shell=classic] .switch-row span{color:#929cb3}
+html[data-theme=dark][data-shell=classic] .roadmap-card p{color:#8799b5}
+html[data-theme=dark][data-shell=classic] .roadmap-card>span{color:#87a5eb}
+html[data-theme=dark][data-shell=classic] .notice-banner{background:#121827;color:#9ab0e3}
+html[data-theme=dark][data-shell=classic] .tool-pagination{color:#8fa0ba}
+html[data-theme=dark][data-shell=classic] .preview-scroll{border:1px solid #2a3243}
+html[data-theme=dark][data-shell=classic] .import-summary{color:#aeb9d4}
+html[data-theme=dark][data-shell=classic] .qr-label{border:1px solid #2c364b;color:#c3ceea}
+html[data-theme=dark][data-shell=classic] .approval-caption{color:#9cabc2}
+html[data-theme=dark][data-shell=classic] .signature-preview{color:#9cabc2}
+html[data-theme=dark][data-shell=classic] .approval-upload{color:#a8bef0;background:#11151f}
+html[data-theme=dark][data-shell=classic] .approval-fields select{border:1px solid #343d52;color:#c2cde9}
+html[data-theme=dark][data-shell=classic] .approval-table th,html[data-theme=dark][data-shell=classic] .approval-table td{border-bottom:1px solid #2a3446}
+html[data-theme=dark][data-shell=classic] .approval-table th{background:#11131b;color:#9cabc2}
+html[data-theme=dark][data-shell=classic] body{background:#10121b}
+html[data-theme=dark][data-shell=classic] .app-shell{background:#10121b}
+html[data-theme=dark][data-shell=classic] .nav-heading{color:#8192bb}
+html[data-theme=dark][data-shell=classic] .main-layout{background:#10121b}
+html[data-theme=dark][data-shell=classic] .topbar-left strong{color:#c4cfe8}
+html[data-theme=dark][data-shell=classic] .user-avatar{background:linear-gradient(140deg,#151d2f,#212d4a);color:#abc0f1}
+html[data-theme=dark][data-shell=classic] .page-title p{color:#a4abbe}
+html[data-theme=dark][data-shell=classic] .eyebrow{color:#9ab3ef}
+html[data-theme=dark][data-shell=classic] .btn.outline{border:1px solid #2d374c;color:#aebcde}
+html[data-theme=dark][data-shell=classic] .panel,html[data-theme=dark][data-shell=classic] .metric{border:1px solid #2a3446e6}
+html[data-theme=dark][data-shell=classic] .search-field{border:1px solid #2c364b;background:#141d27}
+html[data-theme=dark][data-shell=classic] .data-table th{background:#111522;color:#a3acc1}
+html[data-theme=dark][data-shell=classic] .data-table td{border-color:#222c40}
+html[data-theme=dark][data-shell=classic] .data-table tbody tr:hover{background:#101323}
+html[data-theme=dark][data-shell=classic] .data-table .primary-cell{color:#a5bcf0}
+html[data-theme=dark][data-shell=classic] .small-action{border:1px solid #2a354c}
+html[data-theme=dark][data-shell=classic] .small-action:hover{background:#0f1522}
+html[data-theme=dark][data-shell=classic] .info-note{background:linear-gradient(90deg,#0f1521,#0e1420);border:1px solid #2b354f}
+html[data-theme=dark][data-shell=classic] .modal{border:1px solid #272f44}
+html[data-theme=dark][data-shell=classic] .v06-unit-hero{background:linear-gradient(90deg,#0f1422 0%,#0e131ff5 38%,rgba(237,240,248,.18) 76%),url('/hrb-v06-hero.svg') right center/auto 100% no-repeat,linear-gradient(120deg,#0f1422,#10121b)}
+html[data-theme=dark][data-shell=classic] .v06-unit-stat{border:1px solid #283246}
+html[data-theme=dark][data-shell=classic] .v06-unit-stat .v06-unit-stat-icon{background:#101725;color:#9ab3ef}
+html[data-theme=dark][data-shell=classic] .v06-unit-stat:nth-child(2) .v06-unit-stat-icon{background:#101625;color:#8ca8ec}
+html[data-theme=dark][data-shell=classic] .v06-unit-stat .v06-stat-title{color:#a4abbc}
+html[data-theme=dark][data-shell=classic] .v06-unit-stat strong{color:#ccd6ef}
+html[data-theme=dark][data-shell=classic] .v06-type-chip{border:1px solid #2c364b;color:#a9b3ca}
+html[data-theme=dark][data-shell=classic] .v06-unit-modal .form-field>span{color:#b9c3dc}
+html[data-theme=dark][data-shell=classic] .v06-unit-steps>div{color:#899bb7}
+html[data-theme=dark][data-shell=classic] .v06-unit-steps>div:not(:last-child):after{background:#181e2a}
+html[data-theme=dark][data-shell=classic] .v06-unit-steps i{background:#14171e;color:#8899b6}
+html[data-theme=dark][data-shell=classic] .v06-unit-steps>div.active{color:#c1cfed}
+html[data-theme=dark][data-shell=classic] .v06-unit-step-heading{color:#c4d0e9}
+html[data-theme=dark][data-shell=classic] .v06-unit-review{border:1px solid #2a3446}
+html[data-theme=dark][data-shell=classic] .v06-unit-review>div{border-bottom:1px solid #282e3b}
+html[data-theme=dark][data-shell=classic] .v06-unit-review span{color:#899bb7}
+@media (max-width:760px){html[data-theme=dark][data-shell=classic] .topbar-actions .user-avatar{background:#111726}html[data-theme=dark][data-shell=classic] .v06-unit-hero{background:linear-gradient(90deg,#10121b 0%,#10121bf2 45%,rgba(243,244,248,.28) 93%),url('/hrb-v06-hero.svg') right bottom/auto 95% no-repeat,#10121b}html[data-theme=dark][data-shell=classic] .v06-mobile-unit-card{border:1px solid #273147}html[data-theme=dark][data-shell=classic] .v06-mobile-unit-type{background:#111725;color:#9ab4ef}html[data-theme=dark][data-shell=classic] .v06-mobile-unit-plate{color:#8799b6}html[data-theme=dark][data-shell=classic] .v06-mobile-unit-meta{color:#a7b0c5}html[data-theme=dark][data-shell=classic] .v06-mobile-bottom-nav button{color:#8c9db9}html[data-theme=dark][data-shell=classic] .v06-mobile-bottom-nav button.active{background:#101725;color:#aac0f1}}
+html[data-theme=dark][data-shell=classic] .role-home-intro{border:1px solid #2e3b56;background:linear-gradient(115deg,#101523,#101424);color:#a7bdf1}
+html[data-theme=dark][data-shell=classic] .role-home-intro span{color:#92a3cc}
+html[data-theme=dark][data-shell=classic] .role-home-intro p{color:#9ca7c1}
+html[data-theme=dark][data-shell=classic] .role-home-heading{color:#c1ceec}
+html[data-theme=dark][data-shell=classic] .role-home-link{border:1px solid #2a3348}
+html[data-theme=dark][data-shell=classic] .role-home-link-icon{background:#101625;color:#9ab3ef}
+html[data-theme=dark][data-shell=classic] .role-home-link-copy strong{color:#bfcae6}
+html[data-theme=dark][data-shell=classic] .role-home-link-copy small{color:#8799b5}
+html[data-theme=dark][data-shell=classic] .role-home-arrow{color:#8da0cc}
+html[data-theme=dark][data-shell=classic] .fuel-ledger-dashboard{--ledger-ink:#c4d0eb;--ledger-muted:#90a0bb;--ledger-border:#2c3548}
+html[data-theme=dark][data-shell=classic] .fuel-ledger-filters label{color:#b4bfd8}
+html[data-theme=dark][data-shell=classic] .fuel-ledger-filters select,html[data-theme=dark][data-shell=classic] .fuel-ledger-filters input{border:1px solid #343e54;color:#c4cee7}
+html[data-theme=dark][data-shell=classic] .fuel-ledger-metric{background:linear-gradient(135deg,#131821,#0e131b);border:1px solid #273048}
+html[data-theme=dark][data-shell=classic] .fuel-ledger-metric>small{color:#899ab7}
+html[data-theme=dark][data-shell=classic] .fuel-ledger-table-heading>span{background:#10131e;border:1px solid #2a3349}
+html[data-theme=dark][data-shell=classic] .fuel-ledger-table th{background:#0f131c!important;color:#a0a9bd!important}
+html[data-theme=dark][data-shell=classic] .fuel-ledger-positive{color:#9eb7ef!important}
+html[data-theme=dark][data-shell=classic] .fuel-ledger-loading,html[data-theme=dark][data-shell=classic] .fuel-ledger-empty{color:#90a0bb}
+html[data-theme=dark][data-shell=classic] .fuel-ledger-disclaimer{color:#91a1bb}
+html[data-theme=dark][data-shell=classic] .fuel-reversal-overview>div{background:#10131d}
+html[data-theme=dark][data-shell=classic] .fuel-reversal-overview small{color:#8c9db9}
+html[data-theme=dark][data-shell=classic] .fuel-reversal-overview strong{color:#bcc7e1}
+html[data-theme=dark][data-shell=classic] .fuel-reversal-field input,html[data-theme=dark][data-shell=classic] .fuel-reversal-field textarea{border:1px solid #303a50;color:#c1cdea}
+html[data-theme=dark][data-shell=classic] .fuel-reversal-field input:disabled,html[data-theme=dark][data-shell=classic] .fuel-reversal-field textarea:disabled{background:#0f151f}
+html[data-theme=dark][data-shell=classic] .fl-tip{background:#101624;color:#9cb5ef}
+html[data-theme=dark][data-shell=classic] .fl-link{color:#9cb5ef}
+html[data-theme=dark][data-shell=classic]{color:#c1ceeb;background:#0f1421;--fl-bg:#0f1421;--fl-ink:#c1ceeb}
+html[data-theme=dark][data-shell=classic] .main-layout{background:#0f1421}
+html[data-theme=dark][data-shell=classic] .nav-heading{color:#8395b9}
+html[data-theme=dark][data-shell=classic] .sidebar-version{color:#8596b7}
+html[data-theme=dark][data-shell=classic] .brand-title span{color:#5e81e5}
+html[data-theme=dark][data-shell=classic] .brand-light .brand-icon{background:#151e2d;color:#8ea5e6}
+html[data-theme=dark][data-shell=classic] .eyebrow{color:#5e81e5}
+html[data-theme=dark][data-shell=classic] .user-avatar{background:#0e131f;color:#8ea5e6}
+html[data-theme=dark][data-shell=classic] .icon-button:hover{background:#0d121d}
+html[data-theme=dark][data-shell=classic] .small-action{background:#0d121d;color:#5e81e5}
+html[data-theme=dark][data-shell=classic] .small-action:hover{background:#111726}
+html[data-theme=dark][data-shell=classic] .inline-action{background:#0d121d;color:#5e81e5}
+html[data-theme=dark][data-shell=classic] .inline-action:hover{background:#111726}
+html[data-theme=dark][data-shell=classic] .notice-banner{background:#0e131f;color:#8ea5e6}
+html[data-theme=dark][data-shell=classic] .fl-tile.nota .fl-tile-ic,html[data-theme=dark][data-shell=classic] .fl-row-ic{background:#282212;color:#edd793}
+html[data-theme=dark][data-shell=classic] .fl-tip{background:#0d121d;color:#8ea5e6}
+html[data-theme=dark][data-shell=classic] .fl-link{color:#5e81e5}
+html[data-theme=dark][data-shell=classic] .fl-unit-list button.on{background:#0e1420}
+@media (max-width:760px){html[data-theme=dark][data-shell=classic] .app-shell.fl-mode .v06-mobile-bottom-nav button.active{background:#0e131f;color:#5e81e5}}
+/* fast.css */
+html[data-theme=dark][data-shell=classic] .brand-logo{background:#151e2d}
+html[data-theme=dark][data-shell=classic] .brand-title{color:#c2d1ef}
+html[data-theme=dark][data-shell=classic] .brand-title span{color:#5e81e5}
+html[data-theme=dark][data-shell=classic] .brand-subtitle{color:#919aae}
+html[data-theme=dark][data-shell=classic] .fast-login{background:#0f1421}
+html[data-theme=dark][data-shell=classic] .fast-login-card{background:#151e2d;border:1px solid #263046}
+html[data-theme=dark][data-shell=classic] .fast-login-card h1{color:#c2d1ef}
+html[data-theme=dark][data-shell=classic] .fast-login-sub{color:#919aae}
+html[data-theme=dark][data-shell=classic] .fast-login-card .login-form label{color:#b5c2d3}
+html[data-theme=dark][data-shell=classic] .fast-login-card .login-form input{border-color:#28334a}
+html[data-theme=dark][data-shell=classic] .fast-login .hint{color:#aab5c5}
+html[data-theme=dark][data-shell=classic] .fast-link{color:#5e81e5}
+html[data-theme=dark][data-shell=classic] .fast-login-foot{color:#8d99af}
+html[data-theme=dark][data-shell=classic] .page-title h1{color:#c2d1ef}
+html[data-theme=dark][data-shell=classic] .page-title p{color:#94a1b2}
+html[data-theme=dark][data-shell=classic] .topbar-left strong{color:#c2d1ef}
+html[data-theme=dark][data-shell=classic] .sidebar-workspace small{color:#8395b9}
+html[data-theme=dark][data-shell=classic] .metric,html[data-theme=dark][data-shell=classic] .panel{border-color:#252f44}
+html[data-theme=dark][data-shell=classic] .role-home-heading{color:#c2d1ef}
+html[data-theme=dark][data-shell=classic] .hrb-update-banner{background:#0d141e;border:1px solid #32435d;color:#9fbfed}
+html[data-theme=dark][data-shell=classic] .hrb-update-banner small{color:#93b0d2}
+html[data-theme=dark][data-shell=classic] .fuel-voucher-status{background:#0d131d;border:1px solid #2a384e;color:#93b7ed}
+html[data-theme=dark][data-shell=classic] .fuel-voucher-status.expired{background:#1e150d;border-color:#594430;color:#ebaa85}
+html[data-theme=dark][data-shell=classic] .fuel-voucher-rows{border:1px solid #273248}
+html[data-theme=dark][data-shell=classic] .fuel-voucher-row{border-bottom:1px solid #232d3f}
+html[data-theme=dark][data-shell=classic] .fuel-voucher-row span{color:#8799b5}
+html[data-theme=dark][data-shell=classic] .fuel-voucher-row strong{color:#b7c9e8}
+html[data-theme=dark][data-shell=classic] .fuel-voucher-qr{border:1px solid #28354b}
+html[data-theme=dark][data-shell=classic] .fuel-voucher-qr small{color:#919cae}
+html[data-theme=dark][data-shell=classic] .fuel-voucher-approvals>div{background:#0f1522}
+html[data-theme=dark][data-shell=classic] .fuel-voucher-approvals span{color:#9ba5b8}
+html[data-theme=dark][data-shell=classic] .fuel-voucher-disclaimer{color:#94a1b2}
+html[data-theme=dark][data-shell=classic] .approval-detail-facts>div{background:#101523;border:1px solid #253044}
+html[data-theme=dark][data-shell=classic] .approval-detail-facts span{color:#919aae}
+html[data-theme=dark][data-shell=classic] .approval-detail-facts strong{color:#b2c6ea}
+html[data-theme=dark][data-shell=classic] .approval-detail-decision{border:1px solid #2a364e;background:#101623}
+html[data-theme=dark][data-shell=classic] .approval-detail-decision h3{color:#a2bded}
+html[data-theme=dark][data-shell=classic] .approval-detail-history-title{color:#aec3ea}
+/* mobile.css */
+@media (max-width:760px){html[data-theme=dark][data-shell=classic] .main-layout{background:#0f1421}html[data-theme=dark][data-shell=classic] .role-home-heading{color:#94a1b2}html[data-theme=dark][data-shell=classic] .role-home-link{border-color:#252f44}html[data-theme=dark][data-shell=classic] .role-home-link strong{color:#c2d1ef}html[data-theme=dark][data-shell=classic] .role-home-link-icon{background:#0e131f;color:#5e81e5}html[data-theme=dark][data-shell=classic] table.data-table.m-cards tr{background:#151e2d;border:1px solid #252f44}html[data-theme=dark][data-shell=classic] table.data-table.m-cards tbody tr:hover{background:#151e2d}html[data-theme=dark][data-shell=classic] table.data-table.m-cards td{border-bottom:1px solid #21293d}html[data-theme=dark][data-shell=classic] table.data-table.m-cards td::before{color:#8b99b1}html[data-theme=dark][data-shell=classic] table.data-table.m-cards td:first-child{color:#c2d1ef}html[data-theme=dark][data-shell=classic] .master-panel:has(table.m-cards) .master-toolbar{background:#151e2d;border:1px solid #252f44}html[data-theme=dark][data-shell=classic] .v06-mobile-bottom-nav button{color:#919aae}html[data-theme=dark][data-shell=classic] .v06-mobile-bottom-nav button.active{background:#0e131f;color:#5e81e5}}
+/* ui2.css */
+html[data-theme=dark][data-shell=classic]{--u-bg:#0f1421;--u-card:#151e2d;--u-line:#263046;--u-mut:#919aae;--u-ink:#c1ceeb}
+html[data-theme=dark][data-shell=classic] .tm-filter select{background:#151e2d}
+html[data-theme=dark][data-shell=classic] .tm-tank{background:#151e2d}
+html[data-theme=dark][data-shell=classic] .tm-gauge{background:#101723}
+html[data-theme=dark][data-shell=classic] .tm-tank.low{border-color:#623a35;background:#271411}
+html[data-theme=dark][data-shell=classic] .tm-kpi>div{background:#151e2d}
+html[data-theme=dark][data-shell=classic] .tm-tag.MASUK{background:#12281f;color:#9befd3}
+html[data-theme=dark][data-shell=classic] .tm-tag.KELUAR{background:#1d0e0d;color:#dd7d74}
+html[data-theme=dark][data-shell=classic] .tm-tag.SALDO_AWAL{background:#0e131f;color:#5e81e5}
+@media (max-width:760px){html[data-theme=dark][data-shell=classic] .modal-footer{background:#151e2d}}
+html[data-theme=dark][data-shell=classic] .jar{background:linear-gradient(180deg,#151e2d,#111725)}
+html[data-theme=dark][data-shell=classic] .jar-glass{border:3px solid #2d3a53;background:linear-gradient(90deg,#0d131d,#151e2d 40%,#0f1621)}
+html[data-theme=dark][data-shell=classic] .bub{background:#151e2d88}
+html[data-theme=dark][data-shell=classic] .jar-gloss{background:linear-gradient(180deg,#151e2dcc,#fff0)}
+html[data-theme=dark][data-shell=classic] .jar.empty .jar-pct{color:#8c98b0}
+html[data-theme=dark][data-shell=classic] .ta{fill:#8c98b0}
+html[data-theme=dark][data-shell=classic] .tl.out{stroke:#5884e4}
+html[data-theme=dark][data-shell=classic] .tl.in{stroke:#76e9c3}
+html[data-theme=dark][data-shell=classic] .td{stroke:#5884e4}
+html[data-theme=dark][data-shell=classic] .tm-imp-tag{color:#8c98b0;background:#0e141f}
+html[data-theme=dark][data-shell=classic] .tm-clear{border-color:#623a35}
+html[data-theme=dark][data-shell=classic] .rq-card{background:#151e2d}
+html[data-theme=dark][data-shell=classic] .rq-chip{background:#251e11;color:#ebbd83}
+html[data-theme=dark][data-shell=classic] .rq-chip.ok{background:#12281f;color:#9befd3}
+html[data-theme=dark][data-shell=classic] .rq-chip.bad{background:#1d0e0d;color:#dd7d74}
+html[data-theme=dark][data-shell=classic] .rq-meta span:first-child{color:#aab5cf}
+html[data-theme=dark][data-shell=classic] .rq-btn{background:#151e2d}
+html[data-theme=dark][data-shell=classic] .rq-btn.danger{color:#dd7d74;border-color:#623a35}
+/* pro.css */
+html[data-theme=dark][data-shell=classic] .ac-st.on{background:#142c20;color:#a0dfcc}
+html[data-theme=dark][data-shell=classic] .ac-st.off{background:#101823;color:#82a2d1}
+html[data-theme=dark][data-shell=classic] .ac-role{background:#111825;color:#a6b4d4}
+html[data-theme=dark][data-shell=classic] .ac-role.HEAD_LOGISTICS{background:#2b2414;color:#eece95}
+/* stock-ledger.css */
+html[data-theme=dark][data-shell=classic] .fuel-ledger-dashboard{--ledger-ink:#c3e9e4;--ledger-muted:#90a0bb;--ledger-border:#2e4640;background:#151e2d}
+html[data-theme=dark][data-shell=classic] .fuel-ledger-filters label{color:#b7d6d0}
+html[data-theme=dark][data-shell=classic] .fuel-ledger-filters select,html[data-theme=dark][data-shell=classic] .fuel-ledger-filters input{border:1px solid #35524a;background:#151e2d;color:#c3e5df}
+html[data-theme=dark][data-shell=classic] .fuel-ledger-metric{background:linear-gradient(135deg,#13211d,#0e1b17);border:1px solid #29463f}
+html[data-theme=dark][data-shell=classic] .fuel-ledger-metric>small{color:#899ab7}
+html[data-theme=dark][data-shell=classic] .fuel-ledger-table-heading>span{background:#101e19;border:1px solid #2c4740}
+html[data-theme=dark][data-shell=classic] .fuel-ledger-scroll{background:#151e2d}
+html[data-theme=dark][data-shell=classic] .fuel-ledger-table th{background:#0f1c17!important;color:#a2bcb5!important}
+html[data-theme=dark][data-shell=classic] .fuel-ledger-positive{color:#9eefdb!important}
+html[data-theme=dark][data-shell=classic] .fuel-ledger-negative{color:#ca8e7a!important}
+html[data-theme=dark][data-shell=classic] .fuel-ledger-pill{background:#10241b;color:#a3ecd6}
+html[data-theme=dark][data-shell=classic] .fuel-ledger-pill.out{background:#1e130d;color:#d5937e}
+html[data-theme=dark][data-shell=classic] .fuel-ledger-loading,html[data-theme=dark][data-shell=classic] .fuel-ledger-empty{color:#90a0bb}
+html[data-theme=dark][data-shell=classic] .fuel-ledger-disclaimer{color:#91a1bb}
+html[data-theme=dark][data-shell=classic] .fuel-reversal-overview>div{background:#101d18}
+html[data-theme=dark][data-shell=classic] .fuel-reversal-overview small{color:#8c9db9}
+html[data-theme=dark][data-shell=classic] .fuel-reversal-overview strong{color:#bde0db}
+html[data-theme=dark][data-shell=classic] .fuel-reversal-evidence{background:#1e190e;border:1px solid #54482d}
+html[data-theme=dark][data-shell=classic] .fuel-reversal-evidence p{color:#d3bc9c}
+html[data-theme=dark][data-shell=classic] .fuel-reversal-field input,html[data-theme=dark][data-shell=classic] .fuel-reversal-field textarea{border:1px solid #324e45;color:#c0e8e0}
+html[data-theme=dark][data-shell=classic] .fuel-reversal-field input:disabled,html[data-theme=dark][data-shell=classic] .fuel-reversal-field textarea:disabled{background:#0f151f}

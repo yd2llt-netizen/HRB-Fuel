@@ -182,9 +182,7 @@ html[data-theme=dark] .d-warn{background:#401a14;color:#ff8c78}
 
 /* ===== Tema gelap shell admin: inversi warna terkontrol ===== */
 html[data-theme=dark]{color-scheme:dark;background:#0b1220}
-html[data-theme=dark][data-shell=classic]{background:#fff;filter:invert(1) hue-rotate(180deg)}
-html[data-theme=dark][data-shell=classic] :is(img,video,canvas,iframe,.jar,.ss-av,.ac-av,.leaflet-container,.sidebar,.theme-toggle svg){filter:invert(1) hue-rotate(180deg)}
-html[data-theme=dark][data-shell=classic] .sidebar img{filter:none}
+/* shell admin gelap = palet gelap asli (src/admin-dark.css), bukan inversi warna */
 
 /* ===== perbaikan kontras & komponen akun FL ===== */
 .fl2 .fl2-who small,.fl2 .d-go-t small,.fl2 .d-sheet>header small,.d-sheet>header small{color:inherit}
@@ -374,3 +372,12 @@ html[data-theme=dark] .fl2-bar{background:#0f3328;color:#6fe0b6}html[data-theme=
 .ff.bursting .ff-go-spin,.ff.bursting .ff-go-ring{animation:none}
 .ff-go{will-change:transform}
 .d-in.in>*{animation:fFade .16s ease both}
+
+/* ===== HP selalu potret: tutup layar bila diputar landscape (HP saja: sentuh + tinggi < 500px) ===== */
+#rot-lock{display:none}
+@media (orientation:landscape) and (pointer:coarse) and (max-height:500px){
+ #rot-lock{position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:24px;background:#0b1220;color:#e6ecf7;font-family:inherit}
+ #rot-lock svg{color:#8fb0ff;animation:rotHint 1.8s ease-in-out infinite}
+ #rot-lock b{font-size:17px}#rot-lock span{font-size:13px;color:#8d9bb3}
+}
+@keyframes rotHint{0%,100%{transform:rotate(-90deg)}50%{transform:rotate(0)}}

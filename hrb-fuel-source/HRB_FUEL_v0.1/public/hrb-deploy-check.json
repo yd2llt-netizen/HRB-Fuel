@@ -1,6 +1,6 @@
 {
   "app": "HRB FAST",
-  "ui": "v0.15.2",
+  "ui": "v0.15.3",
   "feature": "Tombol kembali HP menutup sheet/tab (tidak keluar aplikasi), animasi GO lebih ringan, sheet dirender bertahap.",
   "requires_sql": "database/HRB_FUEL_v0.8_nota_bbm.sql",
   "optional_sql": "database/HRB_FAST_v0.15_perjalanan.sql",

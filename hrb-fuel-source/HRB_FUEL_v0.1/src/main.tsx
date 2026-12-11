@@ -11,11 +11,15 @@ import './fast.css'
 import './mobile.css'
 import './ui2.css'
 import './pro.css'
+import './admin-dark.css'
+import './admin-dark.extra.css'
 import { initMobileTables } from './mobileTables'
+import { initOrientation } from './orientation'
 
 initTheme()
 initPwa()
 initMobileTables()
+initOrientation()
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode><App /></React.StrictMode>

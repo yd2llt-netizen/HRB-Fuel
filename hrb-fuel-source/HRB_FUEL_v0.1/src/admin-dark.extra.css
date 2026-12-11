@@ -1,0 +1,18 @@
+/* HRB FAST · penyempurnaan manual tema gelap shell admin (dimuat setelah admin-dark.css) */
+html[data-theme=dark][data-shell=classic]{
+ --u-bg:#0c1320;--u-card:#131d2e;--u-line:#243350;--u-mut:#8d9bb3;--u-ink:#e6ecf7;--u-sh:0 8px 22px -16px #000;
+ --fl-bg:#0c1320;--fl-card:#131d2e;--fl-soft:#17233a;--fl-ink:#e6ecf7;--fl-ink2:#c1cce0;--fl-mut:#8d9bb3;--fl-line:#243350;
+ color:#e6ecf7;background:#0b1220;color-scheme:dark
+}
+html[data-theme=dark][data-shell=classic] body{background:#0b1220;color:#e6ecf7}
+/* teks aksen yang memakai variabel (tidak ikut terjemahan otomatis) */
+html[data-theme=dark][data-shell=classic] .jar-l,html[data-theme=dark][data-shell=classic] .ff-install{color:#8fb0ff}
+html[data-theme=dark][data-shell=classic] .jar.low .jar-l,html[data-theme=dark][data-shell=classic] .tm-low,
+html[data-theme=dark][data-shell=classic] .tm-kpi>div.bad b,html[data-theme=dark][data-shell=classic] .tm-imp details,
+html[data-theme=dark][data-shell=classic] .tm-clear{color:#ff9a8a}
+html[data-theme=dark][data-shell=classic] .jar.sel{border-color:#6f97f5;box-shadow:0 0 0 3px #6f97f533}
+/* ilustrasi hero terang diredam agar tidak menyilaukan */
+html[data-theme=dark][data-shell=classic] .v06-unit-hero::after{content:'';position:absolute;inset:0;background:rgba(11,18,32,.5);z-index:0;pointer-events:none}
+/* garis pemisah sidebar gelap terhadap halaman gelap */
+html[data-theme=dark][data-shell=classic] .sidebar{border-right:1px solid #1d2b4a}
+html[data-theme=dark][data-shell=classic] .tg{stroke:#243350}
