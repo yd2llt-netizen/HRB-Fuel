@@ -1,7 +1,7 @@
 {
   "app": "HRB FAST",
-  "ui": "v0.15.0",
-  "feature": "Perjalanan driver ala Fuel Log 1 (GO, selesai perjalanan, KM awal/akhir, PNG, nota, pengingat), layout sheet tanpa footer melayang, animasi lebih ringan.",
+  "ui": "v0.15.1",
+  "feature": "Swipe mode lewat toolbar bawah, logo adaptif tema, tanpa layar loading sesi, kredit pembuat, PNG laporan KM/HM dan nota dirapikan.",
   "requires_sql": "database/HRB_FUEL_v0.8_nota_bbm.sql",
   "optional_sql": "database/HRB_FAST_v0.15_perjalanan.sql",
   "sql_change": true,

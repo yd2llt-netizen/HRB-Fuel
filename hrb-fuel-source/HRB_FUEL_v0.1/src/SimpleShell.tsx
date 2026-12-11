@@ -1,7 +1,9 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode, type TouchEvent } from 'react'
 import { Check, LogOut, Plus, RefreshCw, UserRound, X, type LucideIcon } from 'lucide-react'
 import { FuelFront } from './FuelFront'
-import { ModeDots, setFmode, useFmode, type FMode } from './Pager'
+import { Credit } from './Credit'
+import { FastMark } from './FastMark'
+import { ModeDots, getFmode, setFmode, useFmode, type FMode } from './Pager'
 import { ThemeToggle, useShell } from './theme'
 import { forgetAccount, listAccounts, switchAccount } from './accounts'
 import { supabase } from './lib'
@@ -16,6 +18,23 @@ function FabButton({fab,onOpen}:{fab:Fab;onOpen:(m:FMode)=>void}){
  return <button className="fl2-plus" onClick={()=>onOpen(m)} aria-label={fab.label(m)}><span className="fl2-plus-c"><I size={28} strokeWidth={2.4}/></span><b>{fab.label(m)}</b></button>
 }
 
+/** Geser kiri/kanan pada toolbar bawah untuk pindah mode (Perjalanan, Pengajuan tangki). */
+function useSwipe(on:boolean){
+ const st=useRef<{x:number;y:number}|null>(null)
+ if(!on)return {}
+ return {
+  onTouchStart:(e:TouchEvent<HTMLElement>)=>{const t=e.touches[0];st.current={x:t.clientX,y:t.clientY}},
+  onTouchEnd:(e:TouchEvent<HTMLElement>)=>{
+   const s0=st.current;st.current=null;if(!s0)return
+   const t=e.changedTouches[0],dx=t.clientX-s0.x,dy=t.clientY-s0.y
+   if(Math.abs(dx)<36||Math.abs(dx)<Math.abs(dy)*1.3)return
+   const next:FMode=dx<0?'tank':'trip'
+   if(next!==getFmode()){setFmode(next);try{navigator.vibrate?.(10)}catch{/* abaikan */}}
+  },
+  onTouchCancel:()=>{st.current=null}
+ }
+}
+
 /** Cangkang mobile Driver / Atasan: layar GO sekali di awal, lalu beranda dengan navigasi bawah. */
 export function SimpleShell({name,roleText,currentId,version,nav,fab,banner,overlay,toast,modes,mode,onMode,loading,notice,onRefresh,onLogout,onVersionTap}:{
  name:string;roleText:string;currentId:string;version:string;nav:NavItem[];fab?:Fab;banner?:ReactNode;overlay?:ReactNode;toast?:{id:number;text:string}|null
@@ -23,6 +42,7 @@ export function SimpleShell({name,roleText,currentId,version,nav,fab,banner,over
  loading:boolean;notice:string;onRefresh:()=>void;onLogout:()=>Promise<void>;onVersionTap:()=>void
 }){
  useShell('fl')
+ const swipe=useSwipe(Boolean(fab))
  const [front,setFront]=useState(()=>{
   try{if(sessionStorage.getItem(SKIP)){sessionStorage.removeItem(SKIP);return false}}catch{/* abaikan */}
   return true
@@ -46,7 +66,7 @@ export function SimpleShell({name,roleText,currentId,version,nav,fab,banner,over
  const navBtn=(i:NavItem)=><button key={i.id} className={cur.id===i.id?'on':''} onClick={()=>setTab(i.id)}><i.icon size={21}/><span>{i.label}</span></button>
  return <div className="fl2">
   <header className="fl2-hdr">
-   <span className="fl2-logo"><img src="/fast-logo.svg" alt="" draggable={false}/></span>
+   <span className="fl2-logo"><FastMark/></span>
    <div className="fl2-who"><b>HRB FAST</b><small>Halo, {first||roleText}</small></div>
    <button className="fl2-ib" onClick={onRefresh} disabled={loading} aria-label="Muat ulang"><RefreshCw size={18} className={loading?'spin':''}/></button>
    <ThemeToggle className="fl2-ib"/>
@@ -54,11 +74,11 @@ export function SimpleShell({name,roleText,currentId,version,nav,fab,banner,over
   {notice&&<div className="fl2-note"><Check size={15}/>{notice}</div>}
   {cur.id!=='home'&&banner}
   <main className="fl2-main" key={cur.id}>{typeof cur.node==='function'?cur.node({goTab:setTab}):cur.node}</main>
-  <nav className="fl2-nav" aria-label="Navigasi">
+  <nav className="fl2-nav" aria-label="Navigasi" {...swipe}>
    {left.map(navBtn)}
    {fab&&<FabButton fab={fab} onOpen={setSheet}/>}
    {right.map(navBtn)}
-   {fab&&<ModeDots hidden={!cur.pager}/>}
+   {fab&&<ModeDots/>}
   </nav>
   {tt&&<div className="fl2-toast" key={tt.id} role="status">{tt.text}</div>}
   {fab&&sheet&&fab.sheet(sheet,()=>setSheet(null))}
@@ -115,5 +135,6 @@ function Akun({currentId,modes,mode,onMode,onLogout}:{currentId:string;modes:{id
    <p className="ss-note">Akun tersimpan di perangkat ini. Jangan dipakai di HP milik orang lain.</p>
   </section>
   <button className="d-btn out" onClick={()=>void onLogout()}><LogOut size={17}/>Keluar dari akun ini</button>
+  <Credit/>
  </div>
 }

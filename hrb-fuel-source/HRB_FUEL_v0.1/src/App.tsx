@@ -215,7 +215,7 @@ function Login({ onLogin, onReset, initialMessage = '', title = 'HRB FAST', subt
         {onBack&&<button type="button" className="fast-link" onClick={onBack}>Kembali</button>}
       </form>
     </div>
-    <div className="fast-login-foot">© 2026 PT Hutan Rindang Banua</div>
+    <div className="fast-login-foot">© 2026 PT Hutan Rindang Banua<br/>Dibuat oleh Ramario, Vincent · 2026</div>
   </div>
 }
 
@@ -449,7 +449,7 @@ function Roadmap({roles}:{roles:string[]}) {return <div className="page-content"
     {icon:Users,title:'Kelola Akun & Delegasi',detail:'Membutuhkan API otorisasi server terpisah; belum aman dibuka dari frontend.'}
   ].map(i=><div className="panel roadmap-card" key={i.title}><div className="metric-icon teal"><i.icon size={23}/></div><h3>{i.title}</h3><p>{i.detail}</p><span>Fase berikutnya <ArrowRight size={14}/></span></div>)}</div><div className="info-note"><CircleHelp size={18}/><p>Role login saat ini: {roles.map(r=>roleLabels[r]||r).join(' • ')}. Modul v0.6 membutuhkan SQL terbaru dan pengujian stok sebelum digunakan untuk pengisian aktual.</p></div></div>}
 
-const appVersion='HRB FAST v0.15.0'
+const appVersion='HRB FAST v0.15.1'
 
 function Application({session,onLogout}:{session:SessionData;onLogout:()=>Promise<void>}){
   const isSuper=session.roles.includes('APP_ADMIN')
@@ -613,7 +613,7 @@ function Application({session,onLogout}:{session:SessionData;onLogout:()=>Promis
        </select>
       </div>}
       <nav className="sidebar-nav">{items.map(group=><div className="nav-section" key={group.heading}><div className="nav-heading">{group.heading}</div>{group.entries.map(e=><button key={e.id} className={'nav-link '+(active===e.id?'active':'')} onClick={()=>navigate(e.id)}><e.icon size={18}/><span>{e.label}</span>{active===e.id&&<ChevronRight size={15}/>}</button>)}</div>)}</nav>
-      <div className="sidebar-bottom"><InstallButton/><div className="sidebar-version" onClick={versionTap} role="presentation">{appVersion}</div></div>
+      <div className="sidebar-bottom"><InstallButton/><div className="sidebar-version" onClick={versionTap} role="presentation">{appVersion}</div><div className="sidebar-credit">Ramario, Vincent · 2026</div></div>
     </aside>
     <div className="main-layout"><header className="topbar"><div className="topbar-left"><button className="hamburger icon-button" onClick={()=>setMobileNav(true)} aria-label="Buka menu"><Menu size={20}/></button><span className="breadcrumb-start">Workspace</span><ChevronRight size={15}/><strong>{active==='overview'?workspaceHomeLabel:active==='roadmap'?'Pengembangan':active==='accounts'?'Manajemen Akun':active==='approval-map'?'Pemetaan Atasan Site':active==='my-signature'?'Tanda Tangan Saya':active==='fuel-requests'?'Pengajuan & Approval':active==='fuel-attendant'?'Antrean Pengisian BBM':active==='fuel-opening'?'Saldo Awal Tangki':active==='fuel-inventory'?'Manajemen Stok Solar':active==='nota-bbm'?'Beli BBM (Nota)':active==='nota-admin'?'Peta BBM':active==='tank-monitor'?'Monitoring Tangki':names[active as TableKey]}</strong></div><div className="topbar-actions">
       <button onClick={()=>void refresh()} className="icon-button" aria-label="Muat ulang data" title="Refresh" disabled={loading}><RefreshCw size={18} className={loading?'spin':''}/></button>
@@ -712,7 +712,7 @@ export default function App(){
     setUser(null);setSessionData(null);setScreen('front')
   }
   if(!configured)return <SetupScreen/>
-  if(checking || (user && !sessionData && !sessionError))return <div className="boot"><Brand/><div className="boot-spinner"/><p>Memverifikasi sesi pengguna...</p></div>
+  if(checking || (user && !sessionData && !sessionError))return null
   if(!user&&screen==='front')return <div className="ff-public"><FuelFront version={appVersion} onGo={()=>setScreen('driver')} onAdminTap={()=>setScreen('admin')}/></div>
   if(!user)return screen==='admin'
     ?<Login onLogin={login} onReset={resetPassword} initialMessage={authLinkError} title="Masuk Admin" subtitle="Admin Logistik · Super Admin" onBack={()=>setScreen('front')}/>
