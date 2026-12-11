@@ -5,13 +5,14 @@ import { FuelAttendantPage, FuelStockOpeningPage } from './FuelAttendant'
 import { FuelInventoryPage } from './FuelInventory'
 import { RoleHome, workspaceOrder, workspacePaths, mobileShortcutOrder } from './RoleWorkspace'
 import { ImportDialog, QrDialog, GpsCapture } from './MasterTools'
-import { NotaAdminPage, NotaBbmPage, readNotaUnlock, useSecretTap, writeNotaUnlock } from './NotaBbm'
+import { NotaAdminPage, NotaBbmPage, readNotaUnlock, useSecretTap, writeNotaUnlock, type NotaPurchase } from './NotaBbm'
 import { FuelFront } from './FuelFront'
 import { AccountsAdmin } from './AccountsAdmin'
 import { TankStationPage } from './TankStationPage'
-import { SimpleShell, type NavItem } from './SimpleShell'
+import { SimpleShell, type Fab, type NavItem } from './SimpleShell'
 import { DriverHome, GoSheet, useDriverFeed } from './DriverApp'
-import { HistoryPane, Pager, PomHome, PomList, PomSheet, usePomFeed } from './PomApp'
+import { Pager } from './Pager'
+import { ActiveTripBar, EndTripSheet, FuelSheet, GoTripSheet, NotaDetail, NotaTab, TripDetail, TripHome, TripsTab, showTripNotice, useTripReminder, useTrips, type Trip } from './TripApp'
 import { ThemeToggle, useShell } from './theme'
 import { forgetAccount, listAccounts, refreshToken, rememberAccount, switchAccount } from './accounts'
 import { TankMonitor } from './TankMonitor'
@@ -21,7 +22,7 @@ import type { User } from '@supabase/supabase-js'
 import {
   AlertCircle, ArrowRight, ArrowUpRight, Bell, Building2, CarFront, Check,
   ChevronRight, CircleHelp, ClipboardCheck, ClipboardList, Database, FileClock, Fuel,
-  Gauge, House, Layers3, LockKeyhole, LogOut, Map as MapIcon, MapPin, Menu, Plus, Receipt, RefreshCw, Search,
+  Gauge, House, Layers3, LockKeyhole, LogOut, Map as MapIcon, MapPin, Menu, Plus, Receipt, RefreshCw, Route as RouteIcon, Search,
   Settings2, ShieldCheck, SlidersHorizontal, Truck, Users, Warehouse, X
 } from 'lucide-react'
 import {
@@ -448,7 +449,7 @@ function Roadmap({roles}:{roles:string[]}) {return <div className="page-content"
     {icon:Users,title:'Kelola Akun & Delegasi',detail:'Membutuhkan API otorisasi server terpisah; belum aman dibuka dari frontend.'}
   ].map(i=><div className="panel roadmap-card" key={i.title}><div className="metric-icon teal"><i.icon size={23}/></div><h3>{i.title}</h3><p>{i.detail}</p><span>Fase berikutnya <ArrowRight size={14}/></span></div>)}</div><div className="info-note"><CircleHelp size={18}/><p>Role login saat ini: {roles.map(r=>roleLabels[r]||r).join(' • ')}. Modul v0.6 membutuhkan SQL terbaru dan pengujian stok sebelum digunakan untuk pengisian aktual.</p></div></div>}
 
-const appVersion='HRB FAST v0.14.1'
+const appVersion='HRB FAST v0.15.0'
 
 function Application({session,onLogout}:{session:SessionData;onLogout:()=>Promise<void>}){
   const isSuper=session.roles.includes('APP_ADMIN')
@@ -527,7 +528,7 @@ function Application({session,onLogout}:{session:SessionData;onLogout:()=>Promis
     }
   }
   const allItems: {heading:string; entries:{id:string;label:string;icon:typeof Database}[]}[]=[
-    {heading:'WORKSPACE',entries:[...(['APP_ADMIN','HEAD_LOGISTICS','SITE_LOGISTICS_ADMIN'].includes(workspaceRole)?[{id:'home-go',label:'Beranda GO',icon:Truck}]:[]),{id:'overview',label:workspaceRole==='SITE_LOGISTICS_ADMIN'?'Dashboard Admin Site':workspaceRole==='HEAD_LOGISTICS'?'Dashboard Kepala Logistik':workspaceRole==='CENTRAL_LOGISTICS_ADMIN'?'Dashboard Logistik Pusat':'Dashboard Pusat',icon:Layers3}]},
+    {heading:'WORKSPACE',entries:[{id:'overview',label:workspaceRole==='SITE_LOGISTICS_ADMIN'?'Dashboard Admin Site':workspaceRole==='HEAD_LOGISTICS'?'Dashboard Kepala Logistik':workspaceRole==='CENTRAL_LOGISTICS_ADMIN'?'Dashboard Logistik Pusat':'Dashboard Pusat',icon:Layers3}]},
     {heading:'AKUN & AKSES',entries:session.roles.includes('APP_ADMIN')?[{id:'accounts',label:'Manajemen Akun',icon:Users}]:[]},
     {heading:'PERSETUJUAN',entries:[...(session.roles.includes('APP_ADMIN')?[{id:'approval-map',label:'Pemetaan Atasan Site',icon:ShieldCheck}]:[]),...(session.roles.some(r=>signatureRoles.includes(r))?[{id:'my-signature',label:'Tanda Tangan Saya',icon:FileClock}]:[])]},
     {heading:'OPERASIONAL BBM',entries:[
@@ -556,29 +557,47 @@ function Application({session,onLogout}:{session:SessionData;onLogout:()=>Promis
     workspaceRole==='DEPARTMENT_APPROVER'?'Beranda Atasan Site':
     workspaceRole==='FUEL_ATTENDANT'?'Beranda Petugas Pengisian':
     workspaceRole==='CENTRAL_LOGISTICS_ADMIN'?'Beranda Logistik Pusat':'Beranda'
-  const isStaff=['APP_ADMIN','HEAD_LOGISTICS','SITE_LOGISTICS_ADMIN','FUEL_ATTENDANT'].includes(workspaceRole)
-  const goFront=<FuelFront version={appVersion} onGo={()=>navigate('fuel-requests',{newRequest:!isStaff})} onVersionTap={versionTap}/>
   const isSimple=workspaceRole==='DRIVER_OPERATOR'||workspaceRole==='DEPARTMENT_APPROVER'
-  const feed=useDriverFeed(workspaceRole==='DRIVER_OPERATOR')
-  const pom=usePomFeed(workspaceRole==='DRIVER_OPERATOR')
-  const [pg,setPg]=useState(0)
+  const driverOn=workspaceRole==='DRIVER_OPERATOR'
+  const feed=useDriverFeed(driverOn)
+  const tr=useTrips(driverOn)
+  useTripReminder(driverOn?tr.active:null)
+  const [toast,setToast]=useState<{id:number;text:string}|null>(null)
+  const [endTrip,setEndTrip]=useState<Trip|null>(null),[addFuel,setAddFuel]=useState(false)
+  const [tripView,setTripView]=useState<string|null>(null),[notaView,setNotaView]=useState<NotaPurchase|null>(null)
   useShell(isSimple?'fl':'classic')
   if(isSimple){
-    const driver=workspaceRole==='DRIVER_OPERATOR'
     const nm=textValue(session.profile||{},'full_name')
-    const nav:NavItem[]=driver?[
-      {id:'home',label:'Beranda',icon:House,node:api=><Pager onPage={setPg} pages={[
-        {label:'Isi di Pom',node:<PomHome name={nm} rows={pom.rows} err={pom.err} onGo={api.openSheet} onHistory={()=>api.goTab('hist')}/>},
-        {label:'Isi Tangki',node:<DriverHome name={nm} rows={feed.rows} open={feed.open} onGo={api.openSheet} onHistory={()=>api.goTab('hist')}/>}]}/>},
-      {id:'hist',label:'Riwayat',icon:ClipboardList,node:<HistoryPane pom={<PomList rows={pom.rows} err={pom.err}/>} tank={<div className="fl2-page"><FuelRequestPage data={data} roles={['DRIVER_OPERATOR']} userId={session.user.id} listOnly/></div>}/>}
+    const say=(text:string)=>setToast({id:Date.now(),text})
+    const fuelSheet=(close:()=>void)=>tr.active?<FuelSheet trip={tr.active} userId={session.user.id} who={nm} onClose={close} onDone={()=>{close();void tr.reload();say('Nota tersimpan')}}/>:null
+    const nav:NavItem[]=driverOn?[
+      {id:'home',label:'Beranda',icon:House,pager:true,node:api=><Pager pages={[
+        <TripHome key="t" name={nm} trips={tr.trips} notas={tr.notas} active={tr.active} err={tr.err} ready={tr.ready} onEnd={()=>tr.active&&setEndTrip(tr.active)} onAddFuel={()=>setAddFuel(true)} onTab={api.goTab} onOpenNota={setNotaView}/>,
+        <DriverHome key="k" name={nm} rows={feed.rows} open={feed.open} onHistory={()=>api.goTab('nota')}/>]}/>},
+      {id:'nota',label:'Nota',icon:Receipt,pager:true,node:<Pager pages={[
+        <NotaTab key="n" notas={tr.notas} err={tr.err} onOpen={setNotaView}/>,
+        <div key="p" className="fl2-page"><div className="d-sec" style={{marginBottom:10}}><h3>Pengajuan tangki</h3></div><FuelRequestPage data={data} roles={['DRIVER_OPERATOR']} userId={session.user.id} listOnly/></div>]}/>},
+      {id:'trip',label:'Perjalanan',icon:RouteIcon,node:<TripsTab trips={tr.trips} err={tr.err} onOpen={t=>setTripView(t.id)}/>}
     ]:[
       {id:'apr',label:'Persetujuan',icon:ClipboardCheck,node:<div className="fl2-page"><FuelRequestPage data={data} roles={['DEPARTMENT_APPROVER']} userId={session.user.id} listOnly/></div>},
       {id:'sig',label:'Tanda Tangan',icon:FileClock,node:<div className="fl2-page"><SignaturePage key={session.user.id} userId={session.user.id}/></div>}
     ]
+    const fab:Fab|undefined=driverOn?{icon:Plus,label:m=>m==='tank'?'Ajukan':tr.active?'Isi BBM':'GO',sheet:(m,close)=>m==='tank'
+      ?<GoSheet data={data} onClose={close} onDone={()=>{close();void feed.reload();say('Pengajuan terkirim')}}/>
+      :tr.active?fuelSheet(close)
+      :<GoTripSheet data={data} userId={session.user.id} who={nm} trips={tr.trips} onClose={close} onDone={(t,warn)=>{close();void tr.reload();void showTripNotice(t.unit_label.split(' · ')[0],t.destination,t.started_at);say(warn||'Perjalanan dimulai · pengingat aktif')}}/>}:undefined
+    const tv=tripView?tr.trips.find(t=>t.id===tripView):undefined
     return <SimpleShell name={nm} roleText={roleLabels[workspaceRole]||workspaceRole} currentId={session.user.id}
-      version={appVersion} nav={nav} sheet={driver?close=>pg===0?<PomSheet data={data} userId={session.user.id} onClose={close} onDone={()=>{close();void pom.reload()}}/>:<GoSheet data={data} onClose={close} onDone={()=>{close();void feed.reload()}}/>:undefined} sheetIcon={Plus}
+      version={appVersion} nav={nav} fab={fab} toast={toast}
+      banner={driverOn&&tr.active?<ActiveTripBar trip={tr.active} onEnd={()=>setEndTrip(tr.active)}/>:undefined}
+      overlay={driverOn?<>
+        {tv&&<TripDetail trip={tv} notas={tr.notas} onClose={()=>setTripView(null)} onEnd={t=>setEndTrip(t)} onOpenNota={setNotaView}/>}
+        {notaView&&<NotaDetail nota={notaView} onClose={()=>setNotaView(null)}/>}
+        {addFuel&&fuelSheet(()=>setAddFuel(false))}
+        {endTrip&&<EndTripSheet trip={tr.trips.find(t=>t.id===endTrip.id)||endTrip} userId={session.user.id} who={nm} onClose={()=>setEndTrip(null)} onClosed={()=>{void tr.reload()}} onDone={()=>{setEndTrip(null);void tr.reload();say('Perjalanan selesai')}}/>}
+      </>:undefined}
       modes={activeWorkspaces.map(r=>({id:r,label:roleLabels[r]||r}))} mode={workspaceRole} onMode={r=>{setWorkspaceRole(r);setActive('overview')}}
-      loading={loading||feed.loading} notice={notice} onGo={()=>setNewRequest(n=>n+1)} onRefresh={()=>{void refresh();void feed.reload();void pom.reload()}}
+      loading={loading||feed.loading} notice={notice} onRefresh={()=>{void refresh();void feed.reload();void tr.reload()}}
       onLogout={performLogout} onVersionTap={versionTap}/>
   }
   return <div className={'app-shell'+(flMode?' fl-mode':'')}>
@@ -608,9 +627,7 @@ function Application({session,onLogout}:{session:SessionData;onLogout:()=>Promis
     {!allowedPaths.has(active)?<RoleHome role={workspaceRole} fullName={textValue(session.profile||{},'full_name')} onNavigate={navigate}/>
       : active==='overview'?['APP_ADMIN','HEAD_LOGISTICS','SITE_LOGISTICS_ADMIN'].includes(workspaceRole)
         ?<TankMonitor canImport onNavigate={navigate} canRegister={workspaceRole==='APP_ADMIN'||workspaceRole==='HEAD_LOGISTICS'} isSuper={workspaceRole==='APP_ADMIN'}/>
-        :flMode?goFront
         :<RoleHome role={workspaceRole} fullName={textValue(session.profile||{},'full_name')} onNavigate={navigate}/>
-      : active==='home-go'?goFront
       : active==='tank-station'&&['APP_ADMIN','HEAD_LOGISTICS'].includes(workspaceRole)?<TankStationPage data={data} onReload={refresh} isSuper={workspaceRole==='APP_ADMIN'}/>
       : active==='nota-bbm'&&notaUnlocked&&['DRIVER_OPERATOR','FUEL_ATTENDANT'].includes(workspaceRole)?<NotaBbmPage data={data} userId={session.user.id}/>
       : active==='tank-monitor'&&['APP_ADMIN','HEAD_LOGISTICS','SITE_LOGISTICS_ADMIN'].includes(workspaceRole)?<TankMonitor canImport onNavigate={navigate} canRegister={workspaceRole==='APP_ADMIN'||workspaceRole==='HEAD_LOGISTICS'} isSuper={workspaceRole==='APP_ADMIN'}/>

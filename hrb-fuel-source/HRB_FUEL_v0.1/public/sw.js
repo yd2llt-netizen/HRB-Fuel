@@ -1,10 +1,10 @@
-/* HRB FAST service worker — v0.14.1
+/* HRB FAST service worker — v0.15.0
  * - Halaman (navigasi): network-first → selalu versi terbaru saat online, cadangan cache saat offline.
  * - /assets/* (file hash Vite): cache-first (aman karena nama file berubah tiap build).
  * - Peta (Leaflet unpkg + tile OSM) & font Google: stale-while-revalidate, dibatasi jumlahnya.
  * - Supabase (data, login, foto) TIDAK pernah di-cache.
  */
-const VERSION = 'hrb-fast-v0.14.1'
+const VERSION = 'hrb-fast-v0.15.0'
 const SHELL = VERSION + '-shell'
 const ASSETS = 'hrb-fast-assets'
 const EXTRA = 'hrb-fast-extra'
@@ -83,4 +83,14 @@ self.addEventListener('fetch', event => {
       url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com') {
     event.respondWith(staleWhileRevalidate(req, EXTRA))
   }
+})
+
+// Ketuk notifikasi pengingat perjalanan: fokuskan jendela aplikasi, atau buka baru.
+self.addEventListener('notificationclick', event => {
+  event.notification.close()
+  event.waitUntil((async () => {
+    const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+    for (const c of all) { if ('focus' in c) return c.focus() }
+    return self.clients.openWindow('/')
+  })())
 })

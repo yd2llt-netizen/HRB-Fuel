@@ -29,7 +29,8 @@ export type NotaPurchase={
  site_id?:string|null;site_name?:string|null;fuel_type:string;liters:number;
  price_per_liter:number|null;total_rp:number;meter_type:string;meter_value:number|null;
  latitude:number|null;longitude:number|null;gps_accuracy_m?:number|null;location_manual:boolean;
- place_note:string;photo_path:string;meter_photo_path?:string;note:string;purchased_at:string
+ place_note:string;photo_path:string;meter_photo_path?:string;note:string;purchased_at:string;
+ trip_id?:string|null;trip_code?:string|null;trip_destination?:string|null
 }
 type MapNota={kind:'NOTA';id:string;lat:number;lng:number;label:string;who:string;liters:number;total_rp:number;manual:boolean;at:string;site:string|null}
 type MapTank={kind:'TANGKI';id:string;lat:number;lng:number;label:string;site:string|null;fills:number;liters:number;last_at:string}
@@ -55,7 +56,7 @@ const localNow=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezone
 export function errText(e:unknown){
  if(e&&typeof e==='object'){
   const o=e as Record<string,unknown>
-  if(o.code==='PGRST202')return 'SQL HRB_FUEL_v0.8_nota_bbm.sql belum terpasang di Supabase.'
+  if(o.code==='PGRST202')return /trip/i.test(String(o.message||''))?'SQL HRB_FAST_v0.15_perjalanan.sql belum terpasang di Supabase.':'SQL HRB_FUEL_v0.8_nota_bbm.sql belum terpasang di Supabase.'
   const m=[o.message,o.details,o.hint].filter((x):x is string=>typeof x==='string'&&x.trim().length>0)
   if(m.length){
    const t=m.join(' | ')
@@ -90,8 +91,8 @@ export async function compressPhoto(file:File,stamp:string[]):Promise<Blob>{
 }
 
 export function unitLabel(u:DataRow){
- return [textValue(u,'registration_plate'),textValue(u,'unit_code'),[textValue(u,'brand'),textValue(u,'model')].filter(Boolean).join(' ')]
-  .filter(Boolean).join(' · ')
+ const parts=[textValue(u,'registration_plate'),textValue(u,'unit_code'),[textValue(u,'brand'),textValue(u,'model')].filter(Boolean).join(' ')].filter(Boolean)
+ return parts.filter((x,i)=>parts.findIndex(y=>y.replace(/\s+/g,'').toLowerCase()===x.replace(/\s+/g,'').toLowerCase())===i).join(' · ')
 }
 
 export function NotaPhotoModal({path,title,onClose}:{path:string;title:string;onClose:()=>void}){

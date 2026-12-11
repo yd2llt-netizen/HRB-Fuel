@@ -1,50 +1,68 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Check, LogOut, Plus, RefreshCw, UserRound, X, type LucideIcon } from 'lucide-react'
 import { FuelFront } from './FuelFront'
+import { ModeDots, setFmode, useFmode, type FMode } from './Pager'
 import { ThemeToggle, useShell } from './theme'
 import { forgetAccount, listAccounts, switchAccount } from './accounts'
 import { supabase } from './lib'
 
-export type ShellApi={goTab:(id:string)=>void;openSheet:()=>void}
-export type NavItem={id:string;label:string;icon:LucideIcon;node:ReactNode|((api:ShellApi)=>ReactNode)}
+export type ShellApi={goTab:(id:string)=>void}
+export type NavItem={id:string;label:string;icon:LucideIcon;pager?:boolean;node:ReactNode|((api:ShellApi)=>ReactNode)}
+export type Fab={icon:LucideIcon;label:(m:FMode)=>string;sheet:(m:FMode,close:()=>void)=>ReactNode}
 const SKIP='hrb_fast_skip_front'
 
-/** Cangkang mobile Driver / Atasan: layar GO -> beranda -> navigasi bawah, gaya FuelLog. */
-export function SimpleShell({name,roleText,currentId,version,nav,sheet,sheetIcon:SheetIcon,modes,mode,onMode,loading,notice,onGo,onRefresh,onLogout,onVersionTap}:{
- name:string;roleText:string;currentId:string;version:string;nav:NavItem[]
- sheet?:(close:()=>void)=>ReactNode;sheetIcon?:LucideIcon
+function FabButton({fab,onOpen}:{fab:Fab;onOpen:(m:FMode)=>void}){
+ const m=useFmode(),I=fab.icon
+ return <button className="fl2-plus" onClick={()=>onOpen(m)} aria-label={fab.label(m)}><span className="fl2-plus-c"><I size={28} strokeWidth={2.4}/></span><b>{fab.label(m)}</b></button>
+}
+
+/** Cangkang mobile Driver / Atasan: layar GO sekali di awal, lalu beranda dengan navigasi bawah. */
+export function SimpleShell({name,roleText,currentId,version,nav,fab,banner,overlay,toast,modes,mode,onMode,loading,notice,onRefresh,onLogout,onVersionTap}:{
+ name:string;roleText:string;currentId:string;version:string;nav:NavItem[];fab?:Fab;banner?:ReactNode;overlay?:ReactNode;toast?:{id:number;text:string}|null
  modes:{id:string;label:string}[];mode:string;onMode:(id:string)=>void
- loading:boolean;notice:string;onGo:()=>void;onRefresh:()=>void;onLogout:()=>Promise<void>;onVersionTap:()=>void
+ loading:boolean;notice:string;onRefresh:()=>void;onLogout:()=>Promise<void>;onVersionTap:()=>void
 }){
  useShell('fl')
- const [view,setView]=useState<'front'|'main'>(()=>{
-  try{if(sessionStorage.getItem(SKIP)){sessionStorage.removeItem(SKIP);return 'main'}}catch{/* abaikan */}
-  return 'front'
+ const [front,setFront]=useState(()=>{
+  try{if(sessionStorage.getItem(SKIP)){sessionStorage.removeItem(SKIP);return false}}catch{/* abaikan */}
+  return true
  })
  const [tab,setTab]=useState(nav[0]?.id||'akun')
- const [sheetOpen,setSheetOpen]=useState(false)
- if(view==='front')return <div className="ff-public"><FuelFront version={version} onVersionTap={onVersionTap} onGo={()=>{onGo();setView('main')}}/></div>
+ const [sheet,setSheet]=useState<FMode|null>(null)
+ const [tt,setTt]=useState<{id:number;text:string}|null>(null)
+ useEffect(()=>{setFmode('trip');return()=>setFmode('trip')},[])
+ useEffect(()=>{
+  if(!toast)return
+  setTt(toast)
+  const id=window.setTimeout(()=>setTt(x=>x&&x.id===toast.id?null:x),3600)
+  return()=>window.clearTimeout(id)
+ },[toast])
+ if(front)return <div className="ff-public"><FuelFront version={version} onVersionTap={onVersionTap} onGo={()=>setFront(false)}/></div>
  const items:NavItem[]=[...nav,{id:'akun',label:'Akun',icon:UserRound,node:<Akun currentId={currentId} modes={modes} mode={mode} onMode={onMode} onLogout={onLogout}/>}]
  const cur=items.find(i=>i.id===tab)||items[0]
- const half=sheet?Math.ceil((items.length)/2):items.length
- const left=items.slice(0,sheet?Math.min(2,half):items.length),right=sheet?items.slice(left.length):[]
+ const split=fab?Math.min(2,items.length):items.length
+ const left=items.slice(0,split),right=fab?items.slice(split):[]
  const first=(name||'').trim().split(/\s+/)[0]
- const NavBtn=({i}:{i:NavItem})=><button className={cur.id===i.id?'on':''} onClick={()=>setTab(i.id)}><i.icon size={21}/><span>{i.label}</span></button>
- return <div className="fl2 enter">
+ const navBtn=(i:NavItem)=><button key={i.id} className={cur.id===i.id?'on':''} onClick={()=>setTab(i.id)}><i.icon size={21}/><span>{i.label}</span></button>
+ return <div className="fl2">
   <header className="fl2-hdr">
-   <button className="fl2-logo" onClick={()=>setView('front')} aria-label="Layar GO"><img src="/fast-logo.svg" alt="" draggable={false}/></button>
+   <span className="fl2-logo"><img src="/fast-logo.svg" alt="" draggable={false}/></span>
    <div className="fl2-who"><b>HRB FAST</b><small>Halo, {first||roleText}</small></div>
    <button className="fl2-ib" onClick={onRefresh} disabled={loading} aria-label="Muat ulang"><RefreshCw size={18} className={loading?'spin':''}/></button>
    <ThemeToggle className="fl2-ib"/>
   </header>
   {notice&&<div className="fl2-note"><Check size={15}/>{notice}</div>}
-  <main className="fl2-main" key={cur.id}>{typeof cur.node==='function'?cur.node({goTab:setTab,openSheet:()=>setSheetOpen(true)}):cur.node}</main>
+  {cur.id!=='home'&&banner}
+  <main className="fl2-main" key={cur.id}>{typeof cur.node==='function'?cur.node({goTab:setTab}):cur.node}</main>
   <nav className="fl2-nav" aria-label="Navigasi">
-   {left.map(i=><NavBtn key={i.id} i={i}/>)}
-   {sheet&&SheetIcon&&<button className="fl2-plus" onClick={()=>setSheetOpen(true)} aria-label="GO pengajuan baru"><SheetIcon size={26}/><span>GO</span></button>}
-   {right.map(i=><NavBtn key={i.id} i={i}/>)}
+   {left.map(navBtn)}
+   {fab&&<FabButton fab={fab} onOpen={setSheet}/>}
+   {right.map(navBtn)}
+   {fab&&<ModeDots hidden={!cur.pager}/>}
   </nav>
-  {sheet&&sheetOpen&&sheet(()=>setSheetOpen(false))}
+  {tt&&<div className="fl2-toast" key={tt.id} role="status">{tt.text}</div>}
+  {fab&&sheet&&fab.sheet(sheet,()=>setSheet(null))}
+  {overlay}
  </div>
 }
 

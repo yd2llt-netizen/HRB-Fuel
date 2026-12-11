@@ -12,15 +12,15 @@ export const workspaceOrder=[
 
 export const workspacePaths:Record<string,readonly string[]>={
  APP_ADMIN:[
-  'overview','home-go','accounts','approval-map','fuel-requests','fuel-attendant',
+  'overview','accounts','approval-map','fuel-requests','fuel-attendant',
   'tank-monitor','fuel-inventory','sites','departments','site_departments',
   'tank-station','units','nota-admin'
  ],
  HEAD_LOGISTICS:[
-  'overview','home-go','fuel-requests','my-signature','tank-monitor','fuel-inventory',
+  'overview','fuel-requests','my-signature','tank-monitor','fuel-inventory',
   'fuel-opening','fuel-attendant','tank-station','units','nota-admin'
  ],
- SITE_LOGISTICS_ADMIN:['overview','home-go','fuel-requests','fuel-attendant','my-signature','tank-monitor','fuel-inventory','units','nota-admin'],
+ SITE_LOGISTICS_ADMIN:['overview','fuel-requests','fuel-attendant','my-signature','tank-monitor','fuel-inventory','units','nota-admin'],
  DEPARTMENT_APPROVER:['overview','fuel-requests','my-signature'],
  FUEL_ATTENDANT:['overview','fuel-attendant','fuel-requests','nota-bbm'],
  DRIVER_OPERATOR:['overview','fuel-requests','nota-bbm'],

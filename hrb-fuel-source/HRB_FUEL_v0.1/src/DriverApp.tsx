@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
-import { AlertCircle, ArrowRight, Check, ChevronRight, Droplets, Gauge, MapPin, Search, Truck, X } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { AlertCircle, Check, ChevronRight, Droplets, Gauge, MapPin, Search, Truck } from 'lucide-react'
 import { supabase, textValue, type DataMap } from './lib'
+import { Screen } from './TripApp'
 
 export type Req={id:string;unit_label:string;station_label:string;purpose:string;requested_liters:number;current_liters:number;status:string;created_at:string;meter_type:string|null;meter_start:number|null}
 export type OpenMeter={request_id:string;unit_label:string;meter_type:string}
@@ -33,26 +34,20 @@ export function useDriverFeed(enabled:boolean){
  return {rows,open,loading,reload}
 }
 
-export function DriverHome({name,rows,open,onGo,onHistory}:{name:string;rows:Req[];open:OpenMeter[];onGo:()=>void;onHistory:()=>void}){
- const [burst,setBurst]=useState(false)
+export function DriverHome({name,rows,open,onHistory}:{name:string;rows:Req[];open:OpenMeter[];onHistory:()=>void}){
  const month=new Date().toISOString().slice(0,7)
  const mine=rows.filter(r=>r.created_at.slice(0,7)===month)
  const liters=mine.filter(r=>['APPROVED','FILL','COMPLETED'].includes(r.status)).reduce((s,r)=>s+Number(r.current_liters||0),0)
  const waiting=rows.filter(r=>['REQUEST','SITE','DEPT','HEAD'].includes(r.status)).length
- function go(){if(burst)return;setBurst(true);setTimeout(()=>{setBurst(false);onGo()},420)}
  return <div className="d-home">
   {open.length>0&&<button className="d-alert" onClick={onHistory}><AlertCircle size={18}/><span><b>KM/HM akhir belum diisi</b><small>{open[0].unit_label}{open.length>1?` +${open.length-1}`:''}</small></span><ChevronRight size={18}/></button>}
-  <button className={'d-go'+(burst?' burst':'')} onClick={go} aria-label="GO, pengajuan baru">
-   <span className="d-go-glow"/><span className="d-go-wave"/><span className="d-go-wave w2"/>
-   <span className="d-go-t"><b>GO</b><small>Pengajuan baru</small></span><ArrowRight className="d-go-arrow" size={26}/>
-  </button>
   <div className="d-stats">
    <div><small>Bulan ini</small><b>{L(liters)}<em> L</em></b><i>disetujui</i></div>
    <div><small>Pengajuan</small><b>{mine.length}</b><i>bulan ini</i></div>
    <div><small>Menunggu</small><b>{waiting}</b><i>diproses</i></div>
   </div>
   <div className="d-sec"><h3>Terakhir, {name.split(' ')[0]||'Anda'}</h3><button onClick={onHistory}>Lihat semua</button></div>
-  {rows.length===0&&<p className="d-empty">Belum ada pengajuan. Tekan <b>GO</b> untuk memulai.</p>}
+  {rows.length===0&&<p className="d-empty">Belum ada pengajuan. Tekan <b>Ajukan</b> di bawah untuk memulai.</p>}
   <ul className="d-list">{rows.slice(0,5).map(r=>{const [t,tone]=label[r.status]||[r.status,'wait'];return <li key={r.id} className={tone}>
    <span className="d-ic"><Droplets size={18}/></span><span className="d-m"><b>{r.unit_label}</b><small>{r.station_label} · {when(r.created_at)}</small></span>
    <span className="d-r"><b>{L(r.current_liters||r.requested_liters)} L</b><i className={'d-chip '+tone}>{t}</i></span></li>})}</ul>
@@ -84,8 +79,8 @@ export function GoSheet({data,onClose,onDone}:{data:DataMap;onClose:()=>void;onD
  const meterOk=meter.trim()!==''&&Number.isFinite(Number(meter))&&Number(meter)>=0
  const finalPurpose=[purpose,detail.trim()].filter(Boolean).join(' · ')
  const ready=!!sel&&['KM','HM'].includes(mt)&&!!state&&!state.blocked&&!checking&&meterOk&&!!station&&Number(liters)>0&&finalPurpose.length>=3
- async function submit(e:FormEvent){
-  e.preventDefault();const c=supabase;if(!c||!ready||busy)return
+ async function submit(){
+  const c=supabase;if(!c||!ready||busy)return
   setBusy(true);setErr('')
   try{
    const r=await c.rpc('hrb_v072_submit',{p_id:id,p_unit:unit,p_station:station,p_liters:Number(liters),p_purpose:finalPurpose,p_meter_type:mt,p_meter_start:Number(meter)})
@@ -93,10 +88,10 @@ export function GoSheet({data,onClose,onDone}:{data:DataMap;onClose:()=>void;onD
    setDone(true);setTimeout(onDone,1300)
   }catch(x){setErr(explain(x))}finally{setBusy(false)}
  }
- return <div className="d-sheet" role="dialog" aria-modal="true" aria-label="GO pengajuan baru">
-  <header><button className="icon-button" onClick={onClose} aria-label="Tutup"><X size={22}/></button><div><b>GO</b><small>Pengajuan baru</small></div></header>
-  {done?<div className="d-done"><span><Check size={46}/></span><b>Terkirim</b><small>Menunggu pemeriksaan admin</small></div>
-  :<form onSubmit={e=>void submit(e)}>
+ if(done)return <div className="d-sheet" role="dialog" aria-modal="true" aria-label="Pengajuan terkirim"><div className="d-body"><div className="d-in"><div className="d-done"><span><Check size={46}/></span><b>Terkirim</b><small>Menunggu pemeriksaan admin</small></div></div></div></div>
+ return <Screen title="Ajukan" sub="Pengisian dari tangki site" onClose={onClose} footer={<>
+   {err&&<div className="d-warn big"><AlertCircle size={16}/>{err}</div>}
+   <button className="d-gobtn" disabled={!ready||busy} onClick={()=>void submit()}>{busy?'Mengirim…':'Kirim pengajuan'}</button></>}>
    <section className="d-card">
     <h4><Truck size={16}/>Kendaraan / mesin</h4>
     {sel?<div className="d-picked"><span><b>{textValue(sel,'unit_code')}</b><small>{textValue(sel,'registration_plate')||'—'} · {[textValue(sel,'brand'),textValue(sel,'model')].filter(Boolean).join(' ')||mt}</small></span><button type="button" onClick={()=>setUnit('')}>Ganti</button></div>
@@ -127,8 +122,5 @@ export function GoSheet({data,onClose,onDone}:{data:DataMap;onClose:()=>void;onD
     <div className="d-chips">{PURPOSES.map(p=><button type="button" key={p} className={purpose===p?'on':''} onClick={()=>setPurpose(purpose===p?'':p)}>{p}</button>)}</div>
     <input className="d-txt" value={detail} onChange={e=>setDetail(e.target.value)} placeholder="Tujuan / catatan singkat"/>
    </section>
-   {err&&<div className="d-warn big"><AlertCircle size={16}/>{err}</div>}
-   <div className="d-submit"><button className="d-gobtn" disabled={!ready||busy}>{busy?'Mengirim…':'GO'}</button></div>
-  </form>}
- </div>
+ </Screen>
 }

@@ -1,9 +1,9 @@
 {
   "app": "HRB FAST",
-  "ui": "v0.14.1",
-  "feature": "Layar depan GO + geser, monitoring tangki ala DashLog (impor/ekspor Excel berumus), peta BBM untuk admin, model 5 peran (tampilan), UI mobile ringkas.",
+  "ui": "v0.15.0",
+  "feature": "Perjalanan driver ala Fuel Log 1 (GO, selesai perjalanan, KM awal/akhir, PNG, nota, pengingat), layout sheet tanpa footer melayang, animasi lebih ringan.",
   "requires_sql": "database/HRB_FUEL_v0.8_nota_bbm.sql",
-  "optional_sql": "database/HRB_FAST_v0.13_pom_foto_meter.sql",
-  "sql_change": false,
-  "note": "Frontend. Impor riwayat butuh SQL opsional. Peran lama di database tidak diubah."
+  "optional_sql": "database/HRB_FAST_v0.15_perjalanan.sql",
+  "sql_change": true,
+  "note": "Butuh SQL v0.15 (sudah dijalankan di database HRB FAST; arsip di folder database). Peran lama di database tidak diubah."
 }
