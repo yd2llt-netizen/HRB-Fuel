@@ -1,8 +1,8 @@
 /* HRB FAST v0.12 · penyempurnaan UI semua peran + tema gelap. Dimuat paling akhir. */
-:root{--p-focus:0 0 0 3px #2563eb40}
+:root{--p-focus:0 0 0 3px #3a6fb840}
 :where(button,input,select,textarea,a):focus-visible{outline:none;box-shadow:var(--p-focus)}
 .btn{border-radius:12px;font-weight:700;letter-spacing:.005em}
-.btn.primary{box-shadow:0 8px 18px -10px #1d4ed8}
+.btn.primary{box-shadow:0 8px 18px -10px #2a5ea8}
 .icon-button{border-radius:12px}
 .panel,.master-panel{border:1px solid var(--u-line)}
 .page-title h1{font-size:clamp(22px,4.6vw,28px);letter-spacing:-.01em}
@@ -171,12 +171,12 @@ html[data-theme=dark] .d-warn{background:#401a14;color:#ff8c78}
 .ac-st.on{background:#dff1e8;color:#26705a}.ac-st.off{background:#e6eef9;color:#3b64a0}
 .ac-roles{display:flex;flex-wrap:wrap;gap:6px}
 .ac-role{font-size:11.5px;font-weight:700;border-radius:999px;padding:4px 10px;background:#e6ebf5;color:#34456b}
-.ac-role.APP_ADMIN{background:#1d4ed8;color:#fff}.ac-role.HEAD_LOGISTICS{background:#fdf0d4;color:#8a5a06}
+.ac-role.APP_ADMIN{background:#2a5ea8;color:#fff}.ac-role.HEAD_LOGISTICS{background:#fdf0d4;color:#8a5a06}
 .ac-act{display:flex;gap:8px;flex-wrap:wrap}
 .ac-checks{display:flex;flex-direction:column;gap:6px}
 .ac-checks label{display:flex;align-items:center;gap:10px;border:1.5px solid var(--u-line);border-radius:12px;padding:10px 12px;min-height:44px;font-weight:600;font-size:13.5px;color:var(--u-ink)}
-.ac-checks label.on{border-color:var(--u-blue2);background:#2563eb12}
-.ac-checks input{width:18px;height:18px;accent-color:#1d4ed8}
+.ac-checks label.on{border-color:var(--u-blue2);background:#3a6fb812}
+.ac-checks input{width:18px;height:18px;accent-color:#2a5ea8}
 .ac-checks.single{display:block}
 .ts-two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 

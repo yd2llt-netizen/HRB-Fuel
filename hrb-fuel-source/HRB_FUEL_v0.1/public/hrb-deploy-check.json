@@ -1,7 +1,7 @@
 {
   "app": "HRB FAST",
-  "ui": "v0.16.1",
-  "feature": "Voucher BBM dengan nomor otomatis berurutan per site (format diatur Super Admin) dan cetak 3 lembar; Manajemen Akun per stasiun/tangki (atasan, admin, petugas, driver dalam satu menu); tombol pilih \"Isi di POM / Isi di Tangki\" menggantikan geser; tema gelap/terang mengikuti pengaturan HP. Layar depan: logo aplikasi dihapus, logo perusahaan diturunkan (ketuk 3x tetap membuka mode admin).",
+  "ui": "v0.16.2",
+  "feature": "Tema baru \"Navy Rimba\": palet terang & gelap terpadu (navy korporat, biru baja jalur SPBU, hijau zamrud jalur Tangki, aksen emas tipis), otomatis mengikuti mode gelap/terang HP. Tombol tema berputar Otomatis (ikut HP) → Terang → Gelap dengan keterangan singkat. Latar mode gelap tanpa kilatan terang, warna bilah browser/PWA menyesuaikan, mendukung kontras tinggi dan animasi dikurangi. Sebelumnya: unit boleh diisi di stasiun mana pun (pengaman scan QR operator), layar depan tanpa logo aplikasi, istilah POM diganti SPBU.",
   "requires_sql": "database/HRB_FAST_v0.16_voucher_tim.sql",
   "optional_sql": "database/HRB_FAST_v0.16_voucher_tim.sql",
   "sql_change": true,

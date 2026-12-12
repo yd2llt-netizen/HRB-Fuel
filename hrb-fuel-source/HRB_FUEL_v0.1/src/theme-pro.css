@@ -1,0 +1,88 @@
+/* HRB FAST v0.16.2 · Tema "Navy Rimba" — dimuat paling akhir.
+ * Satu sistem warna untuk terang & gelap, mengikuti mode HP (lihat theme.tsx):
+ *   navy korporat sebagai kerangka, biru baja untuk jalur SPBU, hijau zamrud untuk jalur Tangki,
+ *   emas lembut (logo HRB) sebagai aksen tipis. Kontras teks ≥ 4.5:1.
+ * Cara mundur: hapus import './theme-pro.css' di main.tsx. */
+
+/* ---------- token dasar ---------- */
+:root{
+ --hx-navy:#0d1a31;--hx-navy2:#1b3157;--hx-gold:#c9a24a;--hx-gold2:#e6c97f;
+ --u-navy:#0d1a31;--u-navy2:#1b3157;--u-blue:#3a6fb8;--u-blue2:#2a5ea8;--u-gold:#c9a24a;
+ --u-bg:#f2f5f9;--u-line:#e2e8f0;--u-mut:#64748b;--u-ink:#162033;--u-ok:#1f8a63;--u-bad:#b4443a
+}
+
+/* ---------- shell mobile (driver · atasan · petugas): terang ---------- */
+.fl2,.ff-public,.d-sheet{
+ --f-bg:#f2f5f9;--f-card:#fff;--f-line:#e2e8f0;--f-ink:#162033;--f-mut:#64748b;
+ --f-or:#2a5ea8;--f-or2:#4a7fc9;--f-navy:#0d1a31;--f-navy2:#1b3157;--f-blue:#4a7fc9;
+ --f-ok:#1f8a63;--f-bad:#b4443a;--f-chip:#eaf0f8;--f-gold:#c9a24a;
+ --f-sh:0 1px 2px #0d1a310a,0 12px 28px -20px #0d1a3159
+}
+html[data-fmode=tank] .fl2,html[data-fmode=tank] .d-sheet{
+ --f-or:#1b7f62;--f-or2:#35a07f;--f-navy:#0e2620;--f-navy2:#1a4638;
+ --f-bg:#f1f6f4;--f-line:#dbe7e1;--f-chip:#e6f1ec;--f-ink:#16261f;--f-mut:#5f786d
+}
+/* ---------- shell mobile: gelap ---------- */
+html[data-theme=dark] .fl2,html[data-theme=dark] .ff-public,html[data-theme=dark] .d-sheet{
+ --f-bg:#080d16;--f-card:#101826;--f-line:#1f2c42;--f-chip:#16213a;--f-ink:#e9eef6;--f-mut:#97a5bb;
+ --f-or:#5b8fd9;--f-or2:#7aa7e8;--f-navy:#0b1426;--f-navy2:#142544;--f-ok:#43b892;--f-bad:#ef8a7c;
+ --f-sh:0 10px 26px -18px #000;
+ --u-card:#101826;--u-line:#1f2c42;--u-ink:#e9eef6;--u-mut:#97a5bb;--u-bg:#080d16
+}
+html[data-theme=dark][data-fmode=tank] .fl2,html[data-theme=dark][data-fmode=tank] .d-sheet{
+ --f-bg:#070f0c;--f-card:#0f1a15;--f-line:#1b3028;--f-chip:#15251e;--f-ink:#e4f0ea;--f-mut:#92aa9f;
+ --f-or:#3fb08a;--f-or2:#5cc7a2;--f-navy:#0a1d17;--f-navy2:#123228
+}
+
+/* ---------- sentuhan elegan (aksen emas tipis, kedalaman halus) ---------- */
+.fl2-hdr{background:linear-gradient(160deg,var(--f-navy),var(--f-navy2));
+ box-shadow:inset 0 -1px 0 #d9b45a55,0 12px 26px -18px #060d1c}
+.fl2-nav button.on::after{background:linear-gradient(90deg,var(--hx-gold),var(--hx-gold2))}
+.pg-switch button.on{background:linear-gradient(135deg,var(--f-or),var(--f-or2));
+ box-shadow:0 8px 16px -10px var(--f-or),inset 0 1px 0 #ffffff33}
+.fl2-plus-c{background:linear-gradient(135deg,var(--f-or),var(--f-or2));
+ box-shadow:0 12px 22px -8px color-mix(in srgb,var(--f-or) 80%,transparent),0 0 0 6px var(--f-card),0 0 0 7px #c9a24a55}
+.fl2 :is(input,select,textarea):focus,.d-sheet :is(input,select,textarea):focus{
+ outline:none;border-color:var(--f-or);box-shadow:0 0 0 3px color-mix(in srgb,var(--f-or) 24%,transparent)}
+html[data-theme=dark] .d-card,html[data-theme=dark] .rq-card,html[data-theme=dark] .fl2-nav{
+ box-shadow:var(--f-sh),inset 0 1px 0 #ffffff0a}
+html[data-theme=dark] .fl2{background-image:radial-gradient(120% 50% at 50% -8%,#16294766,transparent 62%);background-repeat:no-repeat}
+html[data-theme=dark][data-fmode=tank] .fl2{background-image:radial-gradient(120% 50% at 50% -8%,#12382c66,transparent 62%)}
+
+/* ---------- shell admin (classic) ---------- */
+.topbar{box-shadow:inset 0 -1px 0 #d9b45a44}
+html[data-theme=dark][data-shell=classic],html[data-theme=dark][data-shell=classic] body{background:#090e17}
+html[data-theme=dark][data-shell=classic] .main-layout{background:#090e17}
+
+/* ---------- tombol tema: indikator mode otomatis ---------- */
+.theme-toggle{position:relative}
+.theme-toggle[data-pref=auto]::after{content:'';position:absolute;right:7px;top:7px;width:6px;height:6px;border-radius:50%;
+ background:var(--hx-gold);box-shadow:0 0 0 2px var(--f-card,#fff)}
+.fl2-hdr .theme-toggle[data-pref=auto]::after,.ff-corner .theme-toggle[data-pref=auto]::after,.topbar .theme-toggle[data-pref=auto]::after{box-shadow:none}
+#hrb-theme-toast{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top,0px));transform:translate(-50%,-14px);z-index:9999;
+ background:#0d1a31ee;color:#fff;border:1px solid #d9b45a66;border-radius:999px;padding:9px 16px;font-size:12.5px;font-weight:650;
+ letter-spacing:.01em;opacity:0;pointer-events:none;transition:opacity .22s,transform .22s;backdrop-filter:blur(8px);max-width:90vw;text-align:center}
+#hrb-theme-toast.show{opacity:1;transform:translate(-50%,0)}
+
+/* ---------- adaptif sistem: kontras tinggi & animasi dikurangi ---------- */
+@media (prefers-reduced-motion:reduce){
+ *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+}
+@media (prefers-contrast:more){
+ .fl2,.ff-public,.d-sheet{--f-line:#8da0bd}
+ html[data-theme=dark] .fl2,html[data-theme=dark] .d-sheet{--f-line:#5a6f93;--f-mut:#c3cde0}
+}
+
+/* ---------- latar dasar: tidak ada kilatan terang saat tarik/geser layar di mode gelap ---------- */
+html[data-theme=dark],html[data-theme=dark] body{background:#080d16}
+html[data-theme=dark][data-fmode=tank],html[data-theme=dark][data-fmode=tank] body{background:#070f0c}
+html[data-theme=dark][data-shell=classic],html[data-theme=dark][data-shell=classic] body{background:#090e17}
+
+/* ---------- permukaan berisi (tombol, chip aktif, GO): isi lebih pekat agar teks putih kontras ≥ 4.5:1 ---------- */
+.fl2,.ff-public,.d-sheet{--f-fill:#2a5ea8;--f-fill2:#3a6dba}
+html[data-fmode=tank] .fl2,html[data-fmode=tank] .d-sheet{--f-fill:#1b7f62;--f-fill2:#23846a}
+html[data-theme=dark] .fl2,html[data-theme=dark] .ff-public,html[data-theme=dark] .d-sheet{--f-fill:#2f62ad;--f-fill2:#3a6dba}
+html[data-theme=dark][data-fmode=tank] .fl2,html[data-theme=dark][data-fmode=tank] .d-sheet{--f-fill:#1f7a5e;--f-fill2:#23846a}
+:is(.pg-switch button.on,.fl2-plus-c,.d-chips button.on,.d-gobtn,.d-btn:not(.ghost):not(.out),.d-go,.ss-av,
+ .fl2 .btn.primary,.fl2 :is(.rq-btn.main,.rq-btn.go),.fl2 .rq-card :is(.btn.primary,button.primary)){
+ background:linear-gradient(135deg,var(--f-fill),var(--f-fill2));color:#fff}

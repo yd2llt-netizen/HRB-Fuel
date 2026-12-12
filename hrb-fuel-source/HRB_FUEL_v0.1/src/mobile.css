@@ -10,7 +10,7 @@
  .topbar{background:#0f1e3a;border-bottom:0;height:auto;min-height:calc(58px + env(safe-area-inset-top,0px));padding:env(safe-area-inset-top,0px) 12px 0}
  .topbar-left{color:#9fb0d0}.topbar-left strong{color:#fff;font-size:15px}
  .topbar .icon-button{color:#c6d0e4}.topbar .icon-button:hover{background:#ffffff14}
- .user-avatar{background:linear-gradient(135deg,#1d4ed8,#2563eb);color:#fff}
+ .user-avatar{background:linear-gradient(135deg,#2a5ea8,#3a6fb8);color:#fff}
 
  /* ---------- judul halaman: tanpa paragraf penjelas ---------- */
  .page-title{flex-direction:row;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
@@ -31,7 +31,7 @@
  .role-home-link{flex-direction:column;align-items:flex-start;justify-content:space-between;gap:12px;min-height:112px;padding:14px;border-radius:18px;border-color:#e6eaf2;box-shadow:0 1px 2px #0f1e3a0a}
  .role-home-link small,.role-home-arrow{display:none}
  .role-home-link strong{font-size:13.5px;line-height:1.3;color:#0f1e3a}
- .role-home-link-icon{width:44px;height:44px;border-radius:14px;background:#e7eefe;color:#1d4ed8}
+ .role-home-link-icon{width:44px;height:44px;border-radius:14px;background:#e7eefe;color:#2a5ea8}
  .role-home-link:active,.btn:active,.small-action:active,.fl-tile:active{transform:scale(.97)}
 
  /* ---------- angka ringkas ---------- */
@@ -75,6 +75,6 @@
  /* ---------- navigasi bawah ---------- */
  .v06-mobile-bottom-nav{border-radius:20px;box-shadow:0 10px 30px #0f1e3a26}
  .v06-mobile-bottom-nav button{font-size:10px;font-weight:600;color:#6b7891}
- .v06-mobile-bottom-nav button.active{background:#e7eefe;color:#1d4ed8}
+ .v06-mobile-bottom-nav button.active{background:#e7eefe;color:#2a5ea8}
 }
 @media(prefers-reduced-motion:reduce){.page-content,.modal{animation:none}}

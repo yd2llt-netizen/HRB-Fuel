@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Moon, Sun } from 'lucide-react'
+import { Moon, Sun, SunMoon } from 'lucide-react'
 
 export type Theme='light'|'dark'
 const KEY='hrb_fast_theme'
@@ -24,12 +24,16 @@ export function applyTheme(t:Theme){
  if(!cs){cs=document.createElement('meta');cs.setAttribute('name','color-scheme');document.head.appendChild(cs)}
  cs.setAttribute('content',t==='dark'?'dark':'only light')
  const meta=document.querySelector('meta[name="theme-color"]')
- if(meta)meta.setAttribute('content',t==='dark'?'#0b1220':'#0f1e3a')
+ if(meta)meta.setAttribute('content',t==='dark'?'#080d16':'#0d1a31')
 }
-export function setTheme(t:Theme){
- try{localStorage.setItem(KEY,t)}catch{/* penyimpanan diblokir */}
- applyTheme(t);window.dispatchEvent(new Event('hrb-theme'))
+/** 'auto' = ikuti mode gelap/terang bawaan HP; 'light'/'dark' = dipaksa pengguna. */
+export type Pref='auto'|'light'|'dark'
+export function currentPref():Pref{return stored()||'auto'}
+export function setPref(p:Pref){
+ try{if(p==='auto')localStorage.removeItem(KEY);else localStorage.setItem(KEY,p)}catch{/* penyimpanan diblokir */}
+ applyTheme(currentTheme());window.dispatchEvent(new Event('hrb-theme'))
 }
+export function setTheme(t:Theme){setPref(t)}
 export function initTheme(){
  applyTheme(currentTheme())
  // Bila pengguna belum memilih, ikuti perubahan mode gelap/terang HP secara langsung.
@@ -41,13 +45,25 @@ export function initTheme(){
  window.addEventListener('pageshow',()=>applyTheme(currentTheme()))
 }
 
-/** Satu tombol, hanya simbol: matahari = ke terang, bulan = ke gelap. Sebelum dipilih, tema mengikuti HP. */
+const PREF_LABEL:Record<Pref,string>={auto:'Tema otomatis (ikut HP)',light:'Tema terang',dark:'Tema gelap'}
+const NEXT:Record<Pref,Pref>={auto:'light',light:'dark',dark:'auto'}
+let toastTimer=0
+function flash(msg:string){
+ try{
+  let el=document.getElementById('hrb-theme-toast')
+  if(!el){el=document.createElement('div');el.id='hrb-theme-toast';el.setAttribute('role','status');el.setAttribute('aria-live','polite');document.body.appendChild(el)}
+  el.textContent=msg;el.classList.add('show')
+  window.clearTimeout(toastTimer);toastTimer=window.setTimeout(()=>el&&el.classList.remove('show'),1800)
+ }catch{/* tidak kritis */}
+}
+
+/** Satu tombol, tiga mode berputar: Otomatis (ikut HP) → Terang → Gelap. Simbol menunjukkan mode yang sedang aktif. */
 export function ThemeToggle({className=''}:{className?:string}){
- const [t,setT]=useState<Theme>(currentTheme)
- useEffect(()=>{const f=()=>setT(currentTheme());window.addEventListener('hrb-theme',f);return()=>window.removeEventListener('hrb-theme',f)},[])
- const dark=t==='dark'
- return <button type="button" className={'theme-toggle '+className} onClick={()=>setTheme(dark?'light':'dark')} aria-label={dark?'Tema terang':'Tema gelap'}>
-  {dark?<Sun size={19}/>:<Moon size={19}/>}
+ const [p,setP]=useState<Pref>(currentPref)
+ useEffect(()=>{const f=()=>setP(currentPref());window.addEventListener('hrb-theme',f);return()=>window.removeEventListener('hrb-theme',f)},[])
+ function next(){const n=NEXT[p];setPref(n);flash(PREF_LABEL[n])}
+ return <button type="button" className={'theme-toggle '+className} data-pref={p} onClick={next} aria-label={PREF_LABEL[p]+'. Ketuk untuk mengganti.'} title={PREF_LABEL[p]}>
+  {p==='auto'?<SunMoon size={19}/>:p==='dark'?<Moon size={19}/>:<Sun size={19}/>}
  </button>
 }
 
