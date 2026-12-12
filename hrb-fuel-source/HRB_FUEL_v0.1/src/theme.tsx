@@ -5,15 +5,15 @@ export type Theme='light'|'dark'
 const KEY='hrb_fast_theme'
 const MQ='(prefers-color-scheme: dark)'
 
-/** Pilihan yang disimpan pengguna ('light'/'dark'), atau null bila belum pernah memilih. */
-function stored():Theme|null{
- try{const v=localStorage.getItem(KEY);return v==='dark'||v==='light'?v:null}catch{return null}
+/** Pilihan yang disimpan pengguna ('light' | 'dark' | 'auto'), atau null bila belum pernah memilih. */
+function stored():Pref|null{
+ try{const v=localStorage.getItem(KEY);return v==='dark'||v==='light'||v==='auto'?v:null}catch{return null}
 }
 function systemTheme():Theme{
  try{return window.matchMedia&&window.matchMedia(MQ).matches?'dark':'light'}catch{return 'light'}
 }
-/** Belum memilih = ikut mode gelap/terang bawaan HP; sudah memilih = pilihan itu yang dipakai. */
-export function currentTheme():Theme{return stored()||systemTheme()}
+/** Bawaan = Terang (tampilan sama di semua HP, apa pun mode HP-nya). 'Otomatis' hanya aktif bila pengguna memilihnya sendiri. */
+export function currentTheme():Theme{const p=stored()||'light';return p==='auto'?systemTheme():p}
 
 export function applyTheme(t:Theme){
  const root=document.documentElement
@@ -28,25 +28,25 @@ export function applyTheme(t:Theme){
 }
 /** 'auto' = ikuti mode gelap/terang bawaan HP; 'light'/'dark' = dipaksa pengguna. */
 export type Pref='auto'|'light'|'dark'
-export function currentPref():Pref{return stored()||'auto'}
+export function currentPref():Pref{return stored()||'light'}
 export function setPref(p:Pref){
- try{if(p==='auto')localStorage.removeItem(KEY);else localStorage.setItem(KEY,p)}catch{/* penyimpanan diblokir */}
+ try{localStorage.setItem(KEY,p)}catch{/* penyimpanan diblokir */}
  applyTheme(currentTheme());window.dispatchEvent(new Event('hrb-theme'))
 }
 export function setTheme(t:Theme){setPref(t)}
 export function initTheme(){
  applyTheme(currentTheme())
- // Bila pengguna belum memilih, ikuti perubahan mode gelap/terang HP secara langsung.
+ // Hanya bila pengguna memilih 'Otomatis', ikuti perubahan mode gelap/terang HP secara langsung.
  try{
   const mq=window.matchMedia(MQ)
-  const on=()=>{if(!stored()){applyTheme(systemTheme());window.dispatchEvent(new Event('hrb-theme'))}}
+  const on=()=>{if(currentPref()==='auto'){applyTheme(systemTheme());window.dispatchEvent(new Event('hrb-theme'))}}
   if(mq.addEventListener)mq.addEventListener('change',on);else if((mq as MediaQueryList).addListener)(mq as MediaQueryList).addListener(on)
  }catch{/* browser lama */}
  window.addEventListener('pageshow',()=>applyTheme(currentTheme()))
 }
 
 const PREF_LABEL:Record<Pref,string>={auto:'Tema otomatis (ikut HP)',light:'Tema terang',dark:'Tema gelap'}
-const NEXT:Record<Pref,Pref>={auto:'light',light:'dark',dark:'auto'}
+const NEXT:Record<Pref,Pref>={light:'dark',dark:'auto',auto:'light'}
 let toastTimer=0
 function flash(msg:string){
  try{
@@ -57,7 +57,7 @@ function flash(msg:string){
  }catch{/* tidak kritis */}
 }
 
-/** Satu tombol, tiga mode berputar: Otomatis (ikut HP) → Terang → Gelap. Simbol menunjukkan mode yang sedang aktif. */
+/** Satu tombol, tiga mode berputar: Terang (bawaan) → Gelap → Otomatis (ikut HP). Simbol menunjukkan mode yang sedang aktif. */
 export function ThemeToggle({className=''}:{className?:string}){
  const [p,setP]=useState<Pref>(currentPref)
  useEffect(()=>{const f=()=>setP(currentPref());window.addEventListener('hrb-theme',f);return()=>window.removeEventListener('hrb-theme',f)},[])

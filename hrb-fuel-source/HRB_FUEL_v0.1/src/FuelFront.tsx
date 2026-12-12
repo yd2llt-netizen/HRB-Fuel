@@ -20,7 +20,7 @@ export function FuelFront({version,onGo,onVersionTap}:{version:string;onGo:()=>v
   <div className="ff-bg" aria-hidden="true"/>
   <div className="ff-aura"/>
   <div className="ff-corner"><InstallChip/><ThemeToggle/></div>
-  <div className="ff-brand" role="img" aria-label="PT Hutan Rindang Banua"><img src="/hrb-logo-line.webp" alt="" width={112} height={112} decoding="async"/><span>PT Hutan Rindang Banua</span></div>
+  <div className="ff-brand" role="img" aria-label="PT Hutan Rindang Banua"><img src="/hrb-logo-emboss.webp" alt="" width={232} height={232} decoding="async"/><span>PT Hutan Rindang Banua</span></div>
   <button type="button" className={'ff-go'+(burst?' burst':'')} onClick={go} aria-label="GO">
    <span className="ff-go-spin"/><span className="ff-go-wave"/><span className="ff-go-wave w2"/><span className="ff-go-ring"/><span className="ff-go-text">GO</span>
   </button>

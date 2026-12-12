@@ -29,7 +29,6 @@ html[data-theme=dark] .fl2,html[data-theme=dark] .ff-public,html[data-theme=dark
 .ff-public{min-height:100dvh;background:var(--f-navy)}
 .ff.ff-solo{--b:#1d3557;min-height:100dvh;max-width:none;align-items:center;justify-content:center;gap:clamp(34px,8vh,64px);padding:24px 16px calc(40px + env(safe-area-inset-bottom,0px));position:relative;overflow:hidden;color:#fff;
  background:radial-gradient(120% 70% at 50% 0%,#35598a 0%,#1d3557 55%,#0f1b30 100%)}
-html[data-theme=dark] .ff.ff-solo{background:radial-gradient(120% 70% at 50% 0%,#1b2f50 0%,#0f1b30 60%,#0a1220 100%)}
 .ff-aura{position:absolute;width:150vw;height:150vw;left:-25vw;top:30%;background:radial-gradient(circle,#3f6fb038 0%,transparent 60%);animation:ffAura 6s ease-in-out infinite alternate;pointer-events:none}
 @keyframes ffAura{to{transform:scale(1.12) translateY(-3%);opacity:.7}}
 .ff-corner{position:absolute;top:calc(12px + env(safe-area-inset-top,0px));right:14px;display:flex;gap:8px;align-items:center;z-index:3}
@@ -403,4 +402,9 @@ html[data-theme=dark] .fl2-bar{background:#0f3328;color:#6fe0b6}html[data-theme=
 .pg-switch button:active{transform:scale(.98)}
 
 /* v0.16.1 layar depan: logo aplikasi dihapus, logo perusahaan turun (tanpa fitur ketuk tersembunyi) */
-.ff-solo .ff-brand{pointer-events:none;margin:clamp(28px,9vh,84px) 0 0}
+/* v0.16.3 layar depan identik di semua mode (tidak ada varian gelap); logo selebar tombol GO */
+.ff.ff-solo{--ff-d:min(60vw,236px,29dvh)}
+.ff-solo .ff-go{width:var(--ff-d)}
+.ff-solo .ff-brand{pointer-events:none;margin:clamp(12px,3.5vh,34px) 0 0;gap:clamp(6px,1.6vh,12px)}
+.ff-solo .ff-brand img{width:var(--ff-d);height:var(--ff-d);object-fit:contain;
+ filter:drop-shadow(0 12px 14px #02081099) drop-shadow(0 0 26px #7cc34a2e)}
